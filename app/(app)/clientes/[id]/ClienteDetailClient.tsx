@@ -24,6 +24,7 @@ import HistoricoClienteSection from "./HistoricoClienteSection";
 import AcessoPlanejadorCard from "@/components/AcessoPlanejadorCard";
 import ProfissionaisCliente from "@/components/planejador/ProfissionaisCliente";
 import CreditosClienteCard from "@/components/CreditosClienteCard";
+import ContaEmAbertoCard from "@/components/ContaEmAbertoCard";
 import AnotacoesFicha from "@/components/AnotacoesFicha";
 import MelhoresDatasModal from "@/components/MelhoresDatasModal";
 import { Atalho, Atalhos } from "@/components/Atalhos";
@@ -78,6 +79,11 @@ interface RentalRow {
   pago?: boolean;
   saldo?: number;
   totalPago?: number;
+  creditoTaxa?: number;
+  km_ida?: number | null;
+  valor_deslocamento?: number;
+  deslocamento_incluso_no_valor?: boolean;
+  custo_disparo_manual?: number | null;
   equipments?: { name: string; serial_number?: string | null; anvisa_registro?: string | null } | null;
   // Atendimento da Agenda ligado à locação (atalho 📅).
   eventId?: string | null;
@@ -560,6 +566,31 @@ export default function ClienteDetailClient({
             </table>
           </div>
         </div>
+      )}
+
+      {!somenteLeitura && (
+        <ContaEmAbertoCard
+          key={rentals.filter(temSaldo).map((r) => `${r.id}:${r.saldo}`).join("|")}
+          cliente={client.name}
+          whatsapp={client.whatsapp}
+          pricing={pricingConfig}
+          tabelaAntiga={!!(client as { tabela_antiga?: boolean }).tabela_antiga}
+          locacoes={rentals.filter(temSaldo).map((r) => ({
+            id: r.id,
+            data: r.event_date,
+            dataFim: r.event_date_end ?? null,
+            equipamento: r.equipments?.name ?? null,
+            disparos: Number(r.shots) || 0,
+            valor: Number(r.calculated_value),
+            valorDeslocamento: r.valor_deslocamento != null ? Number(r.valor_deslocamento) : null,
+            kmIda: r.km_ida != null ? Number(r.km_ida) : null,
+            deslocamentoIncluso: r.deslocamento_incluso_no_valor ?? null,
+            custoManual: r.custo_disparo_manual != null ? Number(r.custo_disparo_manual) : null,
+            creditoTaxa: Number(r.creditoTaxa ?? 0),
+            totalPago: Number(r.totalPago ?? 0),
+            saldo: Number(r.saldo ?? 0),
+          }))}
+        />
       )}
 
       {/* Celular: cartões empilhados */}

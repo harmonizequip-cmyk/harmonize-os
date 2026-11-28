@@ -4410,6 +4410,16 @@ Rotas: `/agenda-hoje`.
 
 **Tabelas e views tocadas:** `bloqueios_equipamento` (R), `calendar_events` (RU), `categorias_uso` (R), `categories` (R), `cidades_coordenadas` (R), `cliente_anotacoes` (CRD), `clients` (R), `contas_pix` (R), `creditos_cliente` (CR), `creditos_saldo` (R), `equipments` (R), `mentoring_events` (R), `movimentacoes` (C), `rental_payments` (CR), `rentals` (RU), `rentals_situacao_pagamento` (R), `settings` (RU), `tasks` (R), `transactions` (CRD).
 
+### Conta em aberto da cliente
+
+Rotas: `/clientes/<id>` (cartão acima das locações).
+
+**O que faz.** Lista as locações da cliente com saldo (`rentals_situacao_pagamento.saldo` > 0), deixa marcar quais entram e gera uma imagem só com a conta de cada uma e a soma (`montarDadosExtrato` em `lib/extrato-locacoes.ts`, desenho `drawCalculoImage` em modo "extrato"). A conta da faixa ou do custo negociado só aparece quando bate com `rentals.calculated_value`; senão sai "Valor combinado". Não grava nada.
+
+**Arquivos:** `components/ContaEmAbertoCard.tsx`, `components/CalculoImagemBotao.tsx`, `lib/extrato-locacoes.ts`, `lib/calculo-image.ts`, `app/(app)/clientes/[id]/page.tsx`, `app/(app)/clientes/[id]/ClienteDetailClient.tsx`.
+
+**Tabelas e views lidas:** `rentals` (R), `rentals_situacao_pagamento` (R).
+
 ### Encaixe de datas livres
 
 Rotas: `/agenda/encaixe`.

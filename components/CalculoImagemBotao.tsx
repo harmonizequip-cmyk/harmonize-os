@@ -19,10 +19,12 @@ export default function CalculoImagemBotao({
   dados,
   whatsapp,
   classeBotao,
+  rotulo,
 }: {
   dados: DadosImagemCalculo | null;
   whatsapp?: string | null;
   classeBotao?: string;
+  rotulo?: string;
 }) {
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export default function CalculoImagemBotao({
       typeof navigator !== "undefined" && "canShare" in navigator && navigator.canShare({ files: [arquivo] });
     if (podeCompartilharArquivo) {
       try {
-        await navigator.share({ files: [arquivo], title: "Cálculo dos disparos" });
+        await navigator.share({ files: [arquivo], title: dados?.modo === "extrato" ? "Conta em aberto" : "Cálculo dos disparos" });
         return;
       } catch {
         // Cancelou o compartilhamento nativo: cai no plano B.
@@ -93,7 +95,7 @@ export default function CalculoImagemBotao({
           "w-full rounded-xl border border-brand-teal py-2 text-sm font-medium text-brand-teal disabled:opacity-60"
         }
       >
-        {gerando ? "Gerando imagem..." : "🖼️ Gerar imagem do cálculo"}
+        {gerando ? "Gerando imagem..." : rotulo ?? "🖼️ Gerar imagem do cálculo"}
       </button>
       {erro && <p className="mt-1 text-xs text-red-600">{erro}</p>}
 

@@ -23,8 +23,11 @@ export interface LinhaAjusteImagem {
 }
 
 export interface DadosImagemCalculo {
-  /** "mentoria" não mostra contagens e troca os rótulos; o padrão é "disparos". */
-  modo?: "disparos" | "mentoria";
+  /**
+   * "mentoria" não mostra contagens e troca os rótulos; "extrato" é a conta em
+   * aberto de várias locações já salvas (lib/extrato-locacoes.ts); o padrão é "disparos".
+   */
+  modo?: "disparos" | "mentoria" | "extrato";
   cliente: string | null;
   dataEvento: string | null; // YYYY-MM-DD
   contagemInicial: number;
@@ -54,6 +57,8 @@ export interface DadosImagemCalculo {
   creditoUsado?: number;
   /** Locações anteriores em aberto cobradas junto (somam no total a pagar). */
   pendentesAnteriores?: { data: string; valor: number }[];
+  /** Modo "extrato": as linhas de cada locação, já montadas. */
+  extrato?: LinhaRecibo[][];
 }
 
 /** Total da imagem: esta locação mais o pendente anterior cobrado junto. */
@@ -346,6 +351,11 @@ export function disparosQueViramCredito(d: DadosImagemCalculo): number {
 }
 
 export function linhasRecibo(d: DadosImagemCalculo): LinhaRecibo[] {
+  if (d.modo === "extrato") {
+    const out = (d.extrato ?? []).flat();
+    out.push({ tipo: "total", rotulo: "Total a pagar", valor: reais(totalGeralImagem(d)) });
+    return out;
+  }
   const ehMentoria = d.modo === "mentoria";
   const out: LinhaRecibo[] = [];
   if (ehMentoria) {
@@ -477,7 +487,11 @@ async function desenharRecibo(dados: DadosImagemCalculo): Promise<HTMLCanvasElem
   ctx.textAlign = "left";
   ctx.fillStyle = COR.teal;
   ctx.font = `800 10.5px ${FONTE}`;
-  ctx.fillText(ehMentoria ? "HARMONIZE  ·  CÁLCULO DA MENTORIA" : "HARMONIZE  ·  CÁLCULO DOS DISPAROS", MARGEM, y);
+  ctx.fillText(
+    dados.modo === "extrato" ? "HARMONIZE  ·  CONTA EM ABERTO" : ehMentoria ? "HARMONIZE  ·  CÁLCULO DA MENTORIA" : "HARMONIZE  ·  CÁLCULO DOS DISPAROS",
+    MARGEM,
+    y
+  );
   if (dados.dataEvento) {
     ctx.textAlign = "right";
     ctx.fillStyle = COR.suave;
@@ -520,9 +534,12 @@ async function desenharRecibo(dados: DadosImagemCalculo): Promise<HTMLCanvasElem
 
   // pílulas: disparos e faixa
   const pilulas: string[] = [];
-  if (ehMentoria) pilulas.push(`${inteiro(dados.disparos)} paciente(s)`);
+  if (dados.modo === "extrato") {
+    pilulas.push(dados.faixaTitulo.charAt(0) + dados.faixaTitulo.slice(1).toLowerCase());
+    pilulas.push(`${inteiro(dados.disparos)} disparos`);
+  } else if (ehMentoria) pilulas.push(`${inteiro(dados.disparos)} paciente(s)`);
   else pilulas.push(`${inteiro((dados.creditoUsado ?? 0) > 0 ? dados.disparosRealizados ?? dados.disparos : dados.disparos)} disparos`);
-  pilulas.push(ehMentoria ? `${dados.faixaChip} por paciente` : `${dados.faixaTitulo.replace(" APLICADA", "").charAt(0)}${dados.faixaTitulo.replace(" APLICADA", "").slice(1).toLowerCase()} · ${dados.faixaChip}`);
+  if (dados.modo !== "extrato") pilulas.push(ehMentoria ? `${dados.faixaChip} por paciente` : `${dados.faixaTitulo.replace(" APLICADA", "").charAt(0)}${dados.faixaTitulo.replace(" APLICADA", "").slice(1).toLowerCase()} · ${dados.faixaChip}`);
   if (credito > 0) pilulas.push(`+${inteiro(credito)} de crédito`);
   let px = MARGEM + 22;
   const py = y + 108;

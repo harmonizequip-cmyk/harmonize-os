@@ -18,7 +18,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
   const { data: rentals } = await supabase
     .from("rentals")
     .select(
-      "id, event_date, event_date_end, shots, calculated_value, payment_method, status, rescheduled, pago, equipment_id, notes, km_ida, valor_deslocamento, deslocamento_incluso_no_valor, equipments(name, serial_number, anvisa_registro)"
+      "id, event_date, event_date_end, shots, calculated_value, payment_method, status, rescheduled, pago, equipment_id, notes, km_ida, valor_deslocamento, deslocamento_incluso_no_valor, custo_disparo_manual, equipments(name, serial_number, anvisa_registro)"
     )
     .eq("client_id", params.id)
     .order("event_date", { ascending: true });
@@ -47,11 +47,11 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
   // oferecer o botão de receber.
   const idsLocacoes = (rentals ?? []).map((r: any) => r.id);
   const { data: situacoes, error: erroSituacoes } = idsLocacoes.length
-    ? await supabase.from("rentals_situacao_pagamento").select("rental_id, saldo, total_pago").in("rental_id", idsLocacoes)
+    ? await supabase.from("rentals_situacao_pagamento").select("rental_id, saldo, total_pago, credito_taxa").in("rental_id", idsLocacoes)
     : { data: [] as any[], error: null };
   if (erroSituacoes) throw new Error(`Não consegui carregar os saldos: ${erroSituacoes.message}`);
-  const saldoPorLocacao = new Map<string, { saldo: number; totalPago: number }>(
-    (situacoes ?? []).map((s: any) => [s.rental_id, { saldo: Number(s.saldo), totalPago: Number(s.total_pago) }])
+  const saldoPorLocacao = new Map<string, { saldo: number; totalPago: number; creditoTaxa: number }>(
+    (situacoes ?? []).map((s: any) => [s.rental_id, { saldo: Number(s.saldo), totalPago: Number(s.total_pago), creditoTaxa: Number(s.credito_taxa ?? 0) }])
   );
 
   // Atendimento da Agenda de cada locação, para o atalho 📅.
@@ -65,6 +65,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
     eventId: eventoPorLocacao.get(r.id) ?? null,
     saldo: saldoPorLocacao.get(r.id)?.saldo ?? 0,
     totalPago: saldoPorLocacao.get(r.id)?.totalPago ?? 0,
+    creditoTaxa: saldoPorLocacao.get(r.id)?.creditoTaxa ?? 0,
     equipments: Array.isArray(r.equipments) ? (r.equipments[0] ?? null) : (r.equipments ?? null),
   }));
 
