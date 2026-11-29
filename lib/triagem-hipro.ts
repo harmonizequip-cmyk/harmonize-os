@@ -98,6 +98,8 @@ export interface TriagemRegistro {
   absolutaConfirmada: boolean;
   termo: { versao: string; aceito: boolean; texto: string; resumo: string };
   em: string;
+  /** Respondida pelo próprio paciente no link /triagem/<token>, antes do procedimento. */
+  link?: { nome: string; em: string } | null;
 }
 
 export function registroDaTriagem(r: RespostasTriagem, termoAceito: boolean, agora: Date = new Date()): TriagemRegistro {
@@ -142,17 +144,48 @@ export function lerTriagem(linha: { triagem?: unknown; resumo?: unknown } | null
       resumo: String(bruto.termo?.resumo ?? ""),
     },
     em: String(bruto.em ?? ""),
+    ...(bruto.link && typeof bruto.link === "object" ? { link: { nome: String(bruto.link.nome ?? ""), em: String(bruto.link.em ?? "") } } : {}),
   };
 }
 
 /** Linha curta da ficha impressa e do prontuário. */
 export function textoTriagemImpressao(t: TriagemRegistro): string {
-  const base =
+  // Respondida só pelo paciente (link), ainda sem a avaliação da profissional.
+  const semAvaliacao = (t.situacao === "absoluta" && !t.absolutaConfirmada) || (t.situacao === "relativa" && !t.relativaLiberada);
+  const base = semAvaliacao && t.texto ? t.texto :
     t.situacao === "absoluta"
       ? "Contraindicação absoluta confirmada pela profissional"
       : t.situacao === "relativa"
         ? "Contraindicações relativas avaliadas pela profissional"
         : "Sem contraindicações declaradas";
   const quais = t.nomes.length ? `: ${t.nomes.join("; ")}` : "";
-  return `${base}${quais}. Disparo teste ${t.disparoTeste ? "realizado" : "não registrado"}.`;
+  const link = t.link?.em ? ` Respondida pelo paciente pelo link em ${new Date(t.link.em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}.` : "";
+  return `${base}${quais}. Disparo teste ${t.disparoTeste ? "realizado" : "não registrado"}.${link}`;
+}
+
+/**
+ * Triagem que o próprio paciente responde no link (antes do procedimento):
+ * só as condições marcadas e o termo. A avaliação da profissional (relativa
+ * liberada, absoluta confirmada) e o disparo teste ficam para o "Colher
+ * assinaturas", que já abre com estas respostas.
+ */
+export function registroDoPaciente(marcadas: Record<string, boolean>, termoAceito: boolean, agora: Date = new Date()): TriagemRegistro {
+  const r = registroDaTriagem({ ...RESPOSTAS_VAZIAS, marcadas }, termoAceito, agora);
+  const c = classificarTriagem({ ...RESPOSTAS_VAZIAS, marcadas });
+  const texto =
+    c.situacao === "absoluta"
+      ? "O paciente declarou contraindicação absoluta: falta a avaliação da profissional"
+      : c.situacao === "relativa"
+        ? "O paciente declarou contraindicação relativa: falta a avaliação da profissional"
+        : "Sem contraindicações declaradas pelo paciente";
+  return { ...r, texto };
+}
+
+/** Respostas da tela de assinatura a partir do que o paciente respondeu no link. */
+export function respostasDoRegistro(t: TriagemRegistro): RespostasTriagem {
+  const conhecidas = new Set(CONTRAINDICACOES.map((c) => c.id));
+  return {
+    ...RESPOSTAS_VAZIAS,
+    marcadas: Object.fromEntries(t.marcadas.filter((id) => conhecidas.has(id)).map((id) => [id, true])),
+  };
 }

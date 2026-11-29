@@ -37,6 +37,8 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/redefinir-senha")) return response;
   // Link de indicação da cliente (programa de indicação): página pública.
   if (request.nextUrl.pathname.startsWith("/indicacao/")) return response;
+  // Triagem e termo que o paciente responde e assina pelo link do WhatsApp: página pública.
+  if (request.nextUrl.pathname.startsWith("/triagem/")) return response;
 
   if (!user && !isAuthRoute) {
     const url = request.nextUrl.clone();

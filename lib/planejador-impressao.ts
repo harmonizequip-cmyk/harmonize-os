@@ -7,7 +7,8 @@ import { urlImagemCorporal } from "./corpo-foto";
 import { DEFAULT_PREFERENCIAS, type Preferencias } from "./preferencias";
 import { contaDaSessao, dataBr, planoDaSessao, situacaoSaldo, todasAreas, totalArea, type Area, type Plano } from "./planejador";
 import { dataHoraCompleta, type PapelAssinatura } from "./assinatura-sessao";
-import { textoTriagemImpressao, type TriagemRegistro } from "./triagem-hipro";
+import { CONTRAINDICACOES, textoTriagemImpressao, type TriagemRegistro } from "./triagem-hipro";
+import { TERMO_PARAGRAFOS, TERMO_TITULO, TERMO_VERSAO } from "./consentimento-hipro";
 
 /** Assinatura colhida no celular, pronta para a impressão (imagem já baixada como data URL). */
 export interface AssinaturaImpressa {
@@ -258,6 +259,66 @@ ${pacote}
 <div class="pront-section"><div class="pront-section-title">Recomendações</div><div class="pront-obs">${esc(p.recomendacoes || "—")}</div></div>
 ${blocoTriagem(assinaturas)}
 ${blocoAssinaturas(`Assinatura do Paciente${porSessao ? ` · Sessão ${n}` : ""}`, assinaturas)}
+${rodape(agora, cfg)}
+</div>`;
+}
+
+/** Resposta do paciente pelo link (com a assinatura já baixada como data URL). */
+export interface RespostaTriagemImpressa {
+  registro: TriagemRegistro;
+  nome: string;
+  em: string;
+  src: string;
+}
+
+/**
+ * Triagem e termo para imprimir (pedido do dono, 29/11/2026). Sem resposta,
+ * sai em branco para o paciente marcar e assinar no papel; com a resposta do
+ * link, sai com as caixas marcadas e a assinatura dele.
+ */
+export function htmlTriagemTermo(
+  p: Plano,
+  sessao: number,
+  origem = "",
+  agora = new Date(),
+  cfg: CfgDocumentos = DEFAULT_PREFERENCIAS,
+  resposta?: RespostaTriagemImpressa | null
+): string {
+  const marcadas = new Set(resposta?.registro.marcadas ?? []);
+  const caixa = (ok: boolean) => `<span style="display:inline-block;width:13px;height:13px;border:1.5px solid #1d2327;border-radius:3px;margin-right:8px;vertical-align:-2px;text-align:center;font-size:11px;line-height:12px;font-weight:900">${ok ? "X" : ""}</span>`;
+  const item = (id: string, texto: string, detalhe?: string) =>
+    `<div style="padding:4px 0;border-bottom:1px solid #eef1f3;font-size:12px">${caixa(marcadas.has(id))}${esc(texto)}${detalhe ? ` <span style="color:#6b7780">(${esc(detalhe)})</span>` : ""}</div>`;
+  const lista = (tipo: "absoluta" | "relativa") =>
+    CONTRAINDICACOES.filter((c) => c.tipo === tipo)
+      .map((c) => item(c.id, c.texto, c.detalhe))
+      .join("");
+  const varias = p.sessoesTotal > 1;
+  const v = planoDaSessao(p, sessao) ?? p;
+  const campo = (lbl: string, val: string, full = false) => `<div class="pront-field${full ? " full" : ""}"><span class="lbl">${lbl}:</span><span class="val">${esc(val)}</span></div>`;
+  const situacao = resposta
+    ? `<div class="pront-triagem ${resposta.registro.situacao}" style="margin-top:8px"><p><b>Resposta do paciente:</b> ${esc(textoTriagemImpressao(resposta.registro))}</p></div>`
+    : `<p style="font-size:11px;color:#6b7780;margin:6px 0 0">Marque o que se aplica a você. Na dúvida, pergunte à profissional antes do procedimento.</p>`;
+  const assPaciente = resposta
+    ? `<div class="pront-sign">${resposta.src ? `<img src="${resposta.src}" alt="Assinatura">` : ""}<div class="pront-sign-line">Assinatura do Paciente</div><div class="pront-sign-meta">${esc(resposta.nome)}<br>Assinado pelo link em ${esc(dataHoraCompleta(resposta.em))}</div></div>`
+    : `<div class="pront-sign"><div class="pront-sign-line">Assinatura do Paciente</div><div class="pront-sign-meta">Data: ____/____/________</div></div>`;
+  return `<div class="pront-page">
+${cabecalho(origem, "Triagem e Termo de Consentimento")}
+<div class="pront-section"><div class="pront-section-title">Identificação${varias ? ` · Sessão ${sessao} de ${p.sessoesTotal}` : ""}</div><div class="pront-fields">
+${campo("Paciente", resposta?.nome || p.paciente || "________________________")}
+${campo("Data do procedimento", v.data ? dataBr(v.data) : "____/____/________")}
+${campo("Profissional", p.profissional ? `${p.profissional}${p.profissionalRegistro ? ` · ${p.profissionalRegistro}` : ""}` : "________________________")}
+${campo("Procedimento", p.procNome || "HIPRO · Ultrassom Microfocado")}
+</div></div>
+<div class="pront-section"><div class="pront-section-title">Triagem de contraindicações</div>
+<p style="font-size:11px;font-weight:800;color:#b4365c;margin:4px 0">Absolutas</p>${lista("absoluta")}
+<p style="font-size:11px;font-weight:800;color:#a15c07;margin:10px 0 4px">Relativas</p>${lista("relativa")}
+${situacao}
+</div>
+<div class="pront-section"><div class="pront-section-title">${esc(TERMO_TITULO)}</div>
+<div style="font-size:11.5px;line-height:1.5;color:#1d2327">${TERMO_PARAGRAFOS.map((t) => `<p style="margin:0 0 6px">${esc(t)}</p>`).join("")}</div>
+<div style="font-size:12px;margin-top:6px">${caixa(!!resposta?.registro.termo.aceito)}<b>Li e concordo</b> <span style="color:#6b7780;font-size:10px">(versão ${esc(resposta?.registro.termo.versao || TERMO_VERSAO)})</span></div>
+</div>
+<div class="pront-footer">${assPaciente}<div class="pront-sign"><div class="pront-sign-line">Assinatura do Profissional</div></div></div>
 ${rodape(agora, cfg)}
 </div>`;
 }

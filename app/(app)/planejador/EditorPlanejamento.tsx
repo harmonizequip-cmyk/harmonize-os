@@ -121,7 +121,10 @@ export default function EditorPlanejamento({
   demo,
   voltarPara,
   dicasPortal,
+  triagemLinkPortal,
 }: {
+  /** Portal: triagem e termo pelo link e "Enviar ficha" (recurso "triagem-link" liberado em Recursos em teste). */
+  triagemLinkPortal?: boolean;
   /** Portal: mostra as dicas de uma vez (só depois que o dono libera o tour em Recursos em teste). */
   dicasPortal?: boolean;
   /** Endereço do botão voltar (prévia do tour para o dono, fora do portal). */
@@ -1622,6 +1625,8 @@ export default function EditorPlanejamento({
                     onMudou={assinaturas.recarregar}
                     antesDeAbrir={salvarAntesDeAssinar}
                     whatsappPaciente={whatsPaciente}
+                    extras={!demo && (!portal || !!triagemLinkPortal)}
+                    portal={!!portal}
                   />
                 </div>
               )}

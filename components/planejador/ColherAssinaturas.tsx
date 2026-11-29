@@ -21,7 +21,8 @@ import { formatDate } from "@/lib/format";
 import { hashDoResumo, resumoDaSessao } from "@/lib/assinatura-sessao";
 import { enviarAssinatura } from "@/lib/assinaturas-envio";
 import { ativas, faltaSql, profissionaisDaCliente, profissionalDoPlano, rotuloProfissional, type Profissional } from "@/lib/profissionais";
-import { CONTRAINDICACOES, RESPOSTAS_VAZIAS, classificarTriagem, registroDaTriagem, type Contraindicacao, type RespostasTriagem } from "@/lib/triagem-hipro";
+import { CONTRAINDICACOES, RESPOSTAS_VAZIAS, classificarTriagem, registroDaTriagem, respostasDoRegistro, type Contraindicacao, type RespostasTriagem, type TriagemRegistro } from "@/lib/triagem-hipro";
+import { dataHoraCurta } from "@/lib/assinatura-sessao";
 import { TERMO_PARAGRAFOS, TERMO_TITULO, TERMO_VERSAO } from "@/lib/consentimento-hipro";
 import CanvasAssinatura, { type CanvasAssinaturaApi } from "./CanvasAssinatura";
 
@@ -48,7 +49,10 @@ export default function ColherAssinaturas({
   onFechar,
   onConcluiu,
   demo,
+  doLink,
 }: {
+  /** Triagem e termo que o paciente já respondeu e assinou pelo link (vêm preenchidos). */
+  doLink?: { registro: TriagemRegistro; nome: string; em: string } | null;
   /** Tour do paciente de exemplo: passa por todos os passos, mas não guarda nada. */
   demo?: boolean;
   planoId: string;
@@ -60,7 +64,7 @@ export default function ColherAssinaturas({
 }) {
   const resumo = useMemo(() => resumoDaSessao(plano, sessao), [plano, sessao]);
   const [passo, setPasso] = useState<Passo>("triagem");
-  const [nomePaciente, setNomePaciente] = useState(plano.paciente);
+  const [nomePaciente, setNomePaciente] = useState(doLink?.nome || plano.paciente);
   const [blobPaciente, setBlobPaciente] = useState<Blob | null>(null);
   const [temPaciente, setTemPaciente] = useState(false);
   const [temProf, setTemProf] = useState(false);
@@ -69,8 +73,9 @@ export default function ColherAssinaturas({
   const [nomeProf, setNomeProf] = useState(plano.profissional);
   const [registroProf, setRegistroProf] = useState(plano.profissionalRegistro);
   const [enviando, setEnviando] = useState(false);
-  const [triagem, setTriagem] = useState<RespostasTriagem>(RESPOSTAS_VAZIAS);
-  const [termoAceito, setTermoAceito] = useState(false);
+  const [triagem, setTriagem] = useState<RespostasTriagem>(() => (doLink ? respostasDoRegistro(doLink.registro) : RESPOSTAS_VAZIAS));
+  const [termoAceito, setTermoAceito] = useState(!!doLink?.registro.termo.aceito);
+  const avisoLink = doLink ? `Respondido e assinado pelo paciente pelo link em ${dataHoraCurta(doLink.em)}. Confira com ele.` : null;
   const classe = useMemo(() => classificarTriagem(triagem), [triagem]);
   const canvasPaciente = useRef<CanvasAssinaturaApi>(null);
   const canvasProf = useRef<CanvasAssinaturaApi>(null);
@@ -149,7 +154,7 @@ export default function ColherAssinaturas({
     try {
       const hash = await hashDoResumo(resumo);
       const sb = createClient();
-      const regTriagem = registroDaTriagem(triagem, termoAceito);
+      const regTriagem = { ...registroDaTriagem(triagem, termoAceito), link: doLink ? { nome: doLink.nome, em: doLink.em } : null };
       await enviarAssinatura(sb, { planoId, sessao, papel: "paciente", nome: nomePaciente, imagem: blobPaciente, hash, resumo, triagem: regTriagem });
       await enviarAssinatura(sb, {
         planoId,
@@ -258,6 +263,7 @@ export default function ColherAssinaturas({
                 <p className="text-sm font-bold text-neutral-900">Triagem de contraindicações</p>
                 <p className="text-xs text-neutral-500">Pergunte ao paciente e marque o que ele tiver. Nada marcado = sem contraindicações declaradas.</p>
               </div>
+              {avisoLink && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">{avisoLink}</p>}
               <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Absolutas</p>
               <div className="space-y-1.5">{listaCondicoes("absoluta")}</div>
               <p className="pt-1 text-[11px] font-bold uppercase tracking-wider text-amber-700">Relativas</p>
@@ -300,7 +306,7 @@ export default function ColherAssinaturas({
           {resumo && passo === "termo" && (
             <section className="cartao space-y-3 p-4">
               <p className="text-sm font-bold text-neutral-900">{TERMO_TITULO}</p>
-              <p className="text-xs text-neutral-500">Entregue o celular ao paciente para ler.</p>
+              <p className="text-xs text-neutral-500">{avisoLink ?? "Entregue o celular ao paciente para ler."}</p>
               <div className="space-y-2.5 rounded-xl bg-neutral-50 p-3 text-[14px] leading-relaxed text-neutral-800 ring-1 ring-neutral-200">
                 {TERMO_PARAGRAFOS.map((t, i) => (
                   <p key={i}>{t}</p>

@@ -4410,6 +4410,18 @@ Rotas: `/agenda-hoje`.
 
 **Tabelas e views tocadas:** `bloqueios_equipamento` (R), `calendar_events` (RU), `categorias_uso` (R), `categories` (R), `cidades_coordenadas` (R), `cliente_anotacoes` (CRD), `clients` (R), `contas_pix` (R), `creditos_cliente` (CR), `creditos_saldo` (R), `equipments` (R), `mentoring_events` (R), `movimentacoes` (C), `rental_payments` (CR), `rentals` (RU), `rentals_situacao_pagamento` (R), `settings` (RU), `tasks` (R), `transactions` (CRD).
 
+### Triagem e termo pelo link e Enviar ficha (Planejador)
+
+Rotas: `/planejador/<id>` (Resumo, Assinaturas), ficha do paciente, `/portal/<id>` (com o recurso `triagem-link`) e a página pública `/triagem/<token>`.
+
+**O que faz.** Antes do procedimento, o dono manda ao paciente um link pelo WhatsApp; o paciente responde a triagem, lê o termo, marca "Li e concordo" e assina com o dedo. A Edge Function `triagem-paciente` (sem JWT) confere o token, sobe a imagem para `assinaturas/t/<planejamento>/<link>.png` e grava em `triagens_link`. No "Colher assinaturas" a triagem e o termo vêm preenchidos. "Imprimir em branco" e "Imprimir" (com a resposta) saem por `htmlTriagemTermo`. "Enviar ficha" gera o PDF da ficha do planejamento e manda ao paciente ou à cliente.
+
+**Arquivos:** `components/planejador/TriagemLinkSessao.tsx`, `components/planejador/EnviarFichaPlanejamento.tsx`, `components/planejador/AssinaturasSessoes.tsx`, `components/planejador/ColherAssinaturas.tsx`, `app/triagem/[token]/page.tsx`, `app/triagem/[token]/TriagemPaciente.tsx`, `lib/triagem-link.ts`, `lib/triagem-hipro.ts`, `lib/planejador-impressao.ts`, `lib/assinaturas-envio.ts`, `lib/ficha-assinada-pdf.tsx`, `supabase/functions/triagem-paciente/index.ts`, `proxy.ts`.
+
+**Tabela nova:** `triagens_link` (`id`, `token`, `planejamento_id`, `sessao`, `criado_por`, `created_at`, `expira_em`, `respondida_em`, `nome`, `triagem`, `imagem`, `aparelho`; RLS de leitura por `pode_assinar_planejamento`; escrita só pelas funções; gatilho `trg_somente_leitura`).
+
+**Funções RPC:** `criar_link_triagem`, `excluir_link_triagem` (authenticated), `triagem_link_abrir`, `triagem_link_receber` (só service_role); `planejamento_do_caminho_assinatura` aceita `t/`.
+
 ### Conta em aberto da cliente
 
 Rotas: `/clientes/<id>` (cartão acima das locações).

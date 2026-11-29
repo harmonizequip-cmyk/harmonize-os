@@ -21,7 +21,10 @@ import {
   type AssinaturaSessao,
   type SituacaoAssinaturas,
 } from "@/lib/assinatura-sessao";
-import { apagarAssinatura, MSG_FALTA_SQL_ASSINATURAS, type EstadoAssinaturas } from "@/lib/assinaturas-envio";
+import { apagarAssinatura, MSG_FALTA_SQL_ASSINATURAS, useLinksTriagem, type EstadoAssinaturas } from "@/lib/assinaturas-envio";
+import { estadoDoLink } from "@/lib/triagem-link";
+import TriagemLinkSessao from "./TriagemLinkSessao";
+import EnviarFichaPlanejamento from "./EnviarFichaPlanejamento";
 import { lerTriagem } from "@/lib/triagem-hipro";
 import ColherAssinaturas from "./ColherAssinaturas";
 import EnviarFichaAssinada from "./EnviarFichaAssinada";
@@ -116,6 +119,8 @@ export default function AssinaturasSessoes({
   titulo = true,
   semNumero = false,
   whatsappPaciente,
+  extras = false,
+  portal = false,
 }: {
   planoId: string | null;
   plano: Plano;
@@ -132,10 +137,15 @@ export default function AssinaturasSessoes({
   semNumero?: boolean;
   /** WhatsApp do paciente (reserva quando o celular não compartilha arquivo). */
   whatsappPaciente?: string | null;
+  /** Triagem e termo pelo link e "Enviar ficha" (29/11/2026; no portal, só com o recurso liberado). */
+  extras?: boolean;
+  /** No portal a ficha vai só para o paciente (a cliente é ela mesma). */
+  portal?: boolean;
 }) {
   const numeros = useMemo(() => sessoes ?? sessoesDoPlano(plano), [sessoes, plano]);
   const hashes = useHashesAtuais(plano, numeros);
   const [abrir, setAbrir] = useState<number | null>(null);
+  const links = useLinksTriagem(planoId, extras && estado === "ok");
 
   if (estado === "sem_permissao" || estado === "carregando") return null;
 
@@ -216,7 +226,23 @@ export default function AssinaturasSessoes({
                 </p>
               );
             })()}
+            {extras && planoId && estado === "ok" && (
+              <TriagemLinkSessao
+                planoId={planoId}
+                plano={plano}
+                sessao={n}
+                estadoLink={estadoDoLink(links.lista, planoId, n)}
+                semSql={links.estado === "sem_sql"}
+                whatsappPaciente={whatsappPaciente}
+                onMudou={links.recarregar}
+              />
+            )}
             {sit?.alterada && <OQueFoiAssinado lista={daSessao} />}
+            {extras && (
+              <div className="mt-2">
+                <EnviarFichaPlanejamento plano={plano} sessao={n} clienteId={portal ? null : clienteId} whatsappPaciente={whatsappPaciente} />
+              </div>
+            )}
             {sit?.completa && (
               <div className="mt-2">
                 <EnviarFichaAssinada plano={plano} sessao={n} assinaturas={daSessao} hashAtual={hashes[n] ?? null} whatsapp={whatsappPaciente} />
@@ -226,7 +252,18 @@ export default function AssinaturasSessoes({
         );
       })}
       {abrir !== null && planoId && (
-        <ColherAssinaturas planoId={planoId} plano={plano} sessao={abrir} clienteId={clienteId} onFechar={() => setAbrir(null)} onConcluiu={onMudou} />
+        <ColherAssinaturas
+          planoId={planoId}
+          plano={plano}
+          sessao={abrir}
+          clienteId={clienteId}
+          onFechar={() => setAbrir(null)}
+          onConcluiu={onMudou}
+          doLink={(() => {
+            const e = estadoDoLink(links.lista, planoId, abrir);
+            return e.tipo === "respondido" && e.registro ? { registro: e.registro, nome: e.link.nome ?? "", em: e.link.respondida_em ?? "" } : null;
+          })()}
+        />
       )}
     </div>
   );

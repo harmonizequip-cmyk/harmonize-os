@@ -143,6 +143,9 @@ export async function prepararLimpezaAssinaturas(sb: SupabaseClient, planoIds: s
   if (!planoIds.length) return async () => {};
   const { data, error } = await sb.from("assinaturas_sessao").select("imagem").in("planejamento_id", planoIds);
   const caminhos = error ? [] : (data ?? []).map((r: { imagem: string }) => r.imagem).filter(Boolean);
+  // Assinaturas da triagem pelo link (sem o SQL dela, a consulta falha e nada muda).
+  const links = await sb.from("triagens_link").select("imagem").in("planejamento_id", planoIds);
+  if (!links.error) caminhos.push(...(links.data ?? []).map((r: { imagem: string | null }) => r.imagem ?? "").filter(Boolean));
   return async () => {
     if (caminhos.length) await sb.storage.from(PASTA_ASSINATURAS).remove(caminhos);
   };
@@ -177,4 +180,49 @@ export async function paraImpressao(sb: SupabaseClient, lista: AssinaturaSessao[
 export async function urlDaAssinatura(sb: SupabaseClient, caminho: string): Promise<string | null> {
   const { data } = await sb.storage.from(PASTA_ASSINATURAS).createSignedUrl(caminho, 600);
   return data?.signedUrl ?? null;
+}
+
+/** Imagem da pasta "assinaturas" como data URL (vazio se não deu para baixar). */
+export async function imagemComoDataUrl(sb: SupabaseClient, caminho: string | null | undefined): Promise<string> {
+  if (!caminho) return "";
+  try {
+    const { data } = await sb.storage.from(PASTA_ASSINATURAS).download(caminho);
+    return data ? await blobParaDataUrl(data) : "";
+  } catch {
+    return "";
+  }
+}
+
+const COLUNAS_LINK = "id, token, planejamento_id, sessao, created_at, expira_em, respondida_em, nome, triagem, imagem";
+export const MSG_FALTA_SQL_TRIAGEM_LINK = "Falta rodar o SQL da triagem por link.";
+
+/** Links de triagem e termo de um planejamento (triagens_link). Sem o SQL: "sem_sql". */
+export function useLinksTriagem(planoId: string | null, ativo: boolean) {
+  const [estado, setEstado] = useState<"carregando" | "sem_sql" | "erro" | "ok">("carregando");
+  const [lista, setLista] = useState<import("@/lib/triagem-link").LinkTriagem[]>([]);
+  const [volta, setVolta] = useState(0);
+  useEffect(() => {
+    if (!ativo || !planoId) {
+      setLista([]);
+      setEstado("ok");
+      return;
+    }
+    let vivo = true;
+    createClient()
+      .from("triagens_link")
+      .select(COLUNAS_LINK)
+      .eq("planejamento_id", planoId)
+      .order("created_at")
+      .then(({ data, error }) => {
+        if (!vivo) return;
+        if (error) return setEstado(faltaSql(error) || /triagens_link/i.test(error.message ?? "") ? "sem_sql" : "erro");
+        setLista((data ?? []) as import("@/lib/triagem-link").LinkTriagem[]);
+        setEstado("ok");
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [planoId, ativo, volta]);
+  const recarregar = useCallback(() => setVolta((v) => v + 1), []);
+  return { estado, lista, recarregar };
 }

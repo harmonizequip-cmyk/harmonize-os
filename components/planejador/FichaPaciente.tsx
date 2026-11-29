@@ -496,6 +496,7 @@ export default function FichaPaciente({
                                   titulo={false}
                                   semNumero
                                   whatsappPaciente={cad?.whatsapp}
+                                  extras={!portal}
                                 />
                               </div>
                             )}

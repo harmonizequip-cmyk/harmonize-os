@@ -24,6 +24,13 @@ export const RECURSOS: Recurso[] = [
     previa: "/planejador/exemplo",
     desde: "21/11/2026",
   },
+  {
+    id: "triagem-link",
+    nome: "Triagem e termo pelo link e Enviar ficha",
+    descricao:
+      "No Resumo do planejamento, em cada sessão: \"Mandar triagem e termo ao paciente\" (o paciente responde e assina pelo celular dele antes do dia), \"Imprimir em branco\" e \"Enviar ficha\" (PDF da ficha do planejamento para o paciente).",
+    desde: "29/11/2026",
+  },
 ];
 
 const ID_VALIDO = /^[a-z0-9-]{1,60}$/;

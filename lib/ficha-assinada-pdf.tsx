@@ -38,7 +38,7 @@ const s = StyleSheet.create({
   rodape: { position: "absolute", bottom: 20, left: 34, right: 34, fontSize: 7, color: "#8a959b", textAlign: "center" },
 });
 
-function FichaDocumento({ f, logo, rodape }: { f: FichaAssinada; logo: string; rodape: string }) {
+function FichaDocumento({ f, logo, rodape, cabecalho }: { f: FichaAssinada; logo: string; rodape: string; cabecalho: string }) {
   return (
     <Document title={f.titulo} author="Harmonize">
       <Page size="A4" style={s.page}>
@@ -46,7 +46,7 @@ function FichaDocumento({ f, logo, rodape }: { f: FichaAssinada; logo: string; r
           {/* eslint-disable-next-line jsx-a11y/alt-text */}
           {logo ? <Image src={logo} style={s.logo} /> : <Text style={s.headerTitle}>HARMONIZE</Text>}
           <View style={s.headerRight}>
-            <Text style={s.headerTitle}>Comprovante de Atendimento</Text>
+            <Text style={s.headerTitle}>{cabecalho}</Text>
             <Text style={s.headerSub}>HIPRO HOF · Ultrassom Microfocado</Text>
           </View>
         </View>
@@ -141,6 +141,6 @@ function FichaDocumento({ f, logo, rodape }: { f: FichaAssinada; logo: string; r
 }
 
 /** Gera o PDF. `logo` é um endereço de imagem (o próprio site) ou vazio. */
-export async function gerarFichaAssinadaPdf(f: FichaAssinada, logo: string, rodape: string): Promise<Blob> {
-  return pdf(<FichaDocumento f={f} logo={logo} rodape={rodape} />).toBlob();
+export async function gerarFichaAssinadaPdf(f: FichaAssinada, logo: string, rodape: string, cabecalho = "Comprovante de Atendimento"): Promise<Blob> {
+  return pdf(<FichaDocumento f={f} logo={logo} rodape={rodape} cabecalho={cabecalho} />).toBlob();
 }
