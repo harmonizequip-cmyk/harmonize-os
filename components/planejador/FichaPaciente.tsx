@@ -23,7 +23,7 @@ import { linkNovoPlanejamento } from "@/lib/atalhos";
 import { confirmar, avisar } from "@/components/Dialogos";
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
 import { montarLinhaDoTempo, resumirHistorico, type EntradaHistorico } from "@/lib/historico-paciente";
-import { idade, situacaoDoPlano, type PacienteResumo, type PlanoDoPaciente } from "@/lib/pacientes";
+import { fichasParaJuntar, idade, situacaoDoPlano, type PacienteResumo, type PlanoDoPaciente } from "@/lib/pacientes";
 import { saldoParaProximaSessao } from "@/lib/historico-paciente";
 import SeloSituacao from "@/components/planejador/SeloSituacao";
 import ConfirmarApagarModal from "@/components/ConfirmarApagarModal";
@@ -195,8 +195,8 @@ export default function FichaPaciente({
     onMudou();
   }
 
-  async function juntar() {
-    const outro = paraJuntar.find((o) => o.pacienteId === juntarCom);
+  async function juntar(id = juntarCom) {
+    const outro = paraJuntar.find((o) => o.pacienteId === id);
     if (!outro) return;
     const ok = await confirmar({
       titulo: `Juntar "${outro.nome}" em "${paciente!.nome}"?`,
@@ -379,6 +379,52 @@ export default function FichaPaciente({
             />
           )}
 
+          {/* Mesmo paciente em outra ficha (planejamento feito à mão com outro nome): juntar à vista (30/11/2026). */}
+          {podeEditar && paraJuntar.length > 0 && (() => {
+            const lista = fichasParaJuntar(paciente.nome, paraJuntar);
+            const parecidos = lista.filter((x) => x.parecido).slice(0, 4);
+            return (
+              <section className="rounded-2xl bg-white p-3 ring-1 ring-neutral-200/80">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-neutral-800">
+                  <Combine size={15} /> Este paciente tem outra ficha?
+                </p>
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Se um planejamento foi feito com o nome escrito de outro jeito, junte as fichas: os planejamentos da outra passam para esta.
+                </p>
+                {parecidos.length > 0 && (
+                  <ul className="mt-2 space-y-1.5">
+                    {parecidos.map(({ item: o }) => (
+                      <li key={o.pacienteId!} className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 ring-1 ring-amber-200">
+                        <span className="min-w-0 flex-1 text-sm text-neutral-800">
+                          <b>{o.nome}</b>
+                          <span className="block text-[11px] text-neutral-500">
+                            {o.planos.length} {o.planos.length === 1 ? "planejamento" : "planejamentos"} · nome parecido
+                          </span>
+                        </span>
+                        <button onClick={() => juntar(o.pacienteId!)} className="min-h-10 flex-shrink-0 rounded-full bg-brand-teal px-4 text-xs font-bold text-white">
+                          Juntar aqui
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-2 flex gap-2">
+                  <select value={juntarCom} onChange={(e) => setJuntarCom(e.target.value)} className={`${entrada} min-w-0 flex-1`}>
+                    <option value="">{parecidos.length ? "Outra ficha..." : "Escolha a outra ficha"}</option>
+                    {lista.map(({ item: o }) => (
+                      <option key={o.pacienteId!} value={o.pacienteId!}>
+                        {o.nome} ({o.planos.length} {o.planos.length === 1 ? "planejamento" : "planejamentos"})
+                      </option>
+                    ))}
+                  </select>
+                  <button onClick={() => juntar()} disabled={!juntarCom} className="min-h-10 flex-shrink-0 rounded-lg bg-neutral-800 px-4 text-sm font-semibold text-white disabled:opacity-40">
+                    Juntar
+                  </button>
+                </div>
+              </section>
+            );
+          })()}
+
           {/* Planejamentos (cada um com as suas sessões). */}
           <section className="space-y-2">
             <div className="flex items-center justify-between gap-2 px-1">
@@ -516,33 +562,12 @@ export default function FichaPaciente({
           </section>
 
           {/* Cadastro repetido ou sem uso. */}
-          {podeEditar && (paraJuntar.length > 0 || paciente.planos.length === 0) && (
+          {podeEditar && paciente.planos.length === 0 && (
             <details className="group rounded-2xl bg-white p-3 ring-1 ring-neutral-200/80" open={paciente.planos.length === 0}>
               <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between text-sm font-semibold text-neutral-700">
                 Mais opções <ChevronRight size={16} className="transition group-open:rotate-90" />
               </summary>
               <div className="mt-2 space-y-2">
-              {paraJuntar.length > 0 && (
-                <>
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-neutral-800">
-                    <Combine size={15} /> Mesmo paciente com outro nome?
-                  </p>
-                  <p className="text-xs text-neutral-500">Escolha o cadastro repetido para trazer as sessões dele para esta ficha.</p>
-                  <div className="flex gap-2">
-                    <select value={juntarCom} onChange={(e) => setJuntarCom(e.target.value)} className={`${entrada} min-w-0 flex-1`}>
-                      <option value="">Escolha o paciente</option>
-                      {paraJuntar.map((o) => (
-                        <option key={o.pacienteId!} value={o.pacienteId!}>
-                          {o.nome} ({o.planos.length} {o.planos.length === 1 ? "planejamento" : "planejamentos"})
-                        </option>
-                      ))}
-                    </select>
-                    <button onClick={juntar} disabled={!juntarCom} className="min-h-10 flex-shrink-0 rounded-lg bg-neutral-800 px-4 text-sm font-semibold text-white disabled:opacity-40">
-                      Juntar
-                    </button>
-                  </div>
-                </>
-              )}
               {paciente.planos.length === 0 && (
                 <button onClick={excluirCadastro} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rose-50 px-4 text-xs font-semibold text-rose-600">
                   <Trash2 size={14} /> Excluir cadastro

@@ -255,3 +255,22 @@ export function agruparPacientesPorCliente<T extends PlanoDoPaciente>(
       a.nome.localeCompare(b.nome, "pt-BR")
   );
 }
+
+/**
+ * Fichas que podem ser do mesmo paciente (pedido do dono, 30/11/2026: a cliente
+ * fez um planejamento à mão e o paciente ficou com duas fichas). Parecido =
+ * mesmo primeiro nome, ou um nome contido no outro ("Maria" e "Maria Souza").
+ * Devolve os parecidos primeiro, depois os outros, em ordem alfabética.
+ */
+export function fichasParaJuntar<T extends { nome: string }>(nome: string, outros: T[]): { item: T; parecido: boolean }[] {
+  const n = normalizarNome(nome);
+  const primeiro = n.split(" ")[0] ?? "";
+  const parecido = (o: T) => {
+    const x = normalizarNome(o.nome);
+    if (!x || !n) return false;
+    return x.includes(n) || n.includes(x) || (primeiro.length >= 3 && x.split(" ")[0] === primeiro);
+  };
+  return outros
+    .map((item) => ({ item, parecido: parecido(item) }))
+    .sort((a, b) => Number(b.parecido) - Number(a.parecido) || a.item.nome.localeCompare(b.item.nome, "pt-BR"));
+}

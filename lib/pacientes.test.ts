@@ -151,3 +151,17 @@ describe("disparos por paciente e total da seleção", () => {
     expect(totalDeDisparos([a, b], "2026-10-01")).toBe(5000);
   });
 });
+
+import { fichasParaJuntar } from "./pacientes";
+describe("fichasParaJuntar", () => {
+  it("põe as fichas parecidas primeiro", () => {
+    const r = fichasParaJuntar("Maria", [{ nome: "Ana Lima" }, { nome: "MARIA Souza" }, { nome: "Mariana" }, { nome: "Maria Clara" }]);
+    expect(r.map((x) => [x.item.nome, x.parecido])).toEqual([
+      ["Maria Clara", true],
+      ["MARIA Souza", true],
+      ["Mariana", true],
+      ["Ana Lima", false],
+    ]);
+    expect(fichasParaJuntar("Jose da Silva", [{ nome: "José" }])[0].parecido).toBe(true);
+  });
+});
