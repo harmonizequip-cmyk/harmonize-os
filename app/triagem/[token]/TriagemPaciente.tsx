@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 import CanvasAssinatura, { type CanvasAssinaturaApi } from "@/components/planejador/CanvasAssinatura";
 import { CONTRAINDICACOES, registroDoPaciente, type Contraindicacao } from "@/lib/triagem-hipro";
+import { hojeLocal } from "@/lib/period";
 import { TERMO_PARAGRAFOS, TERMO_TITULO, TERMO_VERSAO } from "@/lib/consentimento-hipro";
 
 const URL_FUNCAO = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/triagem-paciente`;
@@ -22,6 +23,8 @@ interface Dados {
   profissional: string;
   data: string | null;
   clinica: string | null;
+  /** Primeiro cadastro: a ficha ainda não tem WhatsApp ou nascimento. */
+  pede_cadastro?: boolean;
 }
 
 function dataBr(iso: string | null) {
@@ -40,7 +43,7 @@ function paraDataUrl(b: Blob): Promise<string> {
 }
 
 /** Prévia do dono (Recursos em teste): /triagem/exemplo, com dados de exemplo e nada enviado. */
-const EXEMPLO: Dados = { paciente: "Maria (exemplo)", sessao: 1, sessoes: 2, procedimento: "Full Face", profissional: "Dra. Ana", data: null, clinica: "Clínica de exemplo" };
+const EXEMPLO: Dados = { paciente: "Maria (exemplo)", sessao: 1, sessoes: 2, procedimento: "Full Face", profissional: "Dra. Ana", data: null, clinica: "Clínica de exemplo", pede_cadastro: true };
 
 export default function TriagemPaciente({ token }: { token: string }) {
   const demo = token === "exemplo";
@@ -51,6 +54,8 @@ export default function TriagemPaciente({ token }: { token: string }) {
   const [nenhuma, setNenhuma] = useState(false);
   const [termo, setTermo] = useState(false);
   const [nome, setNome] = useState("");
+  const [nascimento, setNascimento] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
   const [temAssinatura, setTemAssinatura] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -93,6 +98,14 @@ export default function TriagemPaciente({ token }: { token: string }) {
     if (!algumaMarcada && !nenhuma) return setErro("Marque o que você tem, ou \"Não tenho nenhuma destas condições\".");
     if (!termo) return setErro("Leia o termo e marque \"Li e concordo\".");
     if (!nome.trim()) return setErro("Escreva o seu nome completo.");
+    const pede = !!dados?.pede_cadastro;
+    const zap = whatsapp.replace(/\D/g, "");
+    if (pede) {
+      if (nome.trim().split(/\s+/).length < 2) return setErro("Escreva o seu nome completo (nome e sobrenome).");
+      if (!nascimento) return setErro("Preencha a sua data de nascimento.");
+      if (nascimento > hojeLocal() || nascimento < "1900-01-01") return setErro("Confira a data de nascimento.");
+      if (zap.length < 10 || zap.length > 13) return setErro("Escreva o seu WhatsApp com DDD.");
+    }
     const b = await canvas.current?.exportar();
     if (!b) return setErro("Falta a sua assinatura no quadro.");
     if (demo) {
@@ -105,7 +118,7 @@ export default function TriagemPaciente({ token }: { token: string }) {
     try {
       const imagem = await paraDataUrl(b);
       const triagem = registroDoPaciente(marcadas, termo);
-      const r = await fetch(URL_FUNCAO, { method: "POST", headers: CABECALHOS, body: JSON.stringify({ token, nome, triagem, imagem }) });
+      const r = await fetch(URL_FUNCAO, { method: "POST", headers: CABECALHOS, body: JSON.stringify({ token, nome, triagem, imagem, ...(pede ? { nascimento, whatsapp: zap } : {}) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) {
         setErro(j.erro ?? "Não consegui enviar. Tente de novo.");
@@ -179,8 +192,27 @@ export default function TriagemPaciente({ token }: { token: string }) {
               </div>
             </section>
 
+            {dados.pede_cadastro && (
+              <section className="space-y-3 rounded-3xl bg-white p-5 ring-1 ring-neutral-200">
+                <p className="text-base font-extrabold text-neutral-900">1. Seus dados</p>
+                <p className="text-sm text-neutral-600">É o seu primeiro cadastro na clínica.</p>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-neutral-500">Nome completo</span>
+                  <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" className="w-full rounded-xl bg-white px-3.5 py-3 text-[16px] text-neutral-900 ring-1 ring-neutral-300 outline-none focus:ring-2 focus:ring-teal-500" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-neutral-500">Data de nascimento</span>
+                  <input type="date" value={nascimento} onChange={(e) => setNascimento(e.target.value)} max={hojeLocal()} autoComplete="bday" className="w-full rounded-xl bg-white px-3.5 py-3 text-[16px] text-neutral-900 ring-1 ring-neutral-300 outline-none focus:ring-2 focus:ring-teal-500" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-neutral-500">WhatsApp com DDD</span>
+                  <input type="tel" inputMode="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="(83) 99999-0000" autoComplete="tel" className="w-full rounded-xl bg-white px-3.5 py-3 text-[16px] text-neutral-900 ring-1 ring-neutral-300 outline-none focus:ring-2 focus:ring-teal-500" />
+                </label>
+              </section>
+            )}
+
             <section className="space-y-2 rounded-3xl bg-white p-5 ring-1 ring-neutral-200">
-              <p className="text-base font-extrabold text-neutral-900">1. Triagem de saúde</p>
+              <p className="text-base font-extrabold text-neutral-900">{dados.pede_cadastro ? "2" : "1"}. Triagem de saúde</p>
               <p className="text-sm text-neutral-600">Marque o que se aplica a você hoje.</p>
               <div className="space-y-1.5 pt-1">{CONTRAINDICACOES.map(caixa)}</div>
               <label className={`mt-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ${nenhuma ? "bg-emerald-50 ring-emerald-300" : "bg-white ring-neutral-200"}`}>
@@ -203,7 +235,7 @@ export default function TriagemPaciente({ token }: { token: string }) {
             </section>
 
             <section className="space-y-3 rounded-3xl bg-white p-5 ring-1 ring-neutral-200">
-              <p className="text-base font-extrabold text-neutral-900">2. {TERMO_TITULO}</p>
+              <p className="text-base font-extrabold text-neutral-900">{dados.pede_cadastro ? "3" : "2"}. {TERMO_TITULO}</p>
               <div className="space-y-2.5 rounded-xl bg-neutral-50 p-3 text-[15px] leading-relaxed text-neutral-800 ring-1 ring-neutral-200">
                 {TERMO_PARAGRAFOS.map((t, i) => (
                   <p key={i}>{t}</p>
@@ -217,11 +249,13 @@ export default function TriagemPaciente({ token }: { token: string }) {
             </section>
 
             <section className="space-y-3 rounded-3xl bg-white p-5 ring-1 ring-neutral-200">
-              <p className="text-base font-extrabold text-neutral-900">3. Sua assinatura</p>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-neutral-500">Nome completo</span>
-                <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" className="w-full rounded-xl bg-white px-3.5 py-3 text-[16px] text-neutral-900 ring-1 ring-neutral-300 outline-none focus:ring-2 focus:ring-teal-500" />
-              </label>
+              <p className="text-base font-extrabold text-neutral-900">{dados.pede_cadastro ? "4" : "3"}. Sua assinatura</p>
+              {!dados.pede_cadastro && (
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-neutral-500">Nome completo</span>
+                  <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" className="w-full rounded-xl bg-white px-3.5 py-3 text-[16px] text-neutral-900 ring-1 ring-neutral-300 outline-none focus:ring-2 focus:ring-teal-500" />
+                </label>
+              )}
               <CanvasAssinatura ref={canvas} rotulo="Sua assinatura" onMudou={setTemAssinatura} />
               <p className="flex items-start gap-2 text-xs text-neutral-500">
                 <ShieldCheck size={14} className="mt-0.5 flex-shrink-0" /> Assinatura eletrônica simples. Suas respostas vão só para a clínica.

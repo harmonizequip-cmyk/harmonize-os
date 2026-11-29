@@ -4418,7 +4418,7 @@ Rotas: `/planejador/<id>` (Resumo, Assinaturas), ficha do paciente, `/portal/<id
 
 **Arquivos:** `components/planejador/TriagemLinkSessao.tsx`, `components/planejador/EnviarFichaPlanejamento.tsx`, `components/planejador/AssinaturasSessoes.tsx`, `components/planejador/ColherAssinaturas.tsx`, `app/triagem/[token]/page.tsx`, `app/triagem/[token]/TriagemPaciente.tsx`, `lib/triagem-link.ts`, `lib/triagem-hipro.ts`, `lib/planejador-impressao.ts`, `lib/assinaturas-envio.ts`, `lib/ficha-assinada-pdf.tsx`, `supabase/functions/triagem-paciente/index.ts`, `proxy.ts`.
 
-**Tabela nova:** `triagens_link` (`id`, `token`, `planejamento_id`, `sessao`, `criado_por`, `created_at`, `expira_em`, `respondida_em`, `nome`, `triagem`, `imagem`, `aparelho`; RLS de leitura por `pode_assinar_planejamento`; escrita só pelas funções; gatilho `trg_somente_leitura`).
+**Tabela nova:** `triagens_link` (`id`, `token`, `planejamento_id`, `sessao`, `criado_por`, `created_at`, `expira_em`, `respondida_em`, `nome`, `triagem`, `imagem`, `aparelho`, `nascimento`, `whatsapp` (30/11/2026: primeiro cadastro do paciente pelo link completa `pacientes`); RLS de leitura por `pode_assinar_planejamento`; escrita só pelas funções; gatilho `trg_somente_leitura`).
 
 **Funções RPC:** `criar_link_triagem`, `excluir_link_triagem` (authenticated), `triagem_link_abrir`, `triagem_link_receber` (só service_role); `planejamento_do_caminho_assinatura` aceita `t/`.
 

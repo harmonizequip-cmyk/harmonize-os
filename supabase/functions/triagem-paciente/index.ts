@@ -4,7 +4,7 @@
 // procedimento (pedido do dono, 29/11/2026).
 //
 //   GET  ?token=...                                   -> o link vale? + paciente, sessão, clínica
-//   POST { token, nome, triagem: {...}, imagem: "data:image/png;base64,..." }
+//   POST { token, nome, triagem: {...}, imagem: "data:image/png;base64,...", nascimento?, whatsapp? }
 //        -> sobe a assinatura para a pasta "assinaturas" (t/<planejamento>/<link>.png)
 //           e grava a resposta (triagem_link_receber, uso único)
 //
@@ -105,6 +105,10 @@ Deno.serve(async (req) => {
     return json({ erro: "Triagem inválida. Recarregue a página." }, 400);
   }
   if (triagem?.termo?.aceito !== true) return json({ erro: "Falta marcar \"Li e concordo\" no termo." }, 400);
+  // Primeiro cadastro (ficha sem WhatsApp ou nascimento): a página manda os dois.
+  const nascimento = /^\d{4}-\d{2}-\d{2}$/.test(String(corpo?.nascimento ?? "")) ? String(corpo.nascimento) : null;
+  const whatsapp = String(corpo?.whatsapp ?? "").replace(/\D/g, "");
+  if (whatsapp && (whatsapp.length < 10 || whatsapp.length > 13)) return json({ erro: "Escreva o seu WhatsApp com DDD." }, 400);
   const png = pngDoDataUrl(String(corpo?.imagem ?? ""));
   if (!png) return json({ erro: "Falta a sua assinatura. Assine com o dedo no quadro." }, 400);
 
@@ -119,13 +123,12 @@ Deno.serve(async (req) => {
 
   const aparelho = String(req.headers.get("user-agent") ?? "").slice(0, 300);
   const registro = { ...triagem, link: { nome, em: new Date().toISOString() } };
-  const { error: eRec } = await admin.rpc("triagem_link_receber", {
-    p_token: token,
-    p_nome: nome,
-    p_triagem: registro,
-    p_imagem: caminho,
-    p_aparelho: aparelho,
-  });
+  const base = { p_token: token, p_nome: nome, p_triagem: registro, p_imagem: caminho, p_aparelho: aparelho };
+  let { error: eRec } = await admin.rpc("triagem_link_receber", { ...base, p_nascimento: nascimento, p_whatsapp: whatsapp || null });
+  // Antes do SQL de 30/11/2026 a função não tem nascimento e WhatsApp: grava sem eles.
+  if (eRec && (eRec.code === "PGRST202" || /could not find the function/i.test(eRec.message ?? ""))) {
+    ({ error: eRec } = await admin.rpc("triagem_link_receber", base));
+  }
   if (eRec) {
     await admin.storage.from("assinaturas").remove([caminho]).catch(() => {});
     return json({ erro: eRec.message || "Não consegui enviar. Tente de novo." }, 400);
