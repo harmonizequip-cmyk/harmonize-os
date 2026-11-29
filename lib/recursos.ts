@@ -32,6 +32,14 @@ export const RECURSOS: Recurso[] = [
       "No Resumo do planejamento, em cada sessão: \"Mandar triagem e termo ao paciente\" (o paciente responde e assina pelo celular dele antes do dia), \"Imprimir em branco\" e \"Enviar ficha\" (PDF da ficha do planejamento para o paciente).",
     desde: "29/11/2026",
   },
+  {
+    id: "lucro-planejador",
+    nome: "Seu lucro na calculadora de custos",
+    descricao:
+      "Em Custos de disparos do planejamento: a cliente digita quanto cobra do paciente (valor total ou preço por disparo) e vê o faturamento e o lucro líquido em cada faixa de custo (0,12, 0,10, 0,07 e outro valor).",
+    previa: "/planejador/exemplo",
+    desde: "29/11/2026",
+  },
 ];
 
 const ID_VALIDO = /^[a-z0-9-]{1,60}$/;

@@ -12,5 +12,5 @@ export default async function PortalNovoPage(props: { searchParams: Promise<{ pa
   const [cliente, paciente, liberados] = await Promise.all([clienteDoPortal(supabase), carregarPaciente(supabase, sp.paciente), carregarRecursosLiberados(supabase)]);
   const estado = estadoInicial(cliente?.profissional ?? null);
   if (paciente) Object.assign(estado, { paciente: paciente.nome, pacienteId: paciente.id });
-  return <EditorPlanejamento portal dicasPortal={estaLiberado(liberados, "tour-planejador")} triagemLinkPortal={estaLiberado(liberados, "triagem-link")} planoId={null} estado={estado} clienteId={cliente?.client_id ?? null} eventoId={null} clientes={[]} />;
+  return <EditorPlanejamento portal dicasPortal={estaLiberado(liberados, "tour-planejador")} triagemLinkPortal={estaLiberado(liberados, "triagem-link")} lucroPortal={estaLiberado(liberados, "lucro-planejador")} planoId={null} estado={estado} clienteId={cliente?.client_id ?? null} eventoId={null} clientes={[]} />;
 }

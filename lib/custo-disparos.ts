@@ -97,3 +97,41 @@ export function aplicarQuantidades(p: Plano, quantidades: Record<string, number>
   }
   return { ...p, DATA };
 }
+
+/** Como a cliente cobra o paciente: um valor total, ou um preço por disparo. */
+export type ModoCobranca = "total" | "disparo";
+
+export interface LucroFaixa {
+  /** Custo por disparo que ela paga (faixa). */
+  taxa: number;
+  custo: number;
+  faturamento: number;
+  lucro: number;
+  /** Lucro sobre o faturamento, em % inteiro (nulo sem faturamento). */
+  margem: number | null;
+}
+
+/** "R$ 1.500,00", "1500" ou "1.500,5" viram número; vazio ou inválido vira 0. */
+export function lerValor(texto: string): number {
+  const limpo = texto.replace(/[^\d,.]/g, "");
+  if (!limpo) return 0;
+  // "1.500,50" (ponto de milhar) e "1500.5" (ponto decimal).
+  const normal = limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : /\.\d{3}$/.test(limpo) ? limpo.replace(/\./g, "") : limpo;
+  const n = Number(normal);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Faturamento da cliente: o valor total, ou os disparos vezes o preço por disparo dela. */
+export function faturamentoCobrado(modo: ModoCobranca, valor: number, disparos: number): number {
+  if (!(valor > 0)) return 0;
+  return modo === "total" ? arredonda2(valor) : custoDisparos(disparos, valor);
+}
+
+/** Lucro da cliente em cada faixa de custo: faturamento menos o custo dos disparos. */
+export function lucroPorFaixa(disparos: number, faturamento: number, taxas: number[]): LucroFaixa[] {
+  return taxas.map((taxa) => {
+    const custo = custoDisparos(disparos, taxa);
+    const lucro = arredonda2(faturamento - custo);
+    return { taxa, custo, faturamento, lucro, margem: faturamento > 0 ? Math.round((lucro / faturamento) * 100) : null };
+  });
+}

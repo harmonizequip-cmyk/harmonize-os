@@ -74,3 +74,28 @@ describe("tabela da imagem de custos", () => {
     expect(custoDisparos(16500, 0.07)).toBe(1155);
   });
 });
+
+import { faturamentoCobrado, lerValor, lucroPorFaixa } from "./custo-disparos";
+describe("lucro da cliente", () => {
+  it("lê valor em reais", () => {
+    expect(lerValor("R$ 1.500,50")).toBe(1500.5);
+    expect(lerValor("1500")).toBe(1500);
+    expect(lerValor("1.500")).toBe(1500);
+    expect(lerValor("0,25")).toBe(0.25);
+    expect(lerValor("")).toBe(0);
+  });
+  it("faturamento por valor total ou por disparo", () => {
+    expect(faturamentoCobrado("total", 3000, 10000)).toBe(3000);
+    expect(faturamentoCobrado("disparo", 0.25, 10000)).toBe(2500);
+    expect(faturamentoCobrado("disparo", 0, 10000)).toBe(0);
+  });
+  it("lucro em cada faixa", () => {
+    const r = lucroPorFaixa(10000, 2500, [0.12, 0.1, 0.07]);
+    expect(r.map((x) => [x.custo, x.lucro, x.margem])).toEqual([
+      [1200, 1300, 52],
+      [1000, 1500, 60],
+      [700, 1800, 72],
+    ]);
+    expect(lucroPorFaixa(10000, 0, [0.12])[0].margem).toBeNull();
+  });
+});

@@ -122,7 +122,10 @@ export default function EditorPlanejamento({
   voltarPara,
   dicasPortal,
   triagemLinkPortal,
+  lucroPortal,
 }: {
+  /** Portal: "Seu lucro" na calculadora de custos (recurso "lucro-planejador" liberado). */
+  lucroPortal?: boolean;
   /** Portal: triagem e termo pelo link e "Enviar ficha" (recurso "triagem-link" liberado em Recursos em teste). */
   triagemLinkPortal?: boolean;
   /** Portal: mostra as dicas de uma vez (só depois que o dono libera o tour em Recursos em teste). */
@@ -1762,6 +1765,7 @@ export default function EditorPlanejamento({
         onFechar={() => setCustos(false)}
         plano={plano}
         podeAplicar={!somenteLeitura}
+        mostrarLucro={!portal || !!lucroPortal}
         onAplicar={(q) => {
           mudar((p) => aplicarQuantidades(p, q));
           mostrarAviso("Quantidades aplicadas no planejamento.");

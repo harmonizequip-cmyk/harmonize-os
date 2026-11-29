@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Calculator, Download, ImageIcon, Loader2, RotateCcw, Share2 } from "lucide-react";
+import { ArrowLeft, Calculator, Download, ImageIcon, Loader2, RotateCcw, Share2, TrendingUp } from "lucide-react";
 import { Folha } from "@/components/planejador/Partes";
 import { formatCurrency } from "@/lib/format";
 import type { Plano } from "@/lib/planejador";
-import { TAXAS_PADRAO, aplicarQuantidades, areasParaCusto, custoDisparos, lerTaxa } from "@/lib/custo-disparos";
+import { TAXAS_PADRAO, aplicarQuantidades, areasParaCusto, custoDisparos, faturamentoCobrado, lerTaxa, lerValor, lucroPorFaixa, type ModoCobranca } from "@/lib/custo-disparos";
 import { carregarFotosAreas, drawCustoDisparos } from "@/lib/custo-disparos-imagem";
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -22,7 +22,10 @@ export default function CustoDisparos({
   plano,
   podeAplicar,
   onAplicar,
+  mostrarLucro = true,
 }: {
+  /** "Seu lucro" (29/11/2026): no portal, só com o recurso "lucro-planejador" liberado. */
+  mostrarLucro?: boolean;
   aberta: boolean;
   onFechar: () => void;
   plano: Plano;
@@ -32,12 +35,25 @@ export default function CustoDisparos({
   const areas = useMemo(() => areasParaCusto(plano), [plano]);
   const [outra, setOutra] = useState("");
   const [qtd, setQtd] = useState<Record<string, string>>({});
+  // Seu lucro: quanto ela cobra do paciente (valor total ou preço por disparo).
+  const [modo, setModo] = useState<ModoCobranca>("total");
+  const [cobranca, setCobranca] = useState("");
 
   // Cada vez que abre (ou o plano muda por fora), volta às quantidades do planejamento.
   useEffect(() => {
     if (!aberta) return;
     setQtd(Object.fromEntries(areas.map((a) => [a.id, String(a.disparos)])));
   }, [aberta, areas]);
+  // Ao abrir, o valor total já vem do "Valor do procedimento" do planejamento, se houver.
+  useEffect(() => {
+    if (!aberta) return;
+    const v = lerValor(plano.valorProc || "");
+    if (v > 0) {
+      setModo("total");
+      setCobranca(v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberta]);
 
   const [imagem, setImagem] = useState<{ url: string; arquivo: File | null } | null>(null);
   const [gerando, setGerando] = useState(false);
@@ -57,6 +73,9 @@ export default function CustoDisparos({
   const mudou = linhas.some((l) => l.mudou);
   const taxaOutra = lerTaxa(outra);
   const taxas = taxaOutra > 0 && !TAXAS_PADRAO.includes(taxaOutra) ? [...TAXAS_PADRAO, taxaOutra] : TAXAS_PADRAO;
+  const valorCobranca = modo === "total" ? lerValor(cobranca) : lerTaxa(cobranca);
+  const faturamento = faturamentoCobrado(modo, valorCobranca, totalNovo);
+  const lucros = lucroPorFaixa(totalNovo, faturamento, taxas);
   async function gerarImagem() {
     setGerando(true);
     setNota(null);
@@ -179,6 +198,73 @@ export default function CustoDisparos({
                 className="w-full rounded-xl bg-white px-3.5 py-2.5 text-[15px] text-neutral-900 ring-1 ring-neutral-200 outline-none focus:ring-2 focus:ring-brand-teal"
               />
             </label>
+
+            {mostrarLucro && (
+              <section className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-neutral-200">
+                <div>
+                  <p className="flex items-center gap-1.5 text-sm font-extrabold text-neutral-900">
+                    <TrendingUp size={16} className="text-emerald-600" /> Seu lucro
+                  </p>
+                  <p className="text-xs text-neutral-500">Quanto você cobra do paciente, menos o custo dos disparos em cada faixa.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-1 rounded-2xl bg-neutral-100 p-1">
+                  {(["total", "disparo"] as ModoCobranca[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setModo(m);
+                        setCobranca("");
+                      }}
+                      className={`min-h-10 rounded-xl text-sm font-bold ${modo === m ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-500"}`}
+                    >
+                      {m === "total" ? "Valor total" : "Por disparo"}
+                    </button>
+                  ))}
+                </div>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                    {modo === "total" ? "Quanto você cobra do paciente (R$)" : "Quanto você cobra por disparo (R$)"}
+                  </span>
+                  <input
+                    inputMode="decimal"
+                    value={cobranca}
+                    placeholder={modo === "total" ? "Ex.: 3.000,00" : "Ex.: 0,25"}
+                    onChange={(e) => setCobranca(e.target.value.replace(/[^\d,.]/g, ""))}
+                    className="w-full rounded-xl bg-white px-3.5 py-2.5 text-[15px] font-bold tabular-nums text-neutral-900 ring-1 ring-neutral-200 outline-none focus:ring-2 focus:ring-brand-teal"
+                  />
+                </label>
+                {faturamento > 0 ? (
+                  <>
+                    <p className="text-sm text-neutral-700">
+                      Faturamento: <b className="tabular-nums text-neutral-900">{formatCurrency(faturamento)}</b>
+                      {modo === "disparo" && (
+                        <span className="text-neutral-500">
+                          {" "}
+                          ({fmt(totalNovo)} × {rotuloTaxa(valorCobranca)})
+                        </span>
+                      )}
+                    </p>
+                    <div className="space-y-1.5">
+                      {lucros.map((l) => (
+                        <div key={l.taxa} className="rounded-2xl bg-neutral-50 px-3 py-2.5 ring-1 ring-neutral-200/70">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-neutral-600">Custo de {rotuloTaxa(l.taxa)} por disparo</span>
+                            <span className={`text-[17px] font-black tabular-nums ${l.lucro >= 0 ? "text-emerald-700" : "text-rose-600"}`}>{formatCurrency(l.lucro)}</span>
+                          </div>
+                          <p className="mt-0.5 text-[11.5px] tabular-nums text-neutral-500">
+                            {formatCurrency(l.faturamento)} - {formatCurrency(l.custo)} de disparos
+                            {l.margem !== null ? ` · ${l.lucro >= 0 ? "lucro" : "prejuízo"} de ${Math.abs(l.margem)}%` : ""}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-neutral-400">Digite o valor para ver o faturamento e o lucro líquido em cada faixa.</p>
+                )}
+              </section>
+            )}
 
             <div className="space-y-2">
               <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Por área (dá para mudar a quantidade)</p>

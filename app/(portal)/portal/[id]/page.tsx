@@ -16,7 +16,7 @@ export default async function PortalPlanejamentoPage(props: { params: Promise<{ 
     <EditorPlanejamento
       portal
       dicasPortal={estaLiberado(liberados, "tour-planejador")}
-      triagemLinkPortal={estaLiberado(liberados, "triagem-link")}
+      triagemLinkPortal={estaLiberado(liberados, "triagem-link")} lucroPortal={estaLiberado(liberados, "lucro-planejador")}
       key={plano.id}
       planoId={plano.id}
       estado={plano.estado ?? {}}
