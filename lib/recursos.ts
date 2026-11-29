@@ -26,6 +26,7 @@ export const RECURSOS: Recurso[] = [
   },
   {
     id: "triagem-link",
+    previa: "/triagem/exemplo",
     nome: "Triagem e termo pelo link e Enviar ficha",
     descricao:
       "No Resumo do planejamento, em cada sessão: \"Mandar triagem e termo ao paciente\" (o paciente responde e assina pelo celular dele antes do dia), \"Imprimir em branco\" e \"Enviar ficha\" (PDF da ficha do planejamento para o paciente).",

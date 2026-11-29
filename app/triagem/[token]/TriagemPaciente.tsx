@@ -39,7 +39,11 @@ function paraDataUrl(b: Blob): Promise<string> {
   });
 }
 
+/** Prévia do dono (Recursos em teste): /triagem/exemplo, com dados de exemplo e nada enviado. */
+const EXEMPLO: Dados = { paciente: "Maria (exemplo)", sessao: 1, sessoes: 2, procedimento: "Full Face", profissional: "Dra. Ana", data: null, clinica: "Clínica de exemplo" };
+
 export default function TriagemPaciente({ token }: { token: string }) {
+  const demo = token === "exemplo";
   const [estado, setEstado] = useState<"carregando" | "pronto" | "invalido" | "enviado">("carregando");
   const [motivo, setMotivo] = useState("");
   const [dados, setDados] = useState<Dados | null>(null);
@@ -53,6 +57,12 @@ export default function TriagemPaciente({ token }: { token: string }) {
   const canvas = useRef<CanvasAssinaturaApi>(null);
 
   useEffect(() => {
+    if (demo) {
+      setDados(EXEMPLO);
+      setNome(EXEMPLO.paciente);
+      setEstado("pronto");
+      return;
+    }
     fetch(`${URL_FUNCAO}?token=${encodeURIComponent(token)}`, { headers: CABECALHOS })
       .then((r) => r.json())
       .then((j) => {
@@ -69,7 +79,7 @@ export default function TriagemPaciente({ token }: { token: string }) {
         setMotivo("Não consegui abrir agora. Confira a internet e tente de novo.");
         setEstado("invalido");
       });
-  }, [token]);
+  }, [token, demo]);
 
   const algumaMarcada = Object.values(marcadas).some(Boolean);
 
@@ -85,6 +95,12 @@ export default function TriagemPaciente({ token }: { token: string }) {
     if (!nome.trim()) return setErro("Escreva o seu nome completo.");
     const b = await canvas.current?.exportar();
     if (!b) return setErro("Falta a sua assinatura no quadro.");
+    if (demo) {
+      setMotivo("Esta é a prévia: nada foi enviado. Com um paciente de verdade, a resposta e a assinatura chegam no planejamento e você recebe um aviso no celular.");
+      setEstado("enviado");
+      window.scrollTo({ top: 0 });
+      return;
+    }
     setEnviando(true);
     try {
       const imagem = await paraDataUrl(b);
@@ -145,6 +161,11 @@ export default function TriagemPaciente({ token }: { token: string }) {
 
         {estado === "pronto" && dados && (
           <div className="mt-5 space-y-4">
+            {demo && (
+              <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">
+                Prévia: é assim que o paciente vê o link. Pode marcar e assinar à vontade; nada é enviado.
+              </p>
+            )}
             <section className="rounded-3xl bg-white p-5 ring-1 ring-neutral-200">
               <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Antes do procedimento</p>
               <h1 className="mt-1 text-xl font-extrabold text-neutral-900">Triagem e termo de consentimento</h1>
