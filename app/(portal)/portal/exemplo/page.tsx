@@ -17,6 +17,7 @@ export default async function PortalExemploPage() {
     <EditorPlanejamento
       portal
       demo
+      lucroPortal={estaLiberado(liberados, "lucro-planejador")}
       planoId={null}
       estado={estadoDeExemplo(hojeLocal(), cliente?.profissional ?? null)}
       clienteId={cliente?.client_id ?? null}

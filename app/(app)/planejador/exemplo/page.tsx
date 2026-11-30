@@ -10,6 +10,7 @@ export default function PreviaTourPage() {
     <EditorPlanejamento
       portal
       demo
+      lucroPortal
       voltarPara="/planejador"
       planoId={null}
       estado={estadoDeExemplo(hojeLocal(), "Dra. Exemplo")}
