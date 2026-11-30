@@ -72,7 +72,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { confirmar } from "@/components/Dialogos";
-import { CircleCheck, Compass, PenLine as IconeAssinar } from "lucide-react";
+import { CircleCheck, Compass, PenLine as IconeAssinar, TrendingUp } from "lucide-react";
 import TourGuiado from "@/components/planejador/TourGuiado";
 import DicaUmaVez from "@/components/planejador/DicaUmaVez";
 import ColherAssinaturas from "@/components/planejador/ColherAssinaturas";
@@ -171,6 +171,7 @@ export default function EditorPlanejamento({
   const [novaArea, setNovaArea] = useState(false);
   const [seletor, setSeletor] = useState(false);
   const [custos, setCustos] = useState(false);
+  const [custosNoLucro, setCustosNoLucro] = useState(false);
   // Planejamento novo sempre pergunta quantas sessões o paciente vai fazer (planos que já existem, nunca).
   const [perguntarSessoes, setPerguntarSessoes] = useState(() => !planoId && estado.sessoesTotal === undefined && !somenteLeitura);
   const [maisSessoes, setMaisSessoes] = useState<number | null>(null);
@@ -1190,7 +1191,7 @@ export default function EditorPlanejamento({
       </header>
 
       <div ref={rolagem} className="flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto max-w-3xl space-y-3 px-4 pb-32 pt-4">
+        <div className="mx-auto max-w-3xl space-y-3 px-4 pb-48 pt-4">
           {aba === "paciente" && (
             <div key="paciente" className="space-y-3 animate-[aparecer_.25s_ease-out]">
               {!portal && (
@@ -1693,6 +1694,21 @@ export default function EditorPlanejamento({
         </div>
       )}
 
+      {/* Botão flutuante "Seu lucro" (30/11/2026, pedido do dono): abre os custos já no lucro. */}
+      {!digitando && (aba === "areas" || aba === "resumo") && (!portal || !!lucroPortal) && totalDistribuido(plano) > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            setCustosNoLucro(true);
+            setCustos(true);
+          }}
+          className="absolute right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-2 rounded-full bg-emerald-600 py-3 pl-3.5 pr-4 text-sm font-extrabold text-white shadow-[0_10px_28px_-8px_rgba(5,150,105,0.7)] ring-4 ring-white active:scale-95"
+          aria-label="Ver seu lucro"
+        >
+          <TrendingUp size={18} /> Seu lucro
+        </button>
+      )}
+
       {aviso && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 z-30 flex justify-center px-4">
           <p className="rounded-full bg-neutral-900/90 px-4 py-2 text-sm font-medium text-white shadow-lg animate-[aparecer_.2s_ease-out]">{aviso}</p>
@@ -1762,10 +1778,11 @@ export default function EditorPlanejamento({
       )}
       <CustoDisparos
         aberta={custos}
-        onFechar={() => setCustos(false)}
+        onFechar={() => (setCustos(false), setCustosNoLucro(false))}
         plano={plano}
         podeAplicar={!somenteLeitura}
         mostrarLucro={!portal || !!lucroPortal}
+        focoLucro={custosNoLucro}
         onAplicar={(q) => {
           mudar((p) => aplicarQuantidades(p, q));
           mostrarAviso("Quantidades aplicadas no planejamento.");

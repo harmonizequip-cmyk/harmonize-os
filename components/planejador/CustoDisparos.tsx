@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Calculator, Download, ImageIcon, Loader2, RotateCcw, Share2, TrendingUp } from "lucide-react";
 import { Folha } from "@/components/planejador/Partes";
 import { formatCurrency } from "@/lib/format";
@@ -23,7 +23,10 @@ export default function CustoDisparos({
   podeAplicar,
   onAplicar,
   mostrarLucro = true,
+  focoLucro = false,
 }: {
+  /** Aberta pelo botão flutuante "Seu lucro": rola até o lucro e põe o cursor no valor. */
+  focoLucro?: boolean;
   /** "Seu lucro" (29/11/2026): no portal, só com o recurso "lucro-planejador" liberado. */
   mostrarLucro?: boolean;
   aberta: boolean;
@@ -38,6 +41,16 @@ export default function CustoDisparos({
   // Seu lucro: quanto ela cobra do paciente (valor total ou preço por disparo).
   const [modo, setModo] = useState<ModoCobranca>("total");
   const [cobranca, setCobranca] = useState("");
+  const lucroRef = useRef<HTMLElement>(null);
+  const cobrancaRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!aberta || !focoLucro || !mostrarLucro) return;
+    const t = setTimeout(() => {
+      lucroRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!cobrancaRef.current?.value) cobrancaRef.current?.focus({ preventScroll: true });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [aberta, focoLucro, mostrarLucro]);
 
   // Cada vez que abre (ou o plano muda por fora), volta às quantidades do planejamento.
   useEffect(() => {
@@ -183,27 +196,14 @@ export default function CustoDisparos({
               </div>
             </div>
 
-            <button type="button" onClick={gerarImagem} disabled={gerando} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-gradient py-3.5 text-sm font-bold text-white shadow-glow-teal disabled:opacity-60">
-              {gerando ? <Loader2 size={16} className="animate-spin" /> : <ImageIcon size={16} />} {gerando ? "Montando a imagem..." : "Gerar imagem para enviar"}
-            </button>
-            {nota && <p className="text-xs text-rose-600">{nota}</p>}
-
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Outro valor por disparo (opcional)</span>
-              <input
-                inputMode="decimal"
-                value={outra}
-                placeholder="Ex.: 0,09"
-                onChange={(e) => setOutra(e.target.value.replace(/[^\d,.]/g, ""))}
-                className="w-full rounded-xl bg-white px-3.5 py-2.5 text-[15px] text-neutral-900 ring-1 ring-neutral-200 outline-none focus:ring-2 focus:ring-brand-teal"
-              />
-            </label>
-
             {mostrarLucro && (
-              <section className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-neutral-200">
+              <section ref={lucroRef} className="scroll-mt-4 space-y-3 rounded-3xl bg-gradient-to-br from-emerald-50 to-white p-4 ring-2 ring-emerald-400 shadow-[0_8px_24px_-12px_rgba(5,150,105,0.45)]">
                 <div>
-                  <p className="flex items-center gap-1.5 text-sm font-extrabold text-neutral-900">
-                    <TrendingUp size={16} className="text-emerald-600" /> Seu lucro
+                  <p className="flex items-center gap-2 text-base font-black text-neutral-900">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                      <TrendingUp size={17} />
+                    </span>
+                    Seu lucro
                   </p>
                   <p className="text-xs text-neutral-500">Quanto você cobra do paciente, menos o custo dos disparos em cada faixa.</p>
                 </div>
@@ -227,6 +227,7 @@ export default function CustoDisparos({
                     {modo === "total" ? "Quanto você cobra do paciente (R$)" : "Quanto você cobra por disparo (R$)"}
                   </span>
                   <input
+                    ref={cobrancaRef}
                     inputMode="decimal"
                     value={cobranca}
                     placeholder={modo === "total" ? "Ex.: 3.000,00" : "Ex.: 0,25"}
@@ -265,6 +266,22 @@ export default function CustoDisparos({
                 )}
               </section>
             )}
+
+            <button type="button" onClick={gerarImagem} disabled={gerando} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-gradient py-3.5 text-sm font-bold text-white shadow-glow-teal disabled:opacity-60">
+              {gerando ? <Loader2 size={16} className="animate-spin" /> : <ImageIcon size={16} />} {gerando ? "Montando a imagem..." : "Gerar imagem para enviar"}
+            </button>
+            {nota && <p className="text-xs text-rose-600">{nota}</p>}
+
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Outro valor por disparo (opcional)</span>
+              <input
+                inputMode="decimal"
+                value={outra}
+                placeholder="Ex.: 0,09"
+                onChange={(e) => setOutra(e.target.value.replace(/[^\d,.]/g, ""))}
+                className="w-full rounded-xl bg-white px-3.5 py-2.5 text-[15px] text-neutral-900 ring-1 ring-neutral-200 outline-none focus:ring-2 focus:ring-brand-teal"
+              />
+            </label>
 
             <div className="space-y-2">
               <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Por área (dá para mudar a quantidade)</p>
