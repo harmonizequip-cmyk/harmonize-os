@@ -143,7 +143,7 @@ interface PagamentoTela extends PagamentoLinha {
 // Formas da finalização: as de sempre e a permuta (parceiro paga com produto/serviço).
 const FORMAS_PAGAMENTO_LOCACAO: { value: string; label: string }[] = [
   ...PAYMENT_METHODS.map((p) => ({ value: p.value as string, label: p.label as string })),
-  { value: "permuta", label: "Permuta" },
+  { value: "permuta", label: "Permuta ou conta pessoal" },
 ];
 
 interface CategoryOption {
@@ -2676,6 +2676,21 @@ export default function CalculadoraLocacaoModal({
                           ))}
                         </select>
                       )}
+                      {p.forma === "outros" && (
+                        <div className="mt-2 space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11.5px] text-amber-900">
+                          <p>
+                            Ela pagou com produto, serviço ou uma conta sua (tratamento, boleto)? Use <b>Permuta ou conta pessoal</b>: em
+                            Conta pessoal, sai como Retirada na Harmonize e já baixa o gasto no Pessoal.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => updatePagamento(p.id, { forma: "permuta", pixConta: "", ...(p.permutaDestino ? {} : { permutaDestino: "empresa" as const }) })}
+                            className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white"
+                          >
+                            Usar Permuta ou conta pessoal
+                          </button>
+                        </div>
+                      )}
                       {p.forma === "permuta" && (
                         <div className="mt-2 space-y-2 rounded-lg bg-brand-lilac/5 p-2.5">
                           <div>
@@ -2683,7 +2698,7 @@ export default function CalculadoraLocacaoModal({
                             <input
                               value={p.permutaDescricao ?? ""}
                               onChange={(e) => updatePagamento(p.id, { permutaDescricao: e.target.value })}
-                              placeholder="Ex: 10 frascos de enzima, ensaio de fotos"
+                              placeholder="Ex: 10 frascos de enzima, boleto do carro"
                               maxLength={120}
                               className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
                             />
@@ -2698,7 +2713,7 @@ export default function CalculadoraLocacaoModal({
                                   (p.permutaDestino ?? "empresa") === d ? "bg-brand-teal text-white" : "text-neutral-500"
                                 }`}
                               >
-                                {d === "empresa" ? "Da empresa" : "Pessoal"}
+                                {d === "empresa" ? "Da empresa" : "Conta pessoal minha"}
                               </button>
                             ))}
                           </div>

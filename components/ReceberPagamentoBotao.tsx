@@ -18,7 +18,7 @@ const FORMAS = [
   { value: "credito", label: "Crédito" },
   { value: "transferencia", label: "Transferência" },
   { value: "outros", label: "Outros" },
-  { value: "permuta", label: "Permuta" },
+  { value: "permuta", label: "Permuta ou conta pessoal" },
 ];
 
 interface CategoriaPessoal {
@@ -397,12 +397,23 @@ export default function ReceberPagamentoBotao({
           className={campo}
         />
       </div>
+      {forma === "outros" && (
+        <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11.5px] text-amber-900">
+          <p>
+            Ela pagou com produto, serviço ou uma conta sua (tratamento, boleto)? Use <b>Permuta ou conta pessoal</b>: em
+            Conta pessoal, sai como Retirada na Harmonize e já baixa o gasto no Pessoal.
+          </p>
+          <button type="button" onClick={() => trocarForma("permuta")} className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white">
+            Usar Permuta ou conta pessoal
+          </button>
+        </div>
+      )}
       {permuta && (
         <div className="space-y-2 rounded-lg border border-neutral-200 bg-white p-2">
           <input
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
-            placeholder="O que veio (ex.: 2 caixas de bioestimulador)"
+            placeholder="O que veio (ex.: bioestimulador, boleto do carro)"
             aria-label="O que veio na permuta"
             className={`w-full ${campo}`}
           />
@@ -416,7 +427,7 @@ export default function ReceberPagamentoBotao({
                   destino === d ? "border-brand-teal bg-brand-teal text-white" : "border-neutral-300 text-neutral-600"
                 }`}
               >
-                {d === "empresa" ? "Da empresa" : "Pessoal"}
+                {d === "empresa" ? "Da empresa" : "Conta pessoal minha"}
               </button>
             ))}
           </div>
