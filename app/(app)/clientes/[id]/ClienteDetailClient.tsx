@@ -31,6 +31,7 @@ import ConversasFicha from "@/components/ConversasFicha";
 import MelhoresDatasModal from "@/components/MelhoresDatasModal";
 import { Atalho, Atalhos } from "@/components/Atalhos";
 import { textoProfissao } from "@/lib/profissao";
+import { lerEnderecosExtras, textoLocal } from "@/lib/enderecos-cliente";
 import { linkEvento, linkLancamentosCliente, linkLocacoesCliente, linkNovoPlanejamento, linkTarefasCliente } from "@/lib/atalhos";
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -67,6 +68,7 @@ interface Client {
   // Profissão e especialidade (migration 2026-12-03-profissao-cliente).
   profissao?: string | null;
   especialidade?: string | null;
+  enderecos_extras?: unknown;
 }
 
 interface RentalRow {
@@ -361,6 +363,11 @@ export default function ClienteDetailClient({
         <div>
           <p className="text-xs text-neutral-500">Endereço</p>
           <p className="mt-0.5 text-sm text-neutral-900">{client.address ?? "-"}</p>
+          {lerEnderecosExtras(client.enderecos_extras).map((l, i) => (
+            <p key={i} className="mt-1 text-xs text-neutral-500">
+              Também: {textoLocal(l, true)}
+            </p>
+          ))}
         </div>
         <div className="col-span-2 sm:col-span-4">
           <p className="text-xs text-neutral-500">Indicação</p>

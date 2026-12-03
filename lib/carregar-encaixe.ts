@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { carregarMapaCidades } from "./carregar-cidades";
 import { coordenadasDaCidade } from "./cidades-coordenadas";
+import { comLocalDaReserva } from "./enderecos-cliente";
 import { carregarRelacionamento } from "./carregar-relacionamento";
 import { agendaDoEncaixe, diasLivresSemAtendimentoPerto, oportunidadesDeEncaixe, type Oportunidade } from "./encaixe";
 import { DEFAULT_PREFERENCIAS, type Preferencias } from "./preferencias";
@@ -37,7 +38,7 @@ export async function carregarEncaixeCompleto(
   const [{ data: eventos, error: e1 }, { data: bloqueios, error: e2 }, pessoas, mapa] = await Promise.all([
     supabase
       .from("calendar_events")
-      .select("date_start, date_end, event_type, clients(city)")
+      .select("date_start, date_end, event_type, local_atendimento, clients(city)")
       .neq("status", "cancelada")
       .eq("is_test", false)
       .gte("date_start", somarDias(de, -62))
@@ -48,7 +49,7 @@ export async function carregarEncaixeCompleto(
   ]);
   if (e1 || e2) throw new Error(`Não consegui carregar a agenda para o encaixe: ${(e1 ?? e2)!.message}`);
 
-  const { ocupados, comCidade } = agendaDoEncaixe((eventos ?? []) as any[], bloqueios ?? [], de);
+  const { ocupados, comCidade } = agendaDoEncaixe(((eventos ?? []) as any[]).map(comLocalDaReserva), bloqueios ?? [], de);
 
   const cidadeBase = opcoes.incluirBase ? enc.cidadeBase : null;
   const lista = oportunidadesDeEncaixe({ hoje, ocupados, eventos: comCidade, pessoas, somenteDia: opcoes.somenteDia, diasAFrente: enc.diasAFrente, raioKm: enc.raioKm, mapa, cidadeBase });

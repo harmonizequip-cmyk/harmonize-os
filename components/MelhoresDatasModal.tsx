@@ -5,6 +5,7 @@
 // dia anterior ou no seguinte, num termômetro (Perto, Mais ou menos, Longe) e
 // em grupos. Só lê o banco; visualização também vê. Regras em lib/datas-logistica.ts.
 
+import { comLocalDaReserva } from "@/lib/enderecos-cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -105,7 +106,7 @@ async function carregarAgendaDoMes(mes: string): Promise<AgendaMes> {
     buscarTodas<{ date_start: string; date_end: string | null; event_type: string | null; clients: unknown }>((a, b) =>
       supabase
         .from("calendar_events")
-        .select("id, date_start, date_end, event_type, status, clients(city, name, display_name, treatment)")
+        .select("id, date_start, date_end, event_type, status, local_atendimento, clients(city, name, display_name, treatment)")
         .neq("status", "cancelada")
         .eq("is_test", false)
         // Locação de vários dias que começou antes ainda pode cobrir o mês.
@@ -120,10 +121,12 @@ async function carregarAgendaDoMes(mes: string): Promise<AgendaMes> {
     supabase.from("equipments").select("id, code"),
   ]);
   if (e2) throw new Error(`Não consegui carregar os bloqueios da agenda: ${e2.message}`);
-  const { ocupados, comCidade } = agendaDoEncaixe(eventos, bloqueios ?? [], de);
+  // Reserva com local próprio conta pela cidade daquele local.
+  const comLocal = eventos.map(comLocalDaReserva);
+  const { ocupados, comCidade } = agendaDoEncaixe(comLocal, bloqueios ?? [], de);
   const codigos = new Map<string, CodigoHipro>();
   for (const q of (equipamentos ?? []) as { id: string; code: string }[]) if (q.code === "hipro_1" || q.code === "hipro_2") codigos.set(q.id, q.code);
-  return { ocupados, eventos: comCidade, porEquip: agendaPorEquipamento(eventos, (bloqueios ?? []) as any[], codigos, de) };
+  return { ocupados, eventos: comCidade, porEquip: agendaPorEquipamento(comLocal, (bloqueios ?? []) as any[], codigos, de) };
 }
 
 export default function MelhoresDatasModal({

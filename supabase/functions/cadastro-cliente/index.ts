@@ -133,6 +133,15 @@ Deno.serve(async (req) => {
     const v = corpo?.dados?.[k];
     if (v != null && String(v).trim()) dados[k] = String(v).trim().slice(0, 200);
   }
+  // Outros endereços de atendimento (03/12/2026): até 3, cada um com cidade.
+  const enderecosExtras = (Array.isArray(corpo?.dados?.enderecos_extras) ? corpo.dados.enderecos_extras : [])
+    .map((e: any) => ({
+      endereco: String(e?.endereco ?? "").trim().slice(0, 200),
+      cidade: String(e?.cidade ?? "").trim().slice(0, 80),
+      uf: String(e?.uf ?? "").trim().slice(0, 2),
+    }))
+    .filter((e: { cidade: string }) => e.cidade)
+    .slice(0, 3);
   const email = (dados.email ?? "").toLowerCase();
   if (!dados.nome_completo || !dados.whatsapp || !/^\S+@\S+\.\S+$/.test(email)) {
     return json({ erro: "Preencha nome completo, WhatsApp e um e-mail válido." }, 400);
@@ -168,7 +177,11 @@ Deno.serve(async (req) => {
     criado = novoUser.user?.id ?? null;
   }
 
-  const { data: res, error } = await admin.rpc("convite_cadastro_receber", { p_token: token, p_dados: dados, p_email_login: email });
+  const { data: res, error } = await admin.rpc("convite_cadastro_receber", {
+    p_token: token,
+    p_dados: enderecosExtras.length ? { ...dados, enderecos_extras: enderecosExtras } : dados,
+    p_email_login: email,
+  });
   if (error) {
     if (criado) await admin.auth.admin.deleteUser(criado);
     return json({ erro: error.message || "Não consegui salvar o cadastro." }, 400);

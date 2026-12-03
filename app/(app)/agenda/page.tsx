@@ -3,6 +3,7 @@ import { fetchSettings } from "@/lib/settings";
 import { buscarTodas } from "@/lib/buscar-todas";
 import AgendaClient from "./AgendaClient";
 import type { SaldoCredito } from "@/lib/creditos";
+import { comLocalDaReserva } from "@/lib/enderecos-cliente";
 
 export default async function AgendaPage() {
   const supabase = createClient();
@@ -14,7 +15,7 @@ export default async function AgendaPage() {
       supabase
         .from("calendar_events")
         .select(
-          "id, event_type, title, date_start, date_end, status, confirmed, value, client_id, equipment_id, clients(name, whatsapp, treatment, display_name, city, state, address), rental_id, notes, taxa_status, confirmation_message_sent_at, is_mentoria, created_at, contagem_inicial, contagem_inicial_em"
+          "id, event_type, title, date_start, date_end, status, confirmed, value, client_id, equipment_id, clients(name, whatsapp, treatment, display_name, city, state, address), rental_id, notes, taxa_status, confirmation_message_sent_at, is_mentoria, created_at, contagem_inicial, contagem_inicial_em, local_atendimento"
         )
         .neq("status", "cancelada")
         .order("date_start", { ascending: true })
@@ -38,10 +39,14 @@ export default async function AgendaPage() {
   const equipments = equipmentsRes.data;
   const bloqueios = bloqueiosRes.data;
 
-  const normalizedEvents = events.map((e: any) => ({
-    ...e,
-    clients: Array.isArray(e.clients) ? (e.clients[0] ?? null) : (e.clients ?? null),
-  }));
+  // Reserva com local próprio (cliente com mais de um endereço): o cartão mostra
+  // a cidade daquele local e o Waze leva ao endereço dele.
+  const normalizedEvents = events.map((e: any) =>
+    comLocalDaReserva({
+      ...e,
+      clients: Array.isArray(e.clients) ? (e.clients[0] ?? null) : (e.clients ?? null),
+    })
+  );
 
   // Crédito da cliente: só para reservas ainda sem disparos.
   const idsComReserva = Array.from(

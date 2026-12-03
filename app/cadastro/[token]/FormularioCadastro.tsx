@@ -9,6 +9,7 @@
 import CampoSenha from "@/components/CampoSenha";
 import CampoProfissao, { problemaProfissao } from "@/components/CampoProfissao";
 import { ehProfissao } from "@/lib/profissao";
+import OutrosEnderecos, { enderecosParaEditar, enderecosParaGravar, type EnderecoEditavel } from "@/components/OutrosEnderecos";
 import { useEffect, useState } from "react";
 import { Gift, MessageCircle } from "lucide-react";
 import { buildWhatsAppLink } from "@/lib/format";
@@ -34,6 +35,7 @@ type Dados = {
   indicado_por: string;
   profissao: string;
   especialidade: string;
+  enderecos_extras: EnderecoEditavel[];
 };
 
 type Origem = { valor: string; rotulo: string };
@@ -48,7 +50,7 @@ const ORIGENS_PADRAO: Origem[] = [
 const VAZIO: Dados = {
   tratamento: "", nome_completo: "", nome_exibicao: "", whatsapp: "", email: "", documento: "", clinica: "", endereco: "", cidade: "", uf: "",
   como_conheceu: "", como_conheceu_rotulo: "", indicado_por: "",
-  profissao: "", especialidade: "",
+  profissao: "", especialidade: "", enderecos_extras: [],
 };
 
 export default function FormularioCadastro({ token }: { token: string }) {
@@ -96,6 +98,7 @@ export default function FormularioCadastro({ token }: { token: string }) {
           uf: r.uf ?? "",
           profissao: ehProfissao(r.profissao) ? r.profissao : "",
           especialidade: r.especialidade ?? "",
+          enderecos_extras: enderecosParaEditar(r.enderecos_extras),
         }));
         if (Array.isArray(r.origens) && r.origens.length) setOrigens(r.origens as Origem[]);
         if (r.indicacao && r.expira_em) setIndicacao({ nome: r.indicador_nome ?? null, expira: r.expira_em });
@@ -124,7 +127,7 @@ export default function FormularioCadastro({ token }: { token: string }) {
     if (senha !== senha2) return setErro("As duas senhas não são iguais.");
     setEnviando(true);
     try {
-      const r = await fetch(URL_FUNCAO, { method: "POST", headers: CABECALHOS, body: JSON.stringify({ token, dados: d, senha }) });
+      const r = await fetch(URL_FUNCAO, { method: "POST", headers: CABECALHOS, body: JSON.stringify({ token, dados: { ...d, enderecos_extras: enderecosParaGravar(d.enderecos_extras) }, senha }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) {
         setErro(j.erro ?? "Não consegui enviar. Tente de novo.");
@@ -283,6 +286,11 @@ export default function FormularioCadastro({ token }: { token: string }) {
                 UF
                 <input value={d.uf} onChange={mudar("uf")} maxLength={2} autoComplete="address-level1" className={campo} />
               </label>
+            </div>
+            <div className="space-y-1.5">
+              <p className={rotulo}>Atende em mais de uma cidade?</p>
+              <p className="text-xs text-neutral-500">Coloque os outros endereços onde você atende. A Harmonize escolhe o certo em cada reserva.</p>
+              <OutrosEnderecos valor={d.enderecos_extras} onChange={(v) => setD((x) => ({ ...x, enderecos_extras: v }))} />
             </div>
             {!indicacao && (
             <div className="space-y-2">

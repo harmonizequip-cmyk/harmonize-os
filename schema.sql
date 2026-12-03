@@ -15428,6 +15428,67 @@ comment on column public.clients.profissao is
 comment on column public.clients.especialidade is
   'Especialidade (médica ou dentista) ou o nome da profissão quando profissao = outra. Até 80 caracteres.';
 
+-- Endereços de atendimento (migration 2026-12-03-enderecos-atendimento.sql): antes das funções que os leem.
+alter table public.clients
+  add column if not exists enderecos_extras jsonb not null default '[]'::jsonb;
+alter table public.clients drop constraint if exists clients_enderecos_extras_lista;
+alter table public.clients add constraint clients_enderecos_extras_lista
+  check (jsonb_typeof(enderecos_extras) = 'array' and jsonb_array_length(enderecos_extras) <= 3);
+comment on column public.clients.enderecos_extras is
+  'Outros endereços onde a cliente atende: lista de {endereco, cidade, uf} (até 3; o principal continua em address/city/state). Gatilho trg_clients_enderecos_extras limpa e junta as cidades em cidades_extras. Regras em lib/enderecos-cliente.ts.';
+
+alter table public.calendar_events
+  add column if not exists local_atendimento jsonb;
+alter table public.calendar_events drop constraint if exists calendar_events_local_atendimento_objeto;
+alter table public.calendar_events add constraint calendar_events_local_atendimento_objeto
+  check (local_atendimento is null or (jsonb_typeof(local_atendimento) = 'object' and nullif(btrim(local_atendimento ->> 'cidade'), '') is not null));
+comment on column public.calendar_events.local_atendimento is
+  'Onde vai ser o atendimento quando a cliente atende em mais de um endereço: retrato {endereco, cidade, uf}. Nulo = endereço principal do cadastro.';
+
+-- Limpa a lista (maiúsculas, sem vazios nem repetidos, no máximo 3, sem o endereço principal)
+-- e junta as cidades em cidades_extras, que o Encaixe e as Melhores datas já leem.
+create or replace function public.clients_enderecos_extras()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_item jsonb;
+  v_lista jsonb := '[]'::jsonb;
+  v_cid text;
+  v_end text;
+  v_uf text;
+begin
+  for v_item in select value from jsonb_array_elements(case when jsonb_typeof(new.enderecos_extras) = 'array' then new.enderecos_extras else '[]'::jsonb end) loop
+    continue when jsonb_typeof(v_item) <> 'object';
+    v_cid := upper(left(nullif(btrim(regexp_replace(coalesce(v_item ->> 'cidade', ''), '\s+', ' ', 'g')), ''), 80));
+    continue when v_cid is null;
+    v_end := upper(left(nullif(btrim(regexp_replace(coalesce(v_item ->> 'endereco', ''), '\s+', ' ', 'g')), ''), 200));
+    v_uf := upper(left(nullif(btrim(v_item ->> 'uf'), ''), 2));
+    -- Igual ao principal ou a um que já entrou: fica de fora.
+    continue when normalizar_cidade(v_cid) = normalizar_cidade(new.city)
+      and regexp_replace(upper(coalesce(v_end, '')), '\W', '', 'g') = regexp_replace(upper(coalesce(new.address, '')), '\W', '', 'g');
+    continue when exists (select 1 from jsonb_array_elements(v_lista) x
+      where normalizar_cidade(x ->> 'cidade') = normalizar_cidade(v_cid)
+        and regexp_replace(upper(coalesce(x ->> 'endereco', '')), '\W', '', 'g') = regexp_replace(coalesce(v_end, ''), '\W', '', 'g'));
+    exit when jsonb_array_length(v_lista) >= 3;
+    v_lista := v_lista || jsonb_build_array(jsonb_build_object('endereco', v_end, 'cidade', v_cid, 'uf', v_uf));
+    if normalizar_cidade(v_cid) <> normalizar_cidade(coalesce(new.city, ''))
+       and not exists (select 1 from unnest(coalesce(new.cidades_extras, '{}')) c where normalizar_cidade(c) = normalizar_cidade(v_cid)) then
+      new.cidades_extras := coalesce(new.cidades_extras, '{}') || v_cid;
+    end if;
+  end loop;
+  new.enderecos_extras := v_lista;
+  return new;
+end;
+$$;
+revoke execute on function public.clients_enderecos_extras() from public, anon, authenticated;
+
+drop trigger if exists trg_clients_enderecos_extras on public.clients;
+create trigger trg_clients_enderecos_extras
+  before insert or update of enderecos_extras, city, address on public.clients
+  for each row execute function public.clients_enderecos_extras();
+
 create or replace function public.convite_cadastro_abrir(p_token text)
 returns jsonb
 language sql
@@ -15447,6 +15508,8 @@ as $$
            'endereco', c.address, 'cidade', c.city, 'uf', c.state,
            -- Profissão e especialidade (03/12/2026).
            'profissao', c.profissao, 'especialidade', c.especialidade,
+           -- Outros endereços de atendimento (03/12/2026).
+           'enderecos_extras', coalesce(c.enderecos_extras, '[]'::jsonb),
            -- Link de indicação de uma cliente (programa de indicação, 02/11/2026).
            'indicacao', cv.indicador_id is not null,
            'indicador_nome', nome_curto_cliente(cv.indicador_id),
@@ -15481,6 +15544,8 @@ declare
   -- Profissão (código da lista fixa) e especialidade (texto livre), 03/12/2026.
   v_prof text := lower(nullif(btrim(p_dados ->> 'profissao'), ''));
   v_esp text := left(nullif(btrim(p_dados ->> 'especialidade'), ''), 80);
+  -- Outros endereços de atendimento (lista; o gatilho de clients limpa e completa as cidades extras).
+  v_extras jsonb := case when jsonb_typeof(p_dados -> 'enderecos_extras') = 'array' then p_dados -> 'enderecos_extras' else '[]'::jsonb end;
   -- Como conheceu a Harmonize (código da lista de origens) e, se foi indicação, quem indicou.
   v_origem text := lower(nullif(btrim(p_dados ->> 'como_conheceu'), ''));
   v_origem_rotulo text := left(nullif(btrim(p_dados ->> 'como_conheceu_rotulo'), ''), 40);
@@ -15534,7 +15599,8 @@ begin
   if v_client is not null then
     select jsonb_build_object('name', name, 'treatment', treatment, 'display_name', display_name, 'whatsapp', whatsapp,
                               'email', email, 'document', document, 'clinic_name', clinic_name, 'address', address,
-                              'city', city, 'state', state, 'profissao', profissao, 'especialidade', especialidade)
+                              'city', city, 'state', state, 'profissao', profissao, 'especialidade', especialidade,
+                              'enderecos_extras', enderecos_extras)
       into v_antes from clients where id = v_client;
     update clients set
       name = v_nome,
@@ -15549,13 +15615,16 @@ begin
       state = coalesce(v_uf, state),
       profissao = coalesce(v_prof, profissao),
       especialidade = case when v_prof is null then especialidade else v_esp end,
+      -- O que ela mandou soma aos que já existiam (o gatilho tira os repetidos).
+      enderecos_extras = case when jsonb_array_length(v_extras) = 0 then enderecos_extras
+                              else coalesce(enderecos_extras, '[]'::jsonb) || v_extras end,
       -- A resposta dela vale quando a ficha ainda não tinha origem (ou só "formulário").
       origem = case when origem is null or origem = 'formulario' then coalesce(v_origem, origem) else origem end
     where id = v_client;
   else
     v_novo := true;
-    insert into clients (name, treatment, display_name, whatsapp, email, document, clinic_name, address, city, state, profissao, especialidade, origem, stage)
-    values (v_nome, v_trat, v_exib, v_whats, v_email, v_doc, v_clinica, v_end, v_cidade, v_uf, v_prof, v_esp, coalesce(v_origem, 'formulario'), 'lead')
+    insert into clients (name, treatment, display_name, whatsapp, email, document, clinic_name, address, city, state, profissao, especialidade, enderecos_extras, origem, stage)
+    values (v_nome, v_trat, v_exib, v_whats, v_email, v_doc, v_clinica, v_end, v_cidade, v_uf, v_prof, v_esp, v_extras, coalesce(v_origem, 'formulario'), 'lead')
     returning id into v_client;
   end if;
 
