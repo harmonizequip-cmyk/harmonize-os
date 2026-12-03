@@ -35,6 +35,7 @@ import {
 import { apagarArte, enviarArte, reduzirArte } from "@/lib/campanha-arte";
 import type { CampanhaRow } from "@/lib/carregar-campanhas";
 import { SeloClasse, nomeDaPessoa } from "./comum";
+import MelhorarNeurovendas from "@/components/MelhorarNeurovendas";
 
 const POR_PAGINA = 60;
 
@@ -300,6 +301,14 @@ export default function EditorCampanha({
             {mensagem.length}/{TAMANHO_MAXIMO_MENSAGEM_CAMPANHA}
           </span>
         </div>
+        <MelhorarNeurovendas
+          texto={mensagem}
+          situacao={`Campanha de WhatsApp "${nome || "sem nome"}" para ${
+            filtros.soNuncaAlugou ? "quem nunca alugou (primeira locação)" : filtros.tipo === "clientes" ? "clientes que já alugam" : filtros.tipo === "leads" ? "leads que ainda não alugaram" : "clientes e leads"
+          }${filtros.classes.length ? ` (classes: ${filtros.classes.map((c) => ROTULO_CLASSE[c]).join(", ")})` : ""}; vai com uma arte anexada${temArte ? "" : " (ainda sem arte)"}. Enviada uma a uma.`}
+          variaveis={Object.keys(VARIAVEIS_CAMPANHA)}
+          onUsar={(t) => setMensagem(t.slice(0, TAMANHO_MAXIMO_MENSAGEM_CAMPANHA))}
+        />
         {problemas.length > 0 && mensagem.trim() && (
           <div className="mt-2 space-y-1 rounded-xl bg-rose-50 p-2.5">
             {problemas.map((p) => (

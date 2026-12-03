@@ -24,6 +24,7 @@ import {
   type ModelosMensagem,
 } from "@/lib/mensagens-modelos";
 import { BarraSalvar } from "../ui";
+import MelhorarNeurovendas from "@/components/MelhorarNeurovendas";
 
 const GRUPOS = ["Agenda", "Tarefas e relacionamento", "Imagens e recibo"] as const;
 
@@ -153,6 +154,13 @@ export default function PrefsMensagens({ preferencias }: { preferencias: Prefere
                       <p className="mt-0.5 text-right text-[10.5px] tabular-nums text-neutral-400">
                         {texto.length}/{TAMANHO_MAXIMO_MENSAGEM}
                       </p>
+                      <MelhorarNeurovendas
+                        texto={texto}
+                        situacao={`Modelo de mensagem do app: ${def.titulo}. Quando sai: ${def.quando}`}
+                        variaveis={def.variaveis}
+                        limite={TAMANHO_MAXIMO_MENSAGEM}
+                        onUsar={(t) => muda(id, t)}
+                      />
 
                       {def.variaveis.length > 0 && (
                         <div className="mt-1">

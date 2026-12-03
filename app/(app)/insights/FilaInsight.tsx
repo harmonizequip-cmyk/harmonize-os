@@ -13,6 +13,7 @@ import { buildWhatsAppLink } from "@/lib/format";
 import { mensagemParaPessoa, problemasDaMensagem } from "@/lib/campanhas";
 import { modeloDaAcao } from "@/lib/insights";
 import { avisar } from "@/components/Dialogos";
+import MelhorarNeurovendas from "@/components/MelhorarNeurovendas";
 
 export interface ClienteFila {
   id: string;
@@ -137,6 +138,12 @@ export default function FilaInsight({
                     </button>
                   ))}
                 </div>
+                <MelhorarNeurovendas
+                  texto={modelo}
+                  situacao={`Abordagem de um insight do Cérebro: "${titulo}". Próximo passo sugerido: ${acao ?? "não informado"}`}
+                  variaveis={["saudacao", "nome", "cidade"]}
+                  onUsar={setModelo}
+                />
                 <p className="text-[11px] text-neutral-500">{"{saudacao}"} vira "Olá, Dra. Ana!", {"{nome}"} vira "Dra. Ana" e {"{cidade}"} a cidade dela.</p>
               </div>
             ) : (

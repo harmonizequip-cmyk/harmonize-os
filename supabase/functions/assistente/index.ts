@@ -20,6 +20,7 @@
 // Opcionais: ASSISTENTE_MODELO, ASSISTENTE_LIMITE_MENSAL_USD.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { CONHECIMENTO, CONHECIMENTO_PESSOAL, INSIGHTS } from "./conhecimento.ts";
+import { NEUROVENDAS, REESCREVER } from "./neurovendas.ts";
 
 const SITE = "https://harmonize-os.vercel.app";
 const CORS = {
@@ -934,6 +935,76 @@ async function executarFerramenta(
   }
 }
 
+// Botão "Melhorar com neurovendas" (03/12/2026): uma chamada curta, sem conversa
+// nem ferramentas, que devolve só o texto reescrito para o dono aprovar.
+async function reescrever(
+  supabase: SupabaseClient,
+  chave: string,
+  userId: string,
+  corpo: { texto?: string; situacao?: string; variaveis?: string[]; limite?: number }
+): Promise<Response> {
+  const texto = String(corpo.texto ?? "").trim().slice(0, 2000);
+  if (!texto) return json({ erro: "Escreva a mensagem antes de melhorar." }, 400);
+  const variaveis = (Array.isArray(corpo.variaveis) ? corpo.variaveis : [])
+    .map((v) => String(v).replace(/[^a-z_]/g, ""))
+    .filter(Boolean)
+    .slice(0, 12);
+  const limite = Math.max(100, Math.min(1200, Math.round(Number(corpo.limite) || 600)));
+  const situacao = String(corpo.situacao ?? "").trim().slice(0, 600) || "não informada";
+
+  const { data: usoMes } = await supabase.from("assistente_uso").select("custo_usd").eq("user_id", userId).gte("created_at", inicioDoMesIso());
+  const gastoAntes = (usoMes ?? []).reduce((s, u) => s + Number(u.custo_usd), 0);
+  if (gastoAntes >= LIMITE_MENSAL_USD)
+    return json({ erro: `O assistente chegou ao limite do mês (US$ ${LIMITE_MENSAL_USD.toFixed(2)}).` }, 429);
+
+  const pedido =
+    `Situação: ${situacao}\n` +
+    `Variáveis permitidas: ${variaveis.length ? variaveis.map((v) => `{${v}}`).join(", ") : "nenhuma (não use chaves)"}\n` +
+    `Limite: ${limite} caracteres (mire em até ${Math.min(limite, 600)}).\n\n` +
+    `Mensagem do Eder:\n${texto}`;
+  let r: Response;
+  try {
+    r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: MODELO,
+        max_tokens: 1500,
+        system: [{ type: "text", text: `${NEUROVENDAS}\n\n${REESCREVER}` }],
+        messages: [{ role: "user", content: pedido }],
+      }),
+    });
+  } catch {
+    return json({ erro: "A IA não respondeu. Confira a internet e tente de novo." }, 502);
+  }
+  if (!r.ok) return json({ erro: r.status === 429 ? "A IA está ocupada. Tente em um minuto." : "A IA não respondeu. Tente de novo." }, 502);
+  const dados = await r.json();
+  const saida = ((dados.content ?? []) as { type: string; text?: string }[])
+    .filter((b) => b.type === "text")
+    .map((b) => b.text ?? "")
+    .join("")
+    .trim()
+    .replace(/^["“]|["”]$/g, "")
+    .replace(/\s*—\s*/g, ", ")
+    .slice(0, limite);
+  const u = dados.usage ?? {};
+  const [pe, ps, pcl, pce] = PRECOS[MODELO] ?? PRECOS["claude-sonnet-5-5"];
+  const e = Number(u.input_tokens ?? 0), sa = Number(u.output_tokens ?? 0), cl = Number(u.cache_read_input_tokens ?? 0), ce = Number(u.cache_creation_input_tokens ?? 0);
+  const custo = (e * pe + sa * ps + cl * pcl + ce * pce) / 1_000_000;
+  await supabase.from("assistente_uso").insert({
+    user_id: userId,
+    conversa_id: null,
+    modelo: MODELO,
+    tokens_entrada: e,
+    tokens_saida: sa,
+    tokens_cache_leitura: cl,
+    tokens_cache_escrita: ce,
+    custo_usd: Math.round(custo * 100000) / 100000,
+  });
+  if (!saida) return json({ erro: "A IA não devolveu texto. Tente de novo." }, 502);
+  return json({ texto: saida, custo_usd: Math.round(custo * 10000) / 10000 });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "Use POST." }, 405);
@@ -958,7 +1029,7 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (!perfil?.active || perfil.somente_leitura || perfil.cliente_id) return json({ erro: "Seu acesso não inclui o assistente." }, 403);
 
-  let corpo: { mensagem?: string; conversa_id?: string | null; cliente_id?: string | null; modo?: string; foco?: string; escopo?: string };
+  let corpo: { mensagem?: string; conversa_id?: string | null; cliente_id?: string | null; modo?: string; foco?: string; escopo?: string; texto?: string; situacao?: string; variaveis?: string[]; limite?: number };
   try {
     corpo = await req.json();
   } catch {
@@ -970,6 +1041,7 @@ Deno.serve(async (req) => {
     if (!temAcesso) return json({ erro: "Seu acesso não inclui o Pessoal." }, 403);
   }
   const escopo: "harmonize" | "pessoal" = pessoal ? "pessoal" : "harmonize";
+  if (!pessoal && corpo.modo === "reescrever") return await reescrever(supabase, chave, userId, corpo);
   const modoInsights = !pessoal && corpo.modo === "insights";
   const pergunta = modoInsights
     ? `Gere uma nova rodada de insights para a Harmonize. ${FOCOS[String(corpo.foco)] ?? "Olhe tudo, de forma ampla."}`
@@ -1093,7 +1165,7 @@ Deno.serve(async (req) => {
           model: MODELO,
           max_tokens: modoInsights ? 12000 : 8000,
           system: [
-            { type: "text", text: pessoal ? CONHECIMENTO_PESSOAL : CONHECIMENTO, cache_control: { type: "ephemeral" } },
+            { type: "text", text: pessoal ? CONHECIMENTO_PESSOAL : `${CONHECIMENTO}\n\n${NEUROVENDAS}`, cache_control: { type: "ephemeral" } },
             ...(modoInsights ? [{ type: "text", text: INSIGHTS }] : []),
             { type: "text", text: contexto },
             ...(blocoDados ? [{ type: "text", text: blocoDados }] : []),
