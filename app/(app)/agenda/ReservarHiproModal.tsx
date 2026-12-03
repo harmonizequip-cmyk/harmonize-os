@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import VinculoCampanha, { vincularCampanha } from "@/components/VinculoCampanha";
 import { createClient } from "@/lib/supabase/client";
 import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
+import EscolherLocalAtendimento from "@/components/EscolherLocalAtendimento";
+import type { LocalAtendimento } from "@/lib/enderecos-cliente";
 
 import { hojeLocal } from "@/lib/period";
 import { avisar, confirmar } from "@/components/Dialogos";
@@ -44,6 +46,8 @@ export default function ReservarHiproModal({
   const [notes, setNotes] = useState("");
   const [isMentoria, setIsMentoria] = useState(false);
   const [campanhaId, setCampanhaId] = useState("");
+  // Cliente com mais de um endereço: onde vai ser (null = principal do cadastro).
+  const [local, setLocal] = useState<LocalAtendimento | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -148,6 +152,8 @@ export default function ReservarHiproModal({
       status: "pre_reserva",
       notes: notes || null,
       is_mentoria: isMentoria,
+      // Só vai quando não é o principal (sem o SQL dos endereços, a escolha nem aparece).
+      ...(local ? { local_atendimento: local } : {}),
     });
 
     setSaving(false);
@@ -239,6 +245,8 @@ export default function ReservarHiproModal({
               <p className="mt-1 text-xs text-neutral-500">Uma reserva só, com uma taxa de reserva só.</p>
             )}
           </div>
+
+          <EscolherLocalAtendimento key={clientId} clientId={clientId} valor={local} onChange={setLocal} />
 
           <VinculoCampanha clientId={clientId} valor={campanhaId} onChange={setCampanhaId} />
 

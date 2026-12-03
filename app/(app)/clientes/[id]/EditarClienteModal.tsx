@@ -10,6 +10,7 @@ import IndicadoPorSelect from "@/components/IndicadoPorSelect";
 import { confirmar } from "@/components/Dialogos";
 import { adicionarCidadeExtra } from "@/lib/cidades-cliente";
 import { X } from "lucide-react";
+import OutrosEnderecos, { enderecosParaEditar, enderecosParaGravar } from "@/components/OutrosEnderecos";
 import { ESPECIALIDADE_MAX, PROFISSOES, perguntaEspecialidade } from "@/lib/profissao";
 import { usePreferencias } from "@/lib/usar-preferencias";
 import { origensParaTela, rotuloDaOrigem } from "@/app/(app)/funil/NovoLeadModal";
@@ -33,6 +34,8 @@ interface Client {
   // Profissão (código de lib/profissao.ts) e especialidade, migration 2026-12-03-profissao-cliente.
   profissao?: string | null;
   especialidade?: string | null;
+  // Outros endereços de atendimento (migration 2026-12-03-enderecos-atendimento).
+  enderecos_extras?: unknown;
   indicado_por?: string | null;
   origem?: string | null;
   treatment?: string | null;
@@ -86,6 +89,8 @@ export default function EditarClienteModal({
     setNovaCidade("");
   }
   const [address, setAddress] = useState(client.address ?? "");
+  const enderecosOriginais = JSON.stringify(enderecosParaGravar(enderecosParaEditar(client.enderecos_extras)));
+  const [enderecosExtras, setEnderecosExtras] = useState(enderecosParaEditar(client.enderecos_extras));
   // Nome evita sombrear o `document` global do navegador (usado em outros
   // arquivos do projeto, aqui não, mas é hábito seguro).
   const [documentNumber, setDocumentNumber] = useState(client.document ?? "");
@@ -161,6 +166,8 @@ export default function EditarClienteModal({
         ...(deixouDeSerIndicacao ? { indicacao_nome: null } : {}),
         // Cidades extras: só manda quando mudou (sem o SQL de 10/11, a coluna não existe).
         ...(JSON.stringify(cidadesExtras) !== JSON.stringify(extrasOriginais) ? { cidades_extras: cidadesExtras } : {}),
+        // Outros endereços: só manda quando mudou (sem o SQL de 03/12, a coluna não existe).
+        ...(JSON.stringify(enderecosParaGravar(enderecosExtras)) !== enderecosOriginais ? { enderecos_extras: enderecosParaGravar(enderecosExtras) } : {}),
         // Desconto de parceiro: só manda quando mudou (sem o SQL de 28/11, a coluna não existe).
         ...(descontoParceiroNovo !== descontoParceiroOriginal ? { desconto_parceiro: descontoParceiroNovo } : {}),
         // Só manda quando mudou: sem o SQL da tabela antiga, a coluna não existe.
@@ -334,6 +341,11 @@ export default function EditarClienteModal({
               placeholder="Rua, número, bairro"
               className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
             />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-neutral-600">Outros endereços de atendimento</label>
+            <OutrosEnderecos valor={enderecosExtras} onChange={setEnderecosExtras} compacto />
+            <p className="mt-1 text-[11px] text-neutral-400">Na reserva você escolhe em qual deles vai ser. A cidade entra sozinha em "Atende também em".</p>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-neutral-600">CPF/CNPJ</label>
