@@ -143,3 +143,14 @@ describe("mensagem do programa", () => {
     expect(sem).not.toContain("—");
   });
 });
+import { lerDiasProrrogar } from "./indicacao";
+describe("prorrogar voucher", () => {
+  it("aceita de 1 a 365 dias", () => {
+    expect(lerDiasProrrogar("30")).toBe(30);
+    expect(lerDiasProrrogar(" 45 dias")).toBe(45);
+    expect(lerDiasProrrogar("0")).toBeNull();
+    expect(lerDiasProrrogar("400")).toBeNull();
+    expect(lerDiasProrrogar("")).toBeNull();
+    expect(lerDiasProrrogar(null)).toBeNull();
+  });
+});

@@ -11,6 +11,8 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { AlarmClock, Gift, Link2, Loader2, Megaphone, MessageCircle, UserPlus, Users } from "lucide-react";
 
+import ProrrogarVoucher from "@/components/ProrrogarVoucher";
+
 const ArteIndicacaoModal = dynamic(() => import("@/components/ArteIndicacaoModal"), { ssr: false });
 import { createClient } from "@/lib/supabase/client";
 import { avisar, confirmar } from "@/components/Dialogos";
@@ -252,13 +254,16 @@ export default function IndicacoesClient({
                       {Number(d.percentual)}% · {rotuloTipo(d.tipo)} · {textoVencimento(d.dias, d.valido_ate)}
                     </p>
                   </div>
-                  {link ? (
-                    <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-10 flex-shrink-0 items-center gap-1.5 rounded-full bg-brand-teal px-3 text-xs font-bold text-white">
-                      <MessageCircle size={14} /> WhatsApp
-                    </a>
-                  ) : (
-                    <span className="flex-shrink-0 text-[11px] text-neutral-400">Sem WhatsApp</span>
-                  )}
+                  <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
+                    {link ? (
+                      <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-10 flex-shrink-0 items-center gap-1.5 rounded-full bg-brand-teal px-3 text-xs font-bold text-white">
+                        <MessageCircle size={14} /> WhatsApp
+                      </a>
+                    ) : (
+                      <span className="flex-shrink-0 text-[11px] text-neutral-400">Sem WhatsApp</span>
+                    )}
+                    <ProrrogarVoucher descontoId={d.id} onPronto={() => router.refresh()} />
+                  </div>
                 </li>
               );
             })}
@@ -281,9 +286,12 @@ export default function IndicacoesClient({
                     {Number(d.percentual)}% · {rotuloTipo(d.tipo)} {d.tipo === "indicou" ? `(${nome(d.outro_client_id)} alugou)` : `(por ${nome(d.outro_client_id)})`}
                   </p>
                 </div>
-                <span className={`flex-shrink-0 text-xs ${sit === "disponivel" ? "font-semibold text-emerald-700" : "text-neutral-500"}`}>
-                  {sit === "disponivel" ? `Até ${formatDate(d.valido_ate)}` : sit === "usado" ? "Usado" : "Venceu"}
-                </span>
+                <div className="flex flex-shrink-0 flex-col items-end gap-1">
+                  <span className={`text-xs ${sit === "disponivel" ? "font-semibold text-emerald-700" : "text-neutral-500"}`}>
+                    {sit === "disponivel" ? `Até ${formatDate(d.valido_ate)}` : sit === "usado" ? "Usado" : "Venceu"}
+                  </span>
+                  {sit !== "usado" && <ProrrogarVoucher descontoId={d.id} vencido={sit === "vencido"} onPronto={() => router.refresh()} />}
+                </div>
               </li>
             );
           })}

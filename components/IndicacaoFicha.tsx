@@ -10,6 +10,8 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Copy, Gift, Image as ImageIcon, Link2, Loader2, MessageCircle } from "lucide-react";
 
+import ProrrogarVoucher from "@/components/ProrrogarVoucher";
+
 const ArteIndicacaoModal = dynamic(() => import("@/components/ArteIndicacaoModal"), { ssr: false });
 import { createClient } from "@/lib/supabase/client";
 import { avisar } from "@/components/Dialogos";
@@ -167,8 +169,11 @@ export default function IndicacaoFicha({
                       <span className="text-neutral-700">
                         {Number(d.percentual)}% · {rotuloTipo(d.tipo)}
                       </span>
-                      <span className={sit === "disponivel" ? "font-semibold text-emerald-700" : "text-neutral-500"}>
-                        {sit === "disponivel" ? `Disponível até ${formatDate(d.valido_ate)}` : sit === "usado" ? "Usado" : `Venceu em ${formatDate(d.valido_ate)}`}
+                      <span className="flex items-center gap-1.5">
+                        <span className={sit === "disponivel" ? "font-semibold text-emerald-700" : "text-neutral-500"}>
+                          {sit === "disponivel" ? `Disponível até ${formatDate(d.valido_ate)}` : sit === "usado" ? "Usado" : `Venceu em ${formatDate(d.valido_ate)}`}
+                        </span>
+                        {sit !== "usado" && <ProrrogarVoucher descontoId={d.id} vencido={sit === "vencido"} onPronto={carregar} />}
                       </span>
                     </li>
                   );
