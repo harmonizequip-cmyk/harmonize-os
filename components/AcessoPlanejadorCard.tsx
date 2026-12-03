@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
 import { buildWhatsAppLink, toUpperOrNull } from "@/lib/format";
 import { saudacaoCurta } from "@/lib/saudacao";
+import { mensagemAcessoLiberado } from "@/lib/acessos-planejador";
 import { Check, ClipboardList, Copy, MessageCircle } from "lucide-react";
 import { confirmar } from "@/components/Dialogos";
 import LiberarAcademy from "@/components/LiberarAcademy";
@@ -210,17 +211,13 @@ export default function AcessoPlanejadorCard({ cliente, onCadastroAtualizado }: 
   }
 
   const mensagem = pronto
-    ? [
-        `${saudacaoCurta({ name: cliente.name, treatment: tratamento, displayName: nome })} Liberei seu acesso ao Planejador HIPRO da Harmonize.`,
-        "",
-        `Entre em: ${typeof window !== "undefined" ? window.location.origin : ""}/login`,
-        `E-mail: ${pronto.email}`,
-        pronto.senha ? `Senha: ${pronto.senha}` : pronto.doFormulario ? "Senha: a que você criou no cadastro" : "Senha: a mesma que você já usa",
-        pronto.confirmar ? "\nAntes, confirme o cadastro no e-mail que chegou para você." : "",
-        "\nDepois de entrar, você pode trocar a senha no ícone da chave, no topo.",
-      ]
-        .filter((l) => l !== "")
-        .join("\n")
+    ? mensagemAcessoLiberado({
+        saudacao: saudacaoCurta({ name: cliente.name, treatment: tratamento, displayName: nome }),
+        origem: typeof window !== "undefined" ? window.location.origin : "",
+        email: pronto.email,
+        senha: pronto.senha || (pronto.doFormulario ? "a que você criou no cadastro" : "a mesma que você já usa"),
+        confirmar: pronto.confirmar,
+      })
     : "";
   const linkWhats = pronto ? buildWhatsAppLink(whatsapp, mensagem) : null;
 
