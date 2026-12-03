@@ -27,6 +27,7 @@ import ProfissionaisCliente from "@/components/planejador/ProfissionaisCliente";
 import CreditosClienteCard from "@/components/CreditosClienteCard";
 import ContaEmAbertoCard from "@/components/ContaEmAbertoCard";
 import AnotacoesFicha from "@/components/AnotacoesFicha";
+import ConversasFicha from "@/components/ConversasFicha";
 import MelhoresDatasModal from "@/components/MelhoresDatasModal";
 import { Atalho, Atalhos } from "@/components/Atalhos";
 import { linkEvento, linkLancamentosCliente, linkLocacoesCliente, linkNovoPlanejamento, linkTarefasCliente } from "@/lib/atalhos";
@@ -396,6 +397,9 @@ export default function ClienteDetailClient({
               <button
                 type="button"
                 onClick={() => openInNewTab(buildWhatsAppLink(client.whatsapp)!)}
+                data-conversa-cliente={client.id}
+                data-conversa-nome={client.display_name || client.name}
+                data-conversa-origem="ficha"
                 className="flex-1 rounded-lg bg-brand-teal/10 py-2 text-center text-xs font-medium text-brand-teal"
               >
                 Abrir WhatsApp
@@ -756,6 +760,7 @@ export default function ClienteDetailClient({
       </div>
 
       <AnotacoesFicha clienteId={client.id} nome={client.name} />
+      <ConversasFicha clienteId={client.id} nome={client.display_name || client.name} />
 
       {melhoresDatasOpen && <MelhoresDatasModal clienteId={client.id} nome={client.name} onClose={() => setMelhoresDatasOpen(false)} />}
 

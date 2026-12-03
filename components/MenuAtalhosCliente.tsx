@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { buildWazeLink, buildWhatsAppLink } from "@/lib/format";
+import { marcarConversaAberta } from "@/lib/registro-conversa";
 import { saudacaoCurta } from "@/lib/saudacao";
 import {
   linkAgendarCliente,
@@ -305,7 +306,18 @@ export default function MenuAtalhosCliente({
                   {conteudoItem(it)}
                 </span>
               ) : it.externo ? (
-                <a key={it.chave} role="menuitem" href={it.href} target="_blank" rel="noopener noreferrer" onClick={() => fechar(false)} className={classeItem}>
+                <a
+                  key={it.chave}
+                  role="menuitem"
+                  href={it.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    if (it.chave === "whatsapp" && !somenteLeitura) marcarConversaAberta({ clientId: clienteId, nome: dados.nomeCurto || dados.nome || nome, origem: "manual" });
+                    fechar(false);
+                  }}
+                  className={classeItem}
+                >
                   {conteudoItem(it)}
                 </a>
               ) : (

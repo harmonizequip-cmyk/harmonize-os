@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { Activity, ChevronDown, ChevronUp, HeartPulse, MessageCircle, TrendingDown, TrendingUp, Clock, Wallet, type LucideIcon } from "lucide-react";
 import { buildWhatsAppLink } from "@/lib/format";
+import { marcarConversaAberta } from "@/lib/registro-conversa";
 import { saudacaoCurta } from "@/lib/saudacao";
 import { mensagemSaude, type TipoSinal } from "@/lib/saude-clientes";
 import type { SaudeComCliente } from "@/lib/carregar-saude-clientes";
@@ -40,6 +41,7 @@ export default function SaudeClientes({ lista, erro, hoje, somenteLeitura }: { l
       avisar("Sem WhatsApp no cadastro. Abra a ficha para completar.", "erro");
       return;
     }
+    if (!somenteLeitura) marcarConversaAberta({ clientId: s.client_id, nome: s.display_name || s.nome, origem: "saude" });
     window.open(link, "_blank");
     if (somenteLeitura) return;
     const falha = await registrarConversa(supabase, { clientId: s.client_id, ehCliente: true, titulo: "Conversa (Cérebro): saúde do consultório", hoje });

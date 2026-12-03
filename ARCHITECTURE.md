@@ -251,6 +251,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `FilaInsight.tsx`: Fila do insight (Cérebro 3.5, `FilaInsight`): uma cliente do insight por vez, mensagem com `{saudacao}`/`{nome}`/`{cidade}` tirada do próximo passo (`modeloDaAcao`, editável), "Abrir conversa", "Já falei" e "Pular"; no fim, "Marcar o insight como feito".
 - `InsightsClient.tsx`: Tela do Cérebro (`InsightsClient`): saúde do consultório no topo, lista os insights por categoria, gera novos pela Edge Function `assistente` em modo insights, permite marcar como feito, arquivar e avaliar, abre a fila do insight e mostra o resultado de cada ação em 30 dias (e o resumo no topo). Usa `insights`, `clients`, `calendar_events`, `rentals_contabilizaveis` e `tasks` (por `registrarConversa`).
 - `SaudeClientes.tsx`: Cartão "Saúde do consultório" (`SaudeClientes`): clientes com sinal de alerta (disparos caindo, ritmo mais lento, pagamento lento) e as que estão crescendo, com sugestão, menu ⋮ e "Puxar conversa no WhatsApp" (registra a conversa).
+- `TravasConversas.tsx`: Cartão "Onde as conversas travam" do Cérebro: soma dos registros de `conversas_registro` dos últimos 90 dias (fora teste) por objeção, etapa onde parou e resultado (`resumoTravas`). Some sem o SQL.
 - `page.tsx` (rota `/insights`): Página /insights (`InsightsPage`): carrega a saúde das clientes no servidor (`carregarSaudeClientes`) e renderiza `InsightsClient`.
 
 #### `app/(app)/locacoes/`
@@ -362,6 +363,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 #### Recursos em teste (23/11/2026)
 
 - `lib/nota-fiscal.ts` (`mensagemNotaFiscal`, `faltandoParaNota`, `formatarDocumento`, `telefoneLegivel`; testes em `lib/nota-fiscal.test.ts`): texto do pedido de nota fiscal ao financeiro (dados da cliente de `clients` e o `calculated_value` da locação), usado por `components/PedirNotaFiscal.tsx`. WhatsApp do financeiro em `preferencias.empresa.whatsappFinanceiro`.
+- `lib/registro-conversa.ts` (testes em `lib/registro-conversa.test.ts`): rótulos de resultado, objeção e etapa (iguais ao SQL de `registrar_conversa`), `resumoTravas`, `linhaDoRegistro`, `diasSugeridos` e a pendência da conversa aberta (`marcarConversaAberta`, `lerPendente`, `horaDePerguntar`).
 - `lib/validar-mensagem.ts` (`validarMensagem`, `problemasGraves`, `avisos`, `textoDosProblemas`, `separarAbordagem`; testes em `lib/validar-mensagem.test.ts`): conferência automática das mensagens para cliente (neurovendas fase 1), usada por `components/MelhorarNeurovendas.tsx` e, na cópia da função, por `preparar_whatsapp` e pelo modo `reescrever`.
 - `lib/recursos.ts` (registro `RECURSOS`, `lerLiberados`, `estaLiberado`, `alternarLiberado`; testes em `lib/recursos.test.ts`), `lib/carregar-recursos.ts` (`carregarRecursosLiberados` pela RPC `recursos_liberados()`, security definer, devolve os ids de `settings.preferencias.recursos.liberados`; migration `2026-11-23-recursos-em-teste.sql`), grupo `recursos` em `lib/preferencias.ts` e a seção `app/(app)/configuracoes/secoes/RecursosEmTeste.tsx` (`?secao=recursos`). O portal (`layout.tsx`, `portal/page.tsx`, `portal/novo`, `portal/[id]`, `portal/exemplo`) confere a liberação no servidor; tudo escondido sem o SQL.
 
@@ -454,6 +456,8 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `OpportunityRadar.tsx`: Radar de oportunidades do Dashboard (`OpportunityRadar`, tipo `DormantLead`): cruza dias livres com leads parados e abre a imagem de datas. Recebe dados por props.
 - `PeriodFilter.tsx`: Filtro de período (`PeriodFilter`): botões Hoje, 7 dias, Este mês, Mês anterior e Personalizado, guardados nos parâmetros period, from e to da URL.
 - `PedirNotaFiscal.tsx`: Botão "Pedir nota fiscal" em cada locação não cancelada da ficha da cliente (fora da visualização): prévia com os dados da cliente e o valor da locação, aviso do que falta no cadastro, "Mandar ao financeiro" (WhatsApp de Configurações > Empresa; sem número, escolhe o contato) e "Copiar". Não grava nada.
+- `RegistroConversaHost.tsx`: Perguntas depois da conversa: guarda a conversa aberta no WhatsApp (`marcarConversaAberta` ou atributos `data-conversa-*`) e, na volta ao app depois de 15 s, abre "Como foi a conversa?" (resultado, travas, etapa, próximo passo, observação) e grava por `registrar_conversa`. Também abre pelo evento `harmonize:registrar-conversa`. No layout de `(app)`, fora da visualização e do Pessoal.
+- `ConversasFicha.tsx`: Cartão "Conversas" da ficha: registros de `conversas_registro` da cliente, "Registrar conversa" e apagar (`excluir_registro_conversa`).
 - `PrevisaoCaixaCard.tsx`: Previsão de caixa dos próximos 30 ou 60 dias (conta em lib/previsao.ts). Valores das reservas são estimativas: a locação só tem valor quando é finalizada com os disparos.
 - `QuickActionsButton.tsx`: Os modais do "+" só carregam quando abrem: o botão está em todas as telas, e importá-los direto mandava umas 5 mil linhas (a calculadora sozinha tem 2 mil) para cada página.
 - `ReceberPagamentoBotao.tsx`: Botão de receber saldo de uma locação (`ReceberPagamentoBotao`): quitação, abatimento, crédito em R$ e permuta. Usa `rentals`, `categories`, `creditos_saldo` e as RPCs `registrar_pagamento_locacao`, `usar_credito_valor` e `registrar_permuta`.
@@ -808,6 +812,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `2026-11-07-tabela-antiga.sql`: Coluna `clients.tabela_antiga boolean not null default false` (cliente ainda na tabela de preço antiga: aluguel R$ 497 + R$ 0,12/0,10/0,08 por disparo, mínimo 15.000). Não altera dado.
 - `2026-11-09-corrigir-taxas-funil.sql`: Devolve a `authenticated` o EXECUTE de `valor_taxa_atual()`, usado pela view `clientes_taxas` (security_invoker); sem ele a view dava 403 e Funil, Clientes e Relatórios não abriam. `anon` continua sem acesso.
 - `2026-11-10-cidades-extras.sql`: Coluna `clients.cidades_extras text[] not null default '{}'` (outras cidades onde a cliente atende; Melhores datas deixa escolher, o Encaixe usa a mais perto). Não altera dado.
+- `2026-12-03-registro-conversa.sql`: Tabela `conversas_registro` (RLS clientes, `trg_somente_leitura`), origem `conversa` no check de `cliente_anotacoes`, funções `registrar_conversa` (registro, tarefas, anotação e movimentação) e `excluir_registro_conversa`. Não altera dado existente.
 - `2026-10-31-ajuste-de-saldo.sql`: Migration: ajuste de saldo (31/10/2026). Categorias de sistema "Ajuste de saldo" (entrada e saída, Harmonize e Pessoal) e as funções `saldo_do_caixa(p_scope)` (saldo com a regra das telas) e `ajustar_saldo(p_scope, p_saldo_real, p_observacao)`, que lança a diferença como um lançamento de ajuste. Não altera nem apaga dado existente.
 - `2026-11-01-manutencao-equipamento.sql`: Migration: manutenção do HIPRO com lembretes (01/11/2026, e-book do HIPRO, capítulo 26). Tabela `manutencoes_equipamento` (hoje só `troca_agua`, a cada 15 dias; check de tipo extensível), RLS (leitura com `equipamentos`, `agenda` ou `dashboard`), gatilho `trg_somente_leitura`, funções `registrar_manutencao_equipamento`, `excluir_manutencao_equipamento` e `rotulo_manutencao_equipamento`. Idempotente; não altera nem apaga dado existente.
 - `2026-10-31-emprestimo-compra-cartao.sql`: Migration: compra no cartão da Harmonize que é da Laser Dream vira empréstimo (31/10/2026). Colunas `emprestimos.origem` ('manual' ou 'cartao') e `emprestimos.categoria_anterior`, índice único por parcela de cartão, funções `marcar_compra_emprestimo` e `desmarcar_compra_emprestimo` (mais as internas `marcar_parcela_emprestimo`, `emprestimo_cartao_descricao`, `categoria_emprestimo_concedido`), gatilhos `trg_emprestimo_cartao_sincronizar`, `trg_emprestimo_cartao_apagar` e `trg_emprestimo_cartao_parcela_nova` em `transactions`; `editar_emprestimo` e `remover_emprestimo` recusam origem cartão. Linhas que já existem ficam com origem 'manual'; não altera nem apaga dado existente.
@@ -1600,7 +1605,7 @@ Anotações curtas da cliente (ou lead), com data e hora, faladas ou digitadas; 
 | `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador único da anotação, gerado automaticamente. |
 | `client_id` | `uuid` | Sim | (sem padrão) | FK para `clients.id` (`on delete cascade`): a cliente ou lead a que a anotação se refere. Apagar a cliente apaga as anotações. |
 | `texto` | `text` | Sim | (sem padrão) | Conteúdo da anotação, de 1 a 2000 caracteres (check). `salvar_anotacao_cliente` recusa texto vazio ou maior que 2000. |
-| `origem` | `text` | Sim | `'digitada'::text` | Como a anotação nasceu. Valores do check: `digitada` (padrão), `voz` (microfone, `lib/reconhecer-fala.ts`), `assistente` (ferramenta `guardar_anotacao` da IA) e `campanha` (gerada automaticamente pelas funções de campanha, com ícone de megafone). `salvar_anotacao_cliente` aceita só os três primeiros. |
+| `origem` | `text` | Sim | `'digitada'::text` | Como a anotação nasceu. Valores do check: `digitada` (padrão), `voz` (microfone, `lib/reconhecer-fala.ts`), `assistente` (ferramenta `guardar_anotacao` da IA), `campanha` (gerada automaticamente pelas funções de campanha, com ícone de megafone), `formulario`, `indicacao` e `conversa` (gerada por `registrar_conversa`). `salvar_anotacao_cliente` aceita só os três primeiros. |
 | `created_by` | `uuid` | Não | `auth.uid()` | FK para `profiles.id` (`on delete set null`): usuário que fez a anotação (padrão `auth.uid()`). |
 | `created_at` | `timestamp with time zone` | Sim | `now()` | Data e hora da anotação (padrão `now()`), mostrada no painel. Há índice por cliente e data decrescente. |
 
@@ -1697,6 +1702,26 @@ Gatilhos:
 Funções que gravam nesta tabela: `confirmar_cadastro_recebido`, `convite_cadastro_receber`, `create_rental`, `delete_record_forever`, `finalize_rental_reservation`, `handle_locacao_agendada`, `liberar_acesso_planejador`, `liberar_portal_cliente`, `purge_test_data`, `register_contact_attempt`, `set_client_test_flag_cascade`, `transferir_cliente_locacao`.
 
 Arquivos que acessam direto (`.from`): `app/(app)/agenda/EditarEventoModal.tsx`, `app/(app)/agenda/page.tsx`, `app/(app)/assistente/AssistenteClient.tsx`, `app/(app)/clientes/NovoClienteModal.tsx`, `app/(app)/clientes/[id]/EditarClienteModal.tsx`, `app/(app)/clientes/[id]/EditarLocacaoModal.tsx`, `app/(app)/clientes/[id]/page.tsx`, `app/(app)/clientes/cadastros/page.tsx`, `app/(app)/clientes/creditos/page.tsx`, `app/(app)/clientes/page.tsx`, `app/(app)/configuracoes/dados-teste/DadosTesteClient.tsx`, `app/(app)/configuracoes/dados-teste/page.tsx`, `app/(app)/configuracoes/secoes/Cidades.tsx`, `app/(app)/dashboard/dados.tsx`, `app/(app)/financeiro/carregar-lancamentos.ts`, `app/(app)/funil/FunilClient.tsx`, `app/(app)/funil/LeadCardModal.tsx`, `app/(app)/funil/NovoLeadModal.tsx`, `app/(app)/funil/page.tsx`, `app/(app)/insights/InsightsClient.tsx`, `app/(app)/locacoes/page.tsx`, `app/(app)/pessoal/page.tsx`, `app/(app)/planejador/carregar.ts`, `app/(app)/relatorios/CompletarOrigem.tsx`, `app/(app)/relatorios/page.tsx`, `components/AcessoPlanejadorCard.tsx`, `components/AnotacoesCliente.tsx`, `components/ArteDivulgacaoModal.tsx`, `components/CalculadoraLocacaoModal.tsx`, `components/ClientPicker.tsx`, `components/GlobalSearch.tsx`, `components/IndicadoPorSelect.tsx`, `components/MelhoresDatasModal.tsx`, `components/MenuAtalhosCliente.tsx`, `components/QuickActionsButton.tsx`, `lib/carregar-relacionamento.ts`, `supabase/functions/alertas/index.ts`, `supabase/functions/assistente/index.ts`.
+
+#### `conversas_registro`
+
+Respostas das perguntas depois da conversa (migration `2026-12-03-registro-conversa.sql`). Escrita só por `registrar_conversa` e `excluir_registro_conversa` (módulo `clientes`). Lida por `components/ConversasFicha.tsx` e `app/(app)/insights/TravasConversas.tsx`.
+
+| Nome do campo | Tipo de dado | Obrigatório | Valor padrão | Descrição / finalidade |
+|---|---|---|---|---|
+| `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador do registro. |
+| `client_id` | `uuid` | Sim | (sem padrão) | FK para `clients.id` (`on delete cascade`). |
+| `resultado` | `text` | Sim | (sem padrão) | `agendou`, `respondeu`, `vai_pensar`, `agora_nao`, `nao_quer` ou `sem_resposta` (check). |
+| `objecoes` | `text[]` | Sim | `'{}'` | O que travou: subconjunto de `preco`, `agenda_vazia`, `momento_financeiro`, `decide_com_outro`, `ja_tem_aparelho`, `distancia_data`, `taxa_reserva`, `sem_tempo`, `outro` (check). |
+| `etapa` | `text` | Não | (sem padrão) | Onde parou: `primeiro_contato`, `apresentacao`, `precos`, `escolha_data`, `taxa_reserva`, `pos_locacao`, `reativacao` (check). |
+| `proximo_passo` | `date` | Não | (sem padrão) | Quando voltar a falar; vira tarefa pendente. Não aceita data passada. |
+| `observacao` | `text` | Não | (sem padrão) | Observação livre, até 1.000 caracteres (check). |
+| `origem` | `text` | Sim | `'manual'` | De qual tela veio: `manual`, `relacionamento`, `cerebro`, `campanha`, `ficha`, `encaixe`, `agenda`, `saude`, `tarefas`, `funil`, `assistente` (check). |
+| `task_id` | `uuid` | Não | (sem padrão) | FK para `tasks.id` (`on delete set null`): a tarefa do próximo passo. |
+| `created_by` | `uuid` | Não | `auth.uid()` | Quem registrou. |
+| `created_at` | `timestamptz` | Sim | `now()` | Quando. Índices por cliente e data e por data. |
+
+Segurança: RLS ligada, política `conversas_registro_select` (SELECT, authenticated) por `has_module_permission('clientes')`; gatilho `trg_somente_leitura`.
 
 #### `contas_pix`
 

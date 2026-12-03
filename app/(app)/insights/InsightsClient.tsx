@@ -14,6 +14,7 @@ import { avisar } from "@/components/Dialogos";
 import type { SaudeComCliente } from "@/lib/carregar-saude-clientes";
 import FilaInsight, { type ClienteFila } from "./FilaInsight";
 import SaudeClientes from "./SaudeClientes";
+import TravasConversas from "./TravasConversas";
 
 const FRASES_ESPERA = [
   "Lendo o funil e os leads parados...",
@@ -420,6 +421,7 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
       )}
 
       <SaudeClientes lista={saude} erro={saudeErro} hoje={hoje} somenteLeitura={somenteLeitura} />
+      <TravasConversas hoje={hoje} />
       {aviso && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{aviso}</p>}
 
       {insights && insights.length > 0 && (
