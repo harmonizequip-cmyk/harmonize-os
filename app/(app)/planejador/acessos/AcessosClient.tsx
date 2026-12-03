@@ -18,7 +18,7 @@ import LiberarAcademy from "@/components/LiberarAcademy";
 import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
 import { buildWhatsAppLink } from "@/lib/format";
 import { saudacaoCurta } from "@/lib/saudacao";
-import { mensagemFormulario, textoMotivo, type GruposAcesso, type LinhaAcesso } from "@/lib/acessos-planejador";
+import { mensagemAcessoLiberado, mensagemFormulario, textoMotivo, type GruposAcesso, type LinhaAcesso } from "@/lib/acessos-planejador";
 
 type Aba = "com" | "sem" | "cadastro";
 
@@ -164,15 +164,12 @@ export default function AcessosClient({
   }
 
   const mensagemLiberada = liberada
-    ? [
-        `${saudacao(liberada)} Liberei seu acesso ao Planejador HIPRO da Harmonize.`,
-        "",
-        `Entre em: ${typeof window !== "undefined" ? window.location.origin : ""}/login`,
-        `E-mail: ${liberada.email}`,
-        "Senha: a que você criou no cadastro",
-        "",
-        "Depois de entrar, você pode trocar a senha no ícone da chave, no topo.",
-      ].join("\n")
+    ? mensagemAcessoLiberado({
+        saudacao: saudacao(liberada),
+        origem: typeof window !== "undefined" ? window.location.origin : "",
+        email: liberada.email ?? "",
+        senha: "a que você criou no cadastro",
+      })
     : "";
   const waLiberada = liberada ? buildWhatsAppLink(liberada.cliente.whatsapp, mensagemLiberada) : null;
 

@@ -121,6 +121,38 @@ export function textoComoConheceu(dados: Record<string, unknown> | null | undefi
   return rotulo || null;
 }
 
+/** Endereço de entrada da Contourline Academy (dado pelo dono em 03/12/2026). */
+export const LINK_ACADEMY_ENTRAR = "https://academy.contourline.com.br/users/sign_in";
+
+/**
+ * Mensagem de acesso liberado (Planejador e Contourline Academy), usada na tela
+ * Acessos e no cartão "Acesso ao Planejador" da ficha. A senha da Academy é a
+ * provisória que a própria Academy manda por e-mail; o dono não a conhece.
+ */
+export function mensagemAcessoLiberado(p: {
+  saudacao: string;
+  origem: string;
+  email: string;
+  senha: string;
+  confirmar?: boolean;
+}): string {
+  return [
+    `${p.saudacao} Liberei seu acesso ao Planejador HIPRO da Harmonize e à Contourline Academy.`,
+    "",
+    "*PLANEJADOR HIPRO*",
+    `Entre em: ${p.origem}/login`,
+    `E-mail: ${p.email}`,
+    `Senha: ${p.senha}`,
+    ...(p.confirmar ? ["Antes, confirme o cadastro no e-mail que chegou para você."] : []),
+    "Depois de entrar, você pode trocar a senha no ícone da chave, no topo.",
+    "",
+    "*CONTOURLINE ACADEMY*",
+    "Você vai receber um e-mail da Contourline Academy. Confira sua caixa de entrada (e também o spam ou lixo eletrônico).",
+    "Para entrar, use o e-mail do seu cadastro e a senha provisória que vem nesse e-mail:",
+    LINK_ACADEMY_ENTRAR,
+  ].join("\n");
+}
+
 /** Mensagem com o link do formulário (a mesma do botão "Link de cadastro"). */
 export function mensagemFormulario(link: string): string {
   return `Para liberar seu acesso ao Planejador HIPRO da Harmonize e à Contourline Academy, preencha seu cadastro neste link (você mesma cria a senha):\n\n${link}\n\nAssim que você enviar, eu libero e te aviso.`;

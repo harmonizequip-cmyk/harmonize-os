@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mensagemFormulario, separarAcessos, textoComoConheceu, textoMotivo, type ClienteBase } from "./acessos-planejador";
+import { LINK_ACADEMY_ENTRAR, mensagemAcessoLiberado, mensagemFormulario, separarAcessos, textoComoConheceu, textoMotivo, type ClienteBase } from "./acessos-planejador";
 
 const c = (id: string, nome: string, ehCliente = true): ClienteBase => ({ id, nome, whatsapp: null, cidade: null, ehCliente });
 
@@ -54,5 +54,25 @@ describe("textoComoConheceu", () => {
   it("leva o formulário junto na linha de quem preencheu", () => {
     const g = separarAcessos([{ id: "e", nome: "Eva", whatsapp: null, cidade: null, ehCliente: true }], [], {}, [{ client_id: "e", email_login: "e@x", preenchido_em: "2026-11-01", comoConheceu: "Instagram" }], "2026-11-02");
     expect(g.semAcesso[0].comoConheceu).toBe("Instagram");
+  });
+});
+
+describe("mensagemAcessoLiberado", () => {
+  const base = { saudacao: "Oi, Dra. Ana!", origem: "https://h.app", email: "ana@x.com", senha: "a que você criou no cadastro" };
+  it("leva o Planejador e a Contourline Academy com o link de entrada", () => {
+    const m = mensagemAcessoLiberado(base);
+    expect(m).toContain("Planejador HIPRO da Harmonize e à Contourline Academy");
+    expect(m).toContain("Entre em: https://h.app/login");
+    expect(m).toContain("E-mail: ana@x.com");
+    expect(m).toContain("Senha: a que você criou no cadastro");
+    expect(m).toContain("caixa de entrada");
+    expect(m).toContain("senha provisória");
+    expect(m.trim().endsWith(LINK_ACADEMY_ENTRAR)).toBe(true);
+    expect(LINK_ACADEMY_ENTRAR).toBe("https://academy.contourline.com.br/users/sign_in");
+    expect(m).not.toContain("—");
+    expect(m).not.toContain("Antes, confirme");
+  });
+  it("pede a confirmação do cadastro quando precisa", () => {
+    expect(mensagemAcessoLiberado({ ...base, confirmar: true })).toContain("Antes, confirme o cadastro");
   });
 });

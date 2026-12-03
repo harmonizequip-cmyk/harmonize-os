@@ -533,7 +533,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 #### `lib/`
 
 - `agenda-imagens.test.ts`: Testes automatizados (Vitest) das regras de `lib/agenda-imagens.ts`.
-- `acessos-planejador.ts`: Regras puras da tela Acessos ao Planejador: `separarAcessos` (com acesso, sem acesso com o motivo, sem cadastro), `textoMotivo`, `textoComoConheceu` (resposta do formulário) e `mensagemFormulario`.
+- `acessos-planejador.ts`: Regras puras da tela Acessos ao Planejador: `separarAcessos` (com acesso, sem acesso com o motivo, sem cadastro), `textoMotivo`, `textoComoConheceu` (resposta do formulário), `mensagemFormulario` e `mensagemAcessoLiberado` (aviso de acesso liberado com o Planejador e a Contourline Academy, `LINK_ACADEMY_ENTRAR`).
 - `agenda-imagens.ts`: Imagens da agenda para mandar às clientes: a mesma arte de "datas disponíveis" da Agenda, uma por mês que o período toca. Dia livre = os dois HIPROs sem evento não cancelado e sem bloqueio, fora domingo e dia passado (mesma regra da imagem da Agenda, sem o ajuste de cidade base).
 - `anotacoes.test.ts`: Testes automatizados (Vitest) das regras de `lib/anotacoes.ts`.
 - `anotacoes.ts`: Origem de cada anotação da cliente (tabela cliente_anotacoes). 'campanha' nasce só das funções do banco registrar_envio_campanha e desfazer_envio_campanha (migration 2026-10-26-campanha-registra-anotacao.sql).
