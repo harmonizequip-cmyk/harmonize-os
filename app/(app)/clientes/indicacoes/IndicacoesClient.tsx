@@ -66,6 +66,7 @@ export default function IndicacoesClient({
       dias: d.dias,
       validoAte: d.valido_ate,
       outroNome: d.outro_client_id ? nome(d.outro_client_id) : null,
+      percentual: d.percentual,
     });
     return buildWhatsAppLink(c.whatsapp, msg);
   }
@@ -136,7 +137,7 @@ export default function IndicacoesClient({
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold text-neutral-900">Programa de indicação</h1>
             <p className="mt-0.5 text-[13px] leading-snug text-neutral-500">
-              Quem indica ganha 10% quando a indicada faz a primeira locação, e a indicada ganha 10% na primeira locação. Um desconto por locação, válido por 90 dias. O link de cada cliente fica na ficha dela.
+              Quem indica ganha 10% quando a indicada faz a primeira locação (15% da 5ª indicada que alugou em diante), e a indicada ganha 10% na primeira locação. Um desconto por locação, válido por 90 dias. O link de cada cliente fica na ficha dela.
             </p>
           </div>
         </div>
