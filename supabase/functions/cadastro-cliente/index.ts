@@ -42,6 +42,8 @@ const CAMPOS = [
   "nome_completo", "tratamento", "nome_exibicao", "whatsapp", "email", "documento", "clinica", "endereco", "cidade", "uf",
   // Como conheceu a Harmonize (código e rótulo da lista de origens) e quem indicou.
   "como_conheceu", "como_conheceu_rotulo", "indicado_por",
+  // Profissão (código da lista de lib/profissao.ts) e especialidade, 03/12/2026.
+  "profissao", "especialidade",
 ];
 
 // Opções de "Como conheceu a Harmonize?": as origens de Configurações > Listas

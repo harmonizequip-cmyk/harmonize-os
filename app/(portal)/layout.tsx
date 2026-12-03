@@ -6,6 +6,7 @@ import { mensagemPedirAcesso } from "@/lib/acesso";
 import { clienteDoPortal } from "./portal/carregar";
 import { carregarRecursosLiberados } from "@/lib/carregar-recursos";
 import { estaLiberado } from "@/lib/recursos";
+import CompletarCadastro, { type MeuCadastro } from "@/components/CompletarCadastro";
 
 // Portal da cliente: login de cliente (profiles.cliente_id) vê só o
 // Planejador dela. Quem não é login de cliente volta para o sistema.
@@ -24,6 +25,13 @@ export default async function PortalLayout({ children }: { children: React.React
   const liberados = cliente ? await carregarRecursosLiberados(supabase) : [];
   const comoUsar = estaLiberado(liberados, "tour-planejador");
   const indicacoes = estaLiberado(liberados, "indicacoes-portal");
+  // Profissão da cliente (03/12/2026): cartão "Complete seu cadastro" e "Meu cadastro" no topo.
+  // Erro ou SQL não rodado = nada aparece.
+  let meuCadastro: MeuCadastro | null = null;
+  if (cliente && estaLiberado(liberados, "cadastro-portal")) {
+    const { data, error } = await supabase.rpc("meu_cadastro");
+    if (!error && data) meuCadastro = data as MeuCadastro;
+  }
   // Validade: 60 dias ao liberar, 45 depois de cada atendimento (portal_situacao, no banco).
   const { data: situacao } = cliente ? { data: null } : await supabase.rpc("portal_situacao");
   const s = situacao as { desligado?: boolean; ultimo_atendimento?: string | null } | null;
@@ -37,10 +45,13 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-screen bg-neutral-50">
-      <PortalTopo nome={cliente?.profissional ?? user.email ?? ""} clienteId={cliente?.client_id ?? null} comoUsar={comoUsar} indicacoes={indicacoes} />
+      <PortalTopo nome={cliente?.profissional ?? user.email ?? ""} clienteId={cliente?.client_id ?? null} comoUsar={comoUsar} indicacoes={indicacoes} cadastro={meuCadastro} />
       <div className="mx-auto max-w-6xl px-4 py-6 md:px-8">
         {cliente ? (
-          children
+          <>
+            {meuCadastro && !meuCadastro.profissao && <CompletarCadastro inicial={meuCadastro} />}
+            {children}
+          </>
         ) : (
           <div className="mx-auto max-w-md space-y-2 rounded-2xl border border-neutral-200 bg-white p-6 text-center">
             <p className="text-3xl">🔒</p>

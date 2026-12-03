@@ -10,6 +10,7 @@ import IndicadoPorSelect from "@/components/IndicadoPorSelect";
 import { confirmar } from "@/components/Dialogos";
 import { adicionarCidadeExtra } from "@/lib/cidades-cliente";
 import { X } from "lucide-react";
+import { ESPECIALIDADE_MAX, PROFISSOES, perguntaEspecialidade } from "@/lib/profissao";
 import { usePreferencias } from "@/lib/usar-preferencias";
 import { origensParaTela, rotuloDaOrigem } from "@/app/(app)/funil/NovoLeadModal";
 
@@ -29,6 +30,9 @@ interface Client {
   // Tabela de preço antiga (aluguel R$ 497 + disparo), migration 2026-11-07-tabela-antiga.
   tabela_antiga?: boolean;
   desconto_parceiro?: number | null;
+  // Profissão (código de lib/profissao.ts) e especialidade, migration 2026-12-03-profissao-cliente.
+  profissao?: string | null;
+  especialidade?: string | null;
   indicado_por?: string | null;
   origem?: string | null;
   treatment?: string | null;
@@ -69,6 +73,8 @@ export default function EditarClienteModal({
   const [treatment, setTreatment] = useState<"" | "Dr." | "Dra.">((client.treatment as "Dr." | "Dra." | null) ?? "");
   const [displayName, setDisplayName] = useState(client.display_name ?? "");
   const [clinicName, setClinicName] = useState(client.clinic_name ?? "");
+  const [profissao, setProfissao] = useState(client.profissao ?? "");
+  const [especialidade, setEspecialidade] = useState(client.especialidade ?? "");
   const [whatsapp, setWhatsapp] = useState(client.whatsapp ?? "");
   const [email, setEmail] = useState(client.email ?? "");
   const [city, setCity] = useState(client.city ?? "");
@@ -126,6 +132,8 @@ export default function EditarClienteModal({
       setError("O desconto de parceiro precisa ficar entre 0 e 100%.");
       return;
     }
+    const profissaoNova = profissao || null;
+    const especialidadeNova = profissao && perguntaEspecialidade(profissao) ? especialidade.trim().slice(0, ESPECIALIDADE_MAX) || null : null;
     const descontoParceiroNovo = parceiro && descontoDigitado != null ? Math.round(descontoDigitado * 100) / 100 : null;
     if (!(await confirmar({ titulo: "Salvar as alterações no cliente?", confirmar: "Salvar" }))) return;
     setSaving(true);
@@ -157,6 +165,10 @@ export default function EditarClienteModal({
         ...(descontoParceiroNovo !== descontoParceiroOriginal ? { desconto_parceiro: descontoParceiroNovo } : {}),
         // Só manda quando mudou: sem o SQL da tabela antiga, a coluna não existe.
         ...(tabelaAntiga !== (client.tabela_antiga ?? false) ? { tabela_antiga: tabelaAntiga } : {}),
+        // Profissão: só manda quando mudou (sem o SQL de 03/12, as colunas não existem).
+        ...(profissaoNova !== (client.profissao ?? null) || especialidadeNova !== (client.especialidade ?? null)
+          ? { profissao: profissaoNova, especialidade: especialidadeNova }
+          : {}),
       })
       .eq("id", client.id);
     if (!error && deixouDeSerIndicacao) {
@@ -222,6 +234,33 @@ export default function EditarClienteModal({
               onChange={(e) => setClinicName(e.target.value)}
               className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
             />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-neutral-600">Profissão</label>
+            <select
+              value={profissao}
+              onChange={(e) => {
+                setProfissao(e.target.value);
+                setEspecialidade("");
+              }}
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+            >
+              <option value="">Não informada</option>
+              {PROFISSOES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.rotulo}
+                </option>
+              ))}
+            </select>
+            {perguntaEspecialidade(profissao) && (
+              <input
+                value={especialidade}
+                onChange={(e) => setEspecialidade(e.target.value)}
+                maxLength={ESPECIALIDADE_MAX}
+                placeholder={`${perguntaEspecialidade(profissao)?.rotulo}: ${perguntaEspecialidade(profissao)?.exemplo}`}
+                className="mt-2 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+              />
+            )}
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-neutral-600">WhatsApp</label>
