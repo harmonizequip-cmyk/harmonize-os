@@ -13,6 +13,7 @@ import GuardarAgendaOffline from "@/components/GuardarAgendaOffline";
 import ReciboHost from "@/components/ReciboHost";
 import LembreteImportarFatura from "@/components/LembreteImportarFatura";
 import LembreteIndicacaoNova from "@/components/LembreteIndicacaoNova";
+import AvisosAoAbrir from "@/components/AvisosAoAbrir";
 import { SomenteLeituraProvider } from "@/components/SomenteLeitura";
 import EspacoSwitch from "@/components/EspacoSwitch";
 import EspacoTema from "@/components/EspacoTema";
@@ -75,6 +76,8 @@ export default async function AppLayout({
       <EspacoTema />
       <GuardarAgendaOffline />
       {!somenteLeitura && <ReciboHost />}
+      {/* Avisos do "Precisa de você" em cartões ao abrir o app (pedido do dono, 03/12/2026). */}
+      {!somenteLeitura && <AvisosAoAbrir />}
       {!somenteLeitura && (
         // Pilha de balões (fatura e indicação): um embaixo do outro, nunca por cima.
         <div className="pointer-events-none fixed bottom-24 left-4 right-24 z-20 flex flex-col gap-2 md:left-auto md:right-6 md:w-80">

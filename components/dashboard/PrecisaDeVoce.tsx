@@ -33,7 +33,7 @@ export type NivelAviso = "urgente" | "atencao" | "info";
 
 // Ícone e cor de cada tipo de aviso (padrão visual aprovado: ícone num
 // quadradinho de cor clara, no lugar de emoji).
-const ICONES: Record<string, { icone: LucideIcon; cor: CorVisual }> = {
+export const ICONES: Record<string, { icone: LucideIcon; cor: CorVisual }> = {
   taxa: { icone: CreditCard, cor: "ambar" },
   agenda: { icone: CalendarCheck, cor: "teal" },
   disparos: { icone: ReceiptText, cor: "roxo" },
