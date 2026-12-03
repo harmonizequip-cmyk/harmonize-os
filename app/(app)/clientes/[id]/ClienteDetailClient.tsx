@@ -17,6 +17,7 @@ import { useSomenteLeitura } from "@/components/SomenteLeitura";
 import EditarLocacaoModal from "./EditarLocacaoModal";
 import ReservarHiproModal from "../../agenda/ReservarHiproModal";
 import ReceberPagamentoBotao from "@/components/ReceberPagamentoBotao";
+import PedirNotaFiscal from "@/components/PedirNotaFiscal";
 import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
 import { confirmar, avisar } from "@/components/Dialogos";
 import { createClient } from "@/lib/supabase/client";
@@ -59,6 +60,7 @@ interface Client {
   document?: string | null;
   contrato_nome?: string | null;
   contrato_endereco?: string | null;
+  state?: string | null;
   is_test?: boolean;
 }
 
@@ -650,6 +652,11 @@ export default function ClienteDetailClient({
                 Gerar contrato
               </button>
             )}
+            {r.status !== "cancelada" && !somenteLeitura && (
+              <div onClick={(e) => e.stopPropagation()}>
+                <PedirNotaFiscal cliente={client} locacao={{ ...r, equipamento: r.equipments?.name ?? null }} />
+              </div>
+            )}
           </div>
         ))}
         {rentals.length === 0 && (
@@ -672,6 +679,7 @@ export default function ClienteDetailClient({
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Receber</th>
               <th className="px-4 py-3">Contrato</th>
+              <th className="px-4 py-3">Nota fiscal</th>
             </tr>
           </thead>
           <tbody>
@@ -729,11 +737,16 @@ export default function ClienteDetailClient({
                     </button>
                   )}
                 </td>
+                <td className="whitespace-nowrap px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                  {r.status !== "cancelada" && !somenteLeitura && (
+                    <PedirNotaFiscal compacto cliente={client} locacao={{ ...r, equipamento: r.equipments?.name ?? null }} />
+                  )}
+                </td>
               </tr>
             ))}
             {rentals.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-neutral-400">
+                <td colSpan={9} className="px-4 py-8 text-center text-neutral-400">
                   Nenhuma locação registrada ainda.
                 </td>
               </tr>

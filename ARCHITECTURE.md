@@ -361,6 +361,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 #### Recursos em teste (23/11/2026)
 
+- `lib/nota-fiscal.ts` (`mensagemNotaFiscal`, `faltandoParaNota`, `formatarDocumento`, `telefoneLegivel`; testes em `lib/nota-fiscal.test.ts`): texto do pedido de nota fiscal ao financeiro (dados da cliente de `clients` e o `calculated_value` da locação), usado por `components/PedirNotaFiscal.tsx`. WhatsApp do financeiro em `preferencias.empresa.whatsappFinanceiro`.
 - `lib/validar-mensagem.ts` (`validarMensagem`, `problemasGraves`, `avisos`, `textoDosProblemas`, `separarAbordagem`; testes em `lib/validar-mensagem.test.ts`): conferência automática das mensagens para cliente (neurovendas fase 1), usada por `components/MelhorarNeurovendas.tsx` e, na cópia da função, por `preparar_whatsapp` e pelo modo `reescrever`.
 - `lib/recursos.ts` (registro `RECURSOS`, `lerLiberados`, `estaLiberado`, `alternarLiberado`; testes em `lib/recursos.test.ts`), `lib/carregar-recursos.ts` (`carregarRecursosLiberados` pela RPC `recursos_liberados()`, security definer, devolve os ids de `settings.preferencias.recursos.liberados`; migration `2026-11-23-recursos-em-teste.sql`), grupo `recursos` em `lib/preferencias.ts` e a seção `app/(app)/configuracoes/secoes/RecursosEmTeste.tsx` (`?secao=recursos`). O portal (`layout.tsx`, `portal/page.tsx`, `portal/novo`, `portal/[id]`, `portal/exemplo`) confere a liberação no servidor; tudo escondido sem o SQL.
 
@@ -452,6 +453,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `NovoLancamentoPessoalBotao.tsx`: Botão "+ Novo lançamento" do espaço Pessoal: abre o mesmo formulário do Financeiro já com "Conta pessoal" marcada.
 - `OpportunityRadar.tsx`: Radar de oportunidades do Dashboard (`OpportunityRadar`, tipo `DormantLead`): cruza dias livres com leads parados e abre a imagem de datas. Recebe dados por props.
 - `PeriodFilter.tsx`: Filtro de período (`PeriodFilter`): botões Hoje, 7 dias, Este mês, Mês anterior e Personalizado, guardados nos parâmetros period, from e to da URL.
+- `PedirNotaFiscal.tsx`: Botão "Pedir nota fiscal" em cada locação não cancelada da ficha da cliente (fora da visualização): prévia com os dados da cliente e o valor da locação, aviso do que falta no cadastro, "Mandar ao financeiro" (WhatsApp de Configurações > Empresa; sem número, escolhe o contato) e "Copiar". Não grava nada.
 - `PrevisaoCaixaCard.tsx`: Previsão de caixa dos próximos 30 ou 60 dias (conta em lib/previsao.ts). Valores das reservas são estimativas: a locação só tem valor quando é finalizada com os disparos.
 - `QuickActionsButton.tsx`: Os modais do "+" só carregam quando abrem: o botão está em todas as telas, e importá-los direto mandava umas 5 mil linhas (a calculadora sozinha tem 2 mil) para cada página.
 - `ReceberPagamentoBotao.tsx`: Botão de receber saldo de uma locação (`ReceberPagamentoBotao`): quitação, abatimento, crédito em R$ e permuta. Usa `rentals`, `categories`, `creditos_saldo` e as RPCs `registrar_pagamento_locacao`, `usar_credito_valor` e `registrar_permuta`.

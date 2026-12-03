@@ -101,6 +101,8 @@ export interface Preferencias {
     rodapeRecibo: string;
     /** WhatsApp da Harmonize (só números, com DDD): botão "Falar com a Harmonize" no formulário de cadastro. Vazio = sem botão. */
     whatsapp: string;
+    /** WhatsApp do financeiro (só números, com DDD): "Pedir nota fiscal" na locação manda os dados para ele. Vazio = escolhe o contato na hora. */
+    whatsappFinanceiro: string;
   };
   /** Números do contrato de locação (o texto jurídico continua fixo). */
   contrato: {
@@ -223,6 +225,7 @@ export const DEFAULT_PREFERENCIAS: Preferencias = {
     rodapeDocumentos: "Harmonize · Locação de Equipamentos Médicos e Estéticos",
     rodapeRecibo: "Obrigado pela confiança! Harmonize · Locação de equipamentos",
     whatsapp: "",
+    whatsappFinanceiro: "",
   },
   contrato: { multaPercentual: 20, avisoRescisaoHoras: 48 },
   tabelaPrecos: {
@@ -416,6 +419,10 @@ export function lerPreferencias(bruto: unknown): Preferencias {
       whatsapp: (() => {
         const n = (typeof emp.whatsapp === "string" ? emp.whatsapp : "").replace(/\D/g, "");
         return n.length >= 10 && n.length <= 13 ? n : d.empresa.whatsapp;
+      })(),
+      whatsappFinanceiro: (() => {
+        const n = (typeof emp.whatsappFinanceiro === "string" ? emp.whatsappFinanceiro : "").replace(/\D/g, "");
+        return n.length >= 10 && n.length <= 13 ? n : d.empresa.whatsappFinanceiro;
       })(),
     },
     contrato: {
