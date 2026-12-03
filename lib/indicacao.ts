@@ -4,6 +4,20 @@
 // Os descontos nascem no banco (gatilhos da migration 2026-11-02-programa-indicacao.sql).
 
 export const PERCENTUAL_INDICACAO = 10;
+/** Da 5ª indicada que alugou em diante, quem indicou ganha 15% (03/12/2026, regra do dono). */
+export const INDICACOES_PARA_SUBIR = 5;
+export const PERCENTUAL_INDICACAO_NIVEL = 15;
+
+/** Nível de quem indica, pelas indicadas que já alugaram (só cadastro não conta). */
+export function nivelIndicacoes(alugaram: number): { percentualProxima: number; faltam: number; noNivel: boolean } {
+  const n = Math.max(0, Math.floor(alugaram || 0));
+  const noNivel = n >= INDICACOES_PARA_SUBIR - 1;
+  return {
+    percentualProxima: noNivel ? PERCENTUAL_INDICACAO_NIVEL : PERCENTUAL_INDICACAO,
+    faltam: noNivel ? 0 : INDICACOES_PARA_SUBIR - 1 - n,
+    noNivel,
+  };
+}
 export const DIAS_LINK_INDICACAO = 7;
 
 export interface DescontoIndicacao {
@@ -79,7 +93,7 @@ export function mensagemLinkIndicacao(saudacao: string, link: string): string {
   return [
     `${saudacao} Agora você pode indicar a Harmonize e ganhar desconto!`,
     "",
-    `Quem você indicar ganha ${PERCENTUAL_INDICACAO}% de desconto na primeira locação do HIPRO, e você ganha ${PERCENTUAL_INDICACAO}% na sua próxima locação assim que ela alugar.`,
+    `Quem você indicar ganha ${PERCENTUAL_INDICACAO}% de desconto na primeira locação do HIPRO, e você ganha ${PERCENTUAL_INDICACAO}% na sua próxima locação assim que ela alugar. Da 5ª indicação que alugar em diante, cada uma vale ${PERCENTUAL_INDICACAO_NIVEL}% para você.`,
     "",
     `É só mandar este link para ela (vale ${DIAS_LINK_INDICACAO} dias depois de aberto):`,
     link,
@@ -129,7 +143,10 @@ export function mensagemDescontoVencendo(p: {
   dias: number;
   validoAte: string;
   outroNome?: string | null;
+  /** Percentual do desconto (padrão 10%; quem indicou pode ter 15%). */
+  percentual?: number | null;
 }): string {
+  const pct = Number(p.percentual) > 0 ? Number(p.percentual) : PERCENTUAL_INDICACAO;
   const prazo = textoVencimento(p.dias, p.validoAte);
   const ultimo = p.dias <= 0 ? "Hoje é o último dia." : p.dias === 1 ? "Amanhã é o último dia." : "Faltam poucos dias.";
   if (p.tipo === "indicado") {
@@ -142,7 +159,7 @@ export function mensagemDescontoVencendo(p: {
     ].join("\n");
   }
   return [
-    `${p.saudacao} Como agradecimento pela sua indicação${p.outroNome ? ` (${p.outroNome} já alugou)` : ""}, você tem ${PERCENTUAL_INDICACAO}% de desconto guardado na sua próxima locação do HIPRO.`,
+    `${p.saudacao} Como agradecimento pela sua indicação${p.outroNome ? ` (${p.outroNome} já alugou)` : ""}, você tem ${String(pct).replace(".", ",")}% de desconto guardado na sua próxima locação do HIPRO.`,
     "",
     `Ele ${prazo}. ${ultimo} Depois disso ele expira.`,
     "",
@@ -182,4 +199,31 @@ export function indicadasSemContato<T extends IndicadaNova>(lista: T[], contatad
       return d >= 0 && d <= janela;
     })
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/** Resumo das indicações de uma cliente (funções minhas_indicacoes e indicacoes_da_cliente). */
+export interface ResumoIndicacoes {
+  codigo: string;
+  alugaram: number;
+  indicadas: { nome: string; desde: string; alugou_em: string | null; percentual: number | null }[];
+  descontos: {
+    id: string;
+    tipo: DescontoIndicacao["tipo"];
+    percentual: number;
+    valido_ate: string;
+    usado_em: string | null;
+    usado_na_locacao: string | null;
+    outro: string | null;
+    criado_em: string;
+  }[];
+}
+
+/** Texto que a cliente manda para a colega com o link dela. */
+export function mensagemConviteColega(link: string): string {
+  return [
+    "Oi! Eu alugo o HIPRO com a Harmonize e queria te indicar.",
+    "",
+    `Pelo meu link você ganha ${PERCENTUAL_INDICACAO}% de desconto na sua primeira locação:`,
+    link,
+  ].join("\n");
 }

@@ -208,6 +208,12 @@ export default function IndicacaoFicha({
               >
                 {dados.codigo ? <Copy size={13} /> : <Link2 size={13} />} Copiar link
               </button>
+              <Link
+                href={`/clientes/indicacoes/como-a-cliente-ve?cliente=${cliente.id}`}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-neutral-700 ring-1 ring-neutral-200"
+              >
+                Ver como ela vê
+              </Link>
             </div>
           )}
         </div>

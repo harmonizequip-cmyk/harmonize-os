@@ -84,3 +84,25 @@ describe("avisos com urgência", () => {
     expect(indicadasSemContato(l, new Set(["d"]), "2026-11-06").map((x) => x.id)).toEqual(["a"]);
   });
 });
+
+import { nivelIndicacoes } from "./indicacao";
+describe("nível de indicação", () => {
+  it("10% até a 4ª indicada que alugou, 15% da 5ª em diante", () => {
+    expect(nivelIndicacoes(0)).toEqual({ percentualProxima: 10, faltam: 4, noNivel: false });
+    expect(nivelIndicacoes(3)).toEqual({ percentualProxima: 10, faltam: 1, noNivel: false });
+    expect(nivelIndicacoes(4)).toEqual({ percentualProxima: 15, faltam: 0, noNivel: true });
+    expect(nivelIndicacoes(9).percentualProxima).toBe(15);
+  });
+  it("mensagem de vencimento usa o percentual do desconto", () => {
+    expect(mensagemDescontoVencendo({ saudacao: "Olá!", tipo: "indicou", dias: 2, validoAte: "2026-12-05", percentual: 15 })).toContain("15% de desconto");
+  });
+});
+import { mensagemConviteColega } from "./indicacao";
+describe("convite para a colega", () => {
+  it("leva o link e os 10%", () => {
+    const m = mensagemConviteColega("https://x/indicacao/abc");
+    expect(m).toContain("10% de desconto");
+    expect(m).toContain("https://x/indicacao/abc");
+    expect(m).not.toContain("—");
+  });
+});

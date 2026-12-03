@@ -6,11 +6,11 @@ import { problemaSenha, REGRA_SENHA } from "@/lib/senha";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { Compass, KeyRound, LogOut, UsersRound, X } from "lucide-react";
+import { Compass, Gift, KeyRound, LogOut, UsersRound, X } from "lucide-react";
 import { ENDERECO_TOUR } from "@/lib/tour-planejador";
 import ProfissionaisCliente from "@/components/planejador/ProfissionaisCliente";
 
-export default function PortalTopo({ nome, clienteId, comoUsar }: { nome: string; clienteId?: string | null; comoUsar?: boolean }) {
+export default function PortalTopo({ nome, clienteId, comoUsar, indicacoes }: { nome: string; clienteId?: string | null; comoUsar?: boolean; indicacoes?: boolean }) {
   const supabase = createClient();
   const router = useRouter();
   const [trocando, setTrocando] = useState(false);
@@ -48,6 +48,11 @@ export default function PortalTopo({ nome, clienteId, comoUsar }: { nome: string
           <Link href={ENDERECO_TOUR} aria-label="Como usar o Planejador" title="Como usar" className="inline-flex items-center gap-1 text-xs font-semibold hover:text-brand-teal-dark">
             <Compass size={17} /> <span>Como usar</span>
           </Link>
+          )}
+          {indicacoes && (
+            <Link href="/portal/indicacoes" aria-label="Minhas indicações" title="Minhas indicações" className="inline-flex items-center gap-1 text-xs font-semibold hover:text-brand-teal-dark">
+              <Gift size={17} /> <span className="hidden sm:inline">Indicações</span>
+            </Link>
           )}
           {clienteId && (
             <button onClick={() => setEquipe((v) => !v)} aria-label="Profissionais da clínica" title="Profissionais da clínica" className="inline-flex items-center gap-1 text-xs font-semibold hover:text-brand-teal-dark">

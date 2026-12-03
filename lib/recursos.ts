@@ -40,6 +40,14 @@ export const RECURSOS: Recurso[] = [
     previa: "/planejador/exemplo",
     desde: "29/11/2026",
   },
+  {
+    id: "indicacoes-portal",
+    nome: "Minhas indicações",
+    descricao:
+      "Botão \"Indicações\" no topo do portal: quem ela indicou e se já alugou, os vouchers disponíveis e os já usados (em qual locação), quanto falta para cada indicação valer 15% e \"Indicar uma colega\" com o link dela.",
+    previa: "/clientes/indicacoes/como-a-cliente-ve",
+    desde: "03/12/2026",
+  },
 ];
 
 const ID_VALIDO = /^[a-z0-9-]{1,60}$/;

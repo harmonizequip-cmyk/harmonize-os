@@ -21,7 +21,9 @@ export default async function PortalLayout({ children }: { children: React.React
   if (erroPerfil || !perfil?.cliente_id) redirect("/sem-acesso");
   const cliente = perfil.active ? await clienteDoPortal(supabase) : null;
   // "Como usar" só depois que o dono libera o tour (Configurações > Recursos em teste).
-  const comoUsar = cliente ? estaLiberado(await carregarRecursosLiberados(supabase), "tour-planejador") : false;
+  const liberados = cliente ? await carregarRecursosLiberados(supabase) : [];
+  const comoUsar = estaLiberado(liberados, "tour-planejador");
+  const indicacoes = estaLiberado(liberados, "indicacoes-portal");
   // Validade: 60 dias ao liberar, 45 depois de cada atendimento (portal_situacao, no banco).
   const { data: situacao } = cliente ? { data: null } : await supabase.rpc("portal_situacao");
   const s = situacao as { desligado?: boolean; ultimo_atendimento?: string | null } | null;
@@ -35,7 +37,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-screen bg-neutral-50">
-      <PortalTopo nome={cliente?.profissional ?? user.email ?? ""} clienteId={cliente?.client_id ?? null} comoUsar={comoUsar} />
+      <PortalTopo nome={cliente?.profissional ?? user.email ?? ""} clienteId={cliente?.client_id ?? null} comoUsar={comoUsar} indicacoes={indicacoes} />
       <div className="mx-auto max-w-6xl px-4 py-6 md:px-8">
         {cliente ? (
           children
