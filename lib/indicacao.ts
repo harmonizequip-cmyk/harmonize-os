@@ -7,18 +7,108 @@ export const PERCENTUAL_INDICACAO = 10;
 /** Da 5ª indicada que alugou em diante, quem indicou ganha 15% (03/12/2026, regra do dono). */
 export const INDICACOES_PARA_SUBIR = 5;
 export const PERCENTUAL_INDICACAO_NIVEL = 15;
+/** Da 10ª indicada que alugou em diante, quem indicou ganha 20% (03/12/2026, regra do dono). */
+export const INDICACOES_PARA_SUBIR_2 = 10;
+export const PERCENTUAL_INDICACAO_NIVEL_2 = 20;
 
-/** Nível de quem indica, pelas indicadas que já alugaram (só cadastro não conta). */
-export function nivelIndicacoes(alugaram: number): { percentualProxima: number; faltam: number; noNivel: boolean } {
+/** Níveis de quem indica: a partir de qual indicada que alugou vale cada percentual. */
+export const NIVEIS_INDICACAO = [
+  { aPartirDa: 1, percentual: PERCENTUAL_INDICACAO },
+  { aPartirDa: INDICACOES_PARA_SUBIR, percentual: PERCENTUAL_INDICACAO_NIVEL },
+  { aPartirDa: INDICACOES_PARA_SUBIR_2, percentual: PERCENTUAL_INDICACAO_NIVEL_2 },
+] as const;
+
+/** Percentual que a n-ésima indicada que alugou dá a quem indicou (n começa em 1). Igual ao gatilho do banco. */
+export function percentualDaIndicacao(n: number): number {
+  let pct: number = PERCENTUAL_INDICACAO;
+  for (const nv of NIVEIS_INDICACAO) if (n >= nv.aPartirDa) pct = nv.percentual;
+  return pct;
+}
+
+/**
+ * Com `alugaram` indicadas que já alugaram: quanto vale a próxima, o próximo
+ * nível (se houver) e quantas faltam alugar para a próxima já valer esse nível.
+ */
+export function nivelIndicacoes(alugaram: number): {
+  percentualProxima: number;
+  proximoPercentual: number | null;
+  faltam: number;
+  noNivel: boolean;
+  maximo: boolean;
+} {
   const n = Math.max(0, Math.floor(alugaram || 0));
-  const noNivel = n >= INDICACOES_PARA_SUBIR - 1;
+  const percentualProxima = percentualDaIndicacao(n + 1);
+  const proximo = NIVEIS_INDICACAO.find((nv) => nv.percentual > percentualProxima) ?? null;
   return {
-    percentualProxima: noNivel ? PERCENTUAL_INDICACAO_NIVEL : PERCENTUAL_INDICACAO,
-    faltam: noNivel ? 0 : INDICACOES_PARA_SUBIR - 1 - n,
-    noNivel,
+    percentualProxima,
+    proximoPercentual: proximo?.percentual ?? null,
+    faltam: proximo ? proximo.aPartirDa - 1 - n : 0,
+    noNivel: percentualProxima > PERCENTUAL_INDICACAO,
+    maximo: !proximo,
   };
 }
+
+/**
+ * Termômetro da cliente rumo aos 15% e aos 20% (tela "Minhas indicações"):
+ * quanto já andou (0 a 1, até a 9ª que alugou), o título e o texto que mudam
+ * com o progresso e, se há indicadas que ainda não alugaram, onde ela chegaria.
+ */
+export function progressoIndicacoes(alugaram: number, aguardando = 0): {
+  meta: number;
+  feitas: number;
+  fracao: number;
+  marcos: { posicao: number; percentual: number; atingido: boolean }[];
+  percentualAtual: number;
+  faltam: number;
+  completo: boolean;
+  titulo: string;
+  texto: string;
+  dica: string | null;
+} {
+  const meta = INDICACOES_PARA_SUBIR_2 - 1;
+  const n = Math.max(0, Math.floor(alugaram || 0));
+  const espera = Math.max(0, Math.floor(aguardando || 0));
+  const nv = nivelIndicacoes(n);
+  const feitas = Math.min(n, meta);
+  const marcos = NIVEIS_INDICACAO.slice(1).map((m) => ({ posicao: m.aPartirDa - 1, percentual: m.percentual, atingido: n >= m.aPartirDa - 1 }));
+  const plural = (k: number) => (k === 1 ? "1 indicação" : `${k} indicações`);
+  let titulo: string;
+  let texto: string;
+  if (nv.maximo) {
+    titulo = `Nível máximo: ${nv.percentualProxima}%!`;
+    texto = `Cada colega que você indicar e alugar agora vale ${nv.percentualProxima}% de desconto para você.`;
+  } else if (n === 0) {
+    titulo = "Comece agora";
+    texto = `Indique a primeira colega: quando ela alugar, você ganha ${PERCENTUAL_INDICACAO}% na sua próxima locação.`;
+  } else if (nv.faltam === 1) {
+    titulo = `Falta só 1 para os ${nv.proximoPercentual}%!`;
+    texto = `Mais uma colega alugando e cada indicação seguinte passa a valer ${nv.proximoPercentual}% para você.`;
+  } else if (nv.noNivel) {
+    titulo = `Você está no nível ${nv.percentualProxima}%`;
+    texto = `Faltam ${plural(nv.faltam)} para cada uma valer ${nv.proximoPercentual}%.`;
+  } else if (n * 2 >= INDICACOES_PARA_SUBIR - 1) {
+    titulo = "Você já está na metade!";
+    texto = `Faltam ${plural(nv.faltam)} para cada uma valer ${nv.proximoPercentual}%.`;
+  } else {
+    titulo = "Bom começo!";
+    texto = `Faltam ${plural(nv.faltam)} para cada uma valer ${nv.proximoPercentual}%.`;
+  }
+  let dica: string | null = null;
+  if (!nv.maximo && espera > 0) {
+    const colegas = espera === 1 ? "1 colega indicada ainda não alugou" : `${espera} colegas indicadas ainda não alugaram`;
+    const se = espera === 1 ? "Se ela alugar" : "Se elas alugarem";
+    const depois = nivelIndicacoes(n + espera);
+    dica =
+      depois.percentualProxima > nv.percentualProxima
+        ? `${colegas}. ${se}, você chega aos ${depois.percentualProxima}%.`
+        : `${colegas}. ${se}, ${depois.faltam === 1 ? "faltará só 1" : `faltarão só ${depois.faltam}`} para os ${nv.proximoPercentual}%.`;
+  }
+  return { meta, feitas, fracao: feitas / meta, marcos, percentualAtual: nv.percentualProxima, faltam: nv.faltam, completo: nv.maximo, titulo, texto, dica };
+}
+
 export const DIAS_LINK_INDICACAO = 7;
+
+
 
 export interface DescontoIndicacao {
   id: string;
@@ -89,14 +179,15 @@ export function tempoRestante(expiraEm: string, agora: number): { dias: number; 
 }
 
 /** Mensagem que a cliente recebe com o próprio link para indicar. */
-export function mensagemLinkIndicacao(saudacao: string, link: string): string {
+export function mensagemLinkIndicacao(saudacao: string, link: string | null): string {
   return [
-    `${saudacao} Agora você pode indicar a Harmonize e ganhar desconto!`,
+    `${saudacao} Agora você pode indicar a Harmonize e ganhar até ${PERCENTUAL_INDICACAO_NIVEL_2}% de desconto!`,
     "",
-    `Quem você indicar ganha ${PERCENTUAL_INDICACAO}% de desconto na primeira locação do HIPRO, e você ganha ${PERCENTUAL_INDICACAO}% na sua próxima locação assim que ela alugar. Da 5ª indicação que alugar em diante, cada uma vale ${PERCENTUAL_INDICACAO_NIVEL}% para você.`,
+    `Quem você indicar ganha ${PERCENTUAL_INDICACAO}% de desconto na primeira locação do HIPRO, e você ganha ${PERCENTUAL_INDICACAO}% na sua próxima locação assim que ela alugar. Da 5ª indicação que alugar em diante, cada uma vale ${PERCENTUAL_INDICACAO_NIVEL}% para você, e da 10ª em diante, ${PERCENTUAL_INDICACAO_NIVEL_2}%.`,
     "",
-    `É só mandar este link para ela (vale ${DIAS_LINK_INDICACAO} dias depois de aberto):`,
-    link,
+    ...(link
+      ? [`É só mandar este link para ela (vale ${DIAS_LINK_INDICACAO} dias depois de aberto):`, link]
+      : ["Quer o seu link de indicação? Me responde aqui que eu mando."]),
   ].join("\n");
 }
 
@@ -143,7 +234,7 @@ export function mensagemDescontoVencendo(p: {
   dias: number;
   validoAte: string;
   outroNome?: string | null;
-  /** Percentual do desconto (padrão 10%; quem indicou pode ter 15%). */
+  /** Percentual do desconto (padrão 10%; quem indicou pode ter 15% ou 20%). */
   percentual?: number | null;
 }): string {
   const pct = Number(p.percentual) > 0 ? Number(p.percentual) : PERCENTUAL_INDICACAO;
@@ -218,12 +309,12 @@ export interface ResumoIndicacoes {
   }[];
 }
 
-/** Texto que a cliente manda para a colega com o link dela. */
+/** Texto que a cliente manda para a colega com o link dela (vai junto da arte do presente). */
 export function mensagemConviteColega(link: string): string {
   return [
-    "Oi! Eu alugo o HIPRO com a Harmonize e queria te indicar.",
+    `Oi! Tenho um presente para você: ${PERCENTUAL_INDICACAO}% de desconto na sua primeira locação do HIPRO com a Harmonize. Eu uso e indico!`,
     "",
-    `Pelo meu link você ganha ${PERCENTUAL_INDICACAO}% de desconto na sua primeira locação:`,
+    `É só tocar no meu link e fazer o cadastro (vale ${DIAS_LINK_INDICACAO} dias):`,
     link,
   ].join("\n");
 }

@@ -15122,7 +15122,7 @@ begin
     return new;
   end if;
   select count(*) into v_antes from descontos_indicacao where client_id = v_indicador and tipo = 'indicou';
-  v_pct := case when v_antes >= 4 then 15 else 10 end;
+  v_pct := case when v_antes >= 9 then 20 when v_antes >= 4 then 15 else 10 end;
   insert into descontos_indicacao (client_id, tipo, outro_client_id, percentual, valido_ate, origem_rental_id)
   values (v_indicador, 'indicou', new.client_id, v_pct, v_ate, new.rental_id)
   on conflict do nothing;
@@ -15130,7 +15130,8 @@ begin
     insert into cliente_anotacoes (client_id, texto, origem)
     values (v_indicador, 'Ganhou ' || v_pct::int || '% de desconto na próxima locação: ' || coalesce(nome_curto_cliente(new.client_id), 'a indicada')
       || ' fez a primeira locação (vale até ' || to_char(v_ate, 'DD/MM/YYYY') || ').'
-      || case when v_antes = 4 then ' Chegou a 5 indicações: a partir de agora cada indicação vale 15%.' else '' end, 'indicacao');
+      || case when v_antes = 4 then ' Chegou a 5 indicações: a partir de agora cada indicação vale 15%.'
+              when v_antes = 9 then ' Chegou a 10 indicações: a partir de agora cada indicação vale 20%.' else '' end, 'indicacao');
   end if;
   return new;
 end;
@@ -15233,7 +15234,7 @@ revoke execute on function public.indicacoes_da_cliente(uuid) from public, anon;
 grant execute on function public.indicacoes_da_cliente(uuid) to authenticated, service_role;
 
 comment on column public.descontos_indicacao.percentual is
-  'Percentual do desconto: indicada 10%; quem indicou 10% nas 4 primeiras indicadas que alugaram e 15% da 5ª em diante (03/12/2026).';
+  'Percentual do desconto: indicada 10%; quem indicou 10% nas 4 primeiras indicadas que alugaram, 15% da 5ª à 9ª e 20% da 10ª em diante (03/12/2026).';
 
 
 -- 4c. Locação cancelada: some o desconto que ela gerou (se não foi usado) e volta o que foi usado nela.
@@ -15419,14 +15420,14 @@ alter table public.clients
   add column if not exists especialidade text;
 alter table public.clients drop constraint if exists clients_profissao_valida;
 alter table public.clients add constraint clients_profissao_valida
-  check (profissao is null or profissao in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','outra'));
+  check (profissao is null or profissao in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','dona_clinica','outra'));
 alter table public.clients drop constraint if exists clients_especialidade_tamanho;
 alter table public.clients add constraint clients_especialidade_tamanho
   check (especialidade is null or char_length(especialidade) <= 80);
 comment on column public.clients.profissao is
-  'Profissão da cliente (código: biomedica, dentista, medica, esteticista, fisioterapeuta, enfermeira, farmaceutica, outra). Rótulos em lib/profissao.ts.';
+  'Profissão da cliente (código: biomedica, dentista, medica, esteticista, fisioterapeuta, enfermeira, farmaceutica, dona_clinica, outra). Rótulos em lib/profissao.ts.';
 comment on column public.clients.especialidade is
-  'Especialidade (médica ou dentista) ou o nome da profissão quando profissao = outra. Até 80 caracteres.';
+  'Especialidade ou formação (qualquer profissão; opcional) ou o nome da profissão quando profissao = outra. Até 80 caracteres.';
 
 -- Endereços de atendimento (migration 2026-12-03-enderecos-atendimento.sql): antes das funções que os leem.
 alter table public.clients
@@ -15567,10 +15568,10 @@ begin
     raise exception 'Preencha nome completo, WhatsApp com DDD e e-mail.';
   end if;
   if v_trat is not null and v_trat not in ('Dr.', 'Dra.') then v_trat := null; end if;
-  if v_prof is not null and v_prof not in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','outra') then
+  if v_prof is not null and v_prof not in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','dona_clinica','outra') then
     v_prof := null;
   end if;
-  if v_prof is null or v_prof not in ('medica','dentista','outra') then v_esp := null; end if;
+  if v_prof is null then v_esp := null; end if;
   if v_origem is not null and v_origem !~ '^[a-z0-9_]{1,40}$' then v_origem := null; v_origem_rotulo := null; end if;
   if v_origem is distinct from 'indicacao' then v_indicou := null; end if;
 
@@ -16957,6 +16958,7 @@ as $$
     when t like '%farmac%' then 'farmaceutica'
     when t like '%estet%' then 'esteticista'
     when t like '%medic%' or t like '%dermato%' or t like '%plastic%' then 'medica'
+    when t like '%dono%' or t like '%dona %' or t like 'dona' or t like '%propriet%' or t like '%empresar%' or t like '%gestor%' then 'dona_clinica'
     else 'outra' end
   from (select lower(btrim(translate(coalesce(p_texto, ''),
     'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç',
@@ -16993,10 +16995,10 @@ declare
   v_antes jsonb;
 begin
   if v_client is null then raise exception 'Acesso pausado. Fale com a Harmonize.'; end if;
-  if v_prof is null or v_prof not in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','outra') then
+  if v_prof is null or v_prof not in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','dona_clinica','outra') then
     raise exception 'Escolha a sua profissão.';
   end if;
-  if v_prof not in ('medica','dentista','outra') then v_esp := null; end if;
+
   if v_prof = 'outra' and v_esp is null then raise exception 'Escreva qual é a sua profissão.'; end if;
   select jsonb_build_object('profissao', profissao, 'especialidade', especialidade) into v_antes from clients where id = v_client;
   update clients set profissao = v_prof, especialidade = v_esp where id = v_client;

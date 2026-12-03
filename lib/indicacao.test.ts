@@ -85,13 +85,15 @@ describe("avisos com urgência", () => {
   });
 });
 
-import { nivelIndicacoes } from "./indicacao";
+import { nivelIndicacoes, percentualDaIndicacao } from "./indicacao";
 describe("nível de indicação", () => {
   it("10% até a 4ª indicada que alugou, 15% da 5ª em diante", () => {
-    expect(nivelIndicacoes(0)).toEqual({ percentualProxima: 10, faltam: 4, noNivel: false });
-    expect(nivelIndicacoes(3)).toEqual({ percentualProxima: 10, faltam: 1, noNivel: false });
-    expect(nivelIndicacoes(4)).toEqual({ percentualProxima: 15, faltam: 0, noNivel: true });
-    expect(nivelIndicacoes(9).percentualProxima).toBe(15);
+    expect(nivelIndicacoes(0)).toEqual({ percentualProxima: 10, proximoPercentual: 15, faltam: 4, noNivel: false, maximo: false });
+    expect(nivelIndicacoes(3)).toMatchObject({ percentualProxima: 10, faltam: 1 });
+    expect(nivelIndicacoes(4)).toEqual({ percentualProxima: 15, proximoPercentual: 20, faltam: 5, noNivel: true, maximo: false });
+    expect(nivelIndicacoes(8)).toMatchObject({ percentualProxima: 15, faltam: 1 });
+    expect(nivelIndicacoes(9)).toEqual({ percentualProxima: 20, proximoPercentual: null, faltam: 0, noNivel: true, maximo: true });
+    expect([1, 4, 5, 9, 10, 30].map(percentualDaIndicacao)).toEqual([10, 10, 15, 15, 20, 20]);
   });
   it("mensagem de vencimento usa o percentual do desconto", () => {
     expect(mensagemDescontoVencendo({ saudacao: "Olá!", tipo: "indicou", dias: 2, validoAte: "2026-12-05", percentual: 15 })).toContain("15% de desconto");
@@ -104,5 +106,40 @@ describe("convite para a colega", () => {
     expect(m).toContain("10% de desconto");
     expect(m).toContain("https://x/indicacao/abc");
     expect(m).not.toContain("—");
+  });
+});
+
+import { progressoIndicacoes } from "./indicacao";
+describe("termômetro das indicações", () => {
+  it("anda de 0 a 9 com marcos em 15% e 20%", () => {
+    expect(progressoIndicacoes(0)).toMatchObject({ fracao: 0, faltam: 4, titulo: "Comece agora", dica: null });
+    expect(progressoIndicacoes(1).titulo).toBe("Bom começo!");
+    expect(progressoIndicacoes(2).titulo).toBe("Você já está na metade!");
+    expect(progressoIndicacoes(3)).toMatchObject({ faltam: 1, titulo: "Falta só 1 para os 15%!" });
+    expect(progressoIndicacoes(4)).toMatchObject({ titulo: "Você está no nível 15%", texto: "Faltam 5 indicações para cada uma valer 20%." });
+    expect(progressoIndicacoes(4).marcos).toEqual([
+      { posicao: 4, percentual: 15, atingido: true },
+      { posicao: 9, percentual: 20, atingido: false },
+    ]);
+    expect(progressoIndicacoes(8).titulo).toBe("Falta só 1 para os 20%!");
+    expect(progressoIndicacoes(9)).toMatchObject({ fracao: 1, completo: true, titulo: "Nível máximo: 20%!" });
+    expect(progressoIndicacoes(15).fracao).toBe(1);
+  });
+  it("mostra onde chegaria com as que ainda não alugaram", () => {
+    expect(progressoIndicacoes(3, 1).dica).toBe("1 colega indicada ainda não alugou. Se ela alugar, você chega aos 15%.");
+    expect(progressoIndicacoes(1, 2).dica).toBe("2 colegas indicadas ainda não alugaram. Se elas alugarem, faltará só 1 para os 15%.");
+    expect(progressoIndicacoes(6, 3).dica).toBe("3 colegas indicadas ainda não alugaram. Se elas alugarem, você chega aos 20%.");
+    expect(progressoIndicacoes(0, 1).dica).toBe("1 colega indicada ainda não alugou. Se ela alugar, faltarão só 3 para os 15%.");
+    expect(progressoIndicacoes(9, 3).dica).toBeNull();
+    for (let n = 0; n < 12; n++) expect(progressoIndicacoes(n, 2).texto + (progressoIndicacoes(n, 2).dica ?? "")).not.toContain("—");
+  });
+});
+describe("mensagem do programa", () => {
+  it("com e sem link", () => {
+    expect(mensagemLinkIndicacao("Olá!", "https://x/i/1")).toContain("https://x/i/1");
+    const sem = mensagemLinkIndicacao("Olá!", null);
+    expect(sem).toContain("20%");
+    expect(sem).toContain("me responde".replace("me", "Me"));
+    expect(sem).not.toContain("—");
   });
 });

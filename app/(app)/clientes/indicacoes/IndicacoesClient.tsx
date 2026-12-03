@@ -8,7 +8,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlarmClock, Gift, Link2, Loader2, MessageCircle, UserPlus, Users } from "lucide-react";
+import dynamic from "next/dynamic";
+import { AlarmClock, Gift, Link2, Loader2, Megaphone, MessageCircle, UserPlus, Users } from "lucide-react";
+
+const ArteIndicacaoModal = dynamic(() => import("@/components/ArteIndicacaoModal"), { ssr: false });
 import { createClient } from "@/lib/supabase/client";
 import { avisar, confirmar } from "@/components/Dialogos";
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
@@ -71,6 +74,7 @@ export default function IndicacoesClient({
     return buildWhatsAppLink(c.whatsapp, msg);
   }
   const alugou = new Set(alugaram);
+  const [arte, setArte] = useState(false);
   const [aba, setAba] = useState<Aba>(abaInicial ?? (pendentes.length ? "ligar" : "descontos"));
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
@@ -137,10 +141,20 @@ export default function IndicacoesClient({
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold text-neutral-900">Programa de indicação</h1>
             <p className="mt-0.5 text-[13px] leading-snug text-neutral-500">
-              Quem indica ganha 10% quando a indicada faz a primeira locação (15% da 5ª indicada que alugou em diante), e a indicada ganha 10% na primeira locação. Um desconto por locação, válido por 90 dias. O link de cada cliente fica na ficha dela.
+              Quem indica ganha 10% quando a indicada faz a primeira locação (15% da 5ª à 9ª indicada que alugou, 20% da 10ª em diante), e a indicada ganha 10% na primeira locação. Um desconto por locação, válido por 90 dias. O link de cada cliente fica na ficha dela.
             </p>
           </div>
         </div>
+        {!somenteLeitura && (
+          <button
+            type="button"
+            onClick={() => setArte(true)}
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand-gradient px-4 text-sm font-semibold text-white"
+          >
+            <Megaphone size={16} /> Divulgar o programa
+          </button>
+        )}
+        {arte && <ArteIndicacaoModal onClose={() => setArte(false)} />}
       </section>
 
       {erro && <p className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700 ring-1 ring-rose-200">{erro}</p>}
