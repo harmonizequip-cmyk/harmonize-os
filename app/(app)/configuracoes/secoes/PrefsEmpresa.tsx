@@ -49,6 +49,9 @@ export default function PrefsEmpresa({ preferencias }: { preferencias: Preferenc
     if (!/^\S+@\S+\.\S+$/.test(limpo.email)) return setErro("Confira o e-mail.");
     limpo.whatsapp = limpo.whatsapp.replace(/\D/g, "");
     if (limpo.whatsapp && (limpo.whatsapp.length < 10 || limpo.whatsapp.length > 13)) return setErro("Confira o WhatsApp (com DDD).");
+    limpo.whatsappFinanceiro = limpo.whatsappFinanceiro.replace(/\D/g, "");
+    if (limpo.whatsappFinanceiro && (limpo.whatsappFinanceiro.length < 10 || limpo.whatsappFinanceiro.length > 13))
+      return setErro("Confira o WhatsApp do financeiro (com DDD).");
     setSalvando(true);
     setErro(null);
     const r = await salvarPreferencias(createClient(), { empresa: limpo });
@@ -82,6 +85,13 @@ export default function PrefsEmpresa({ preferencias }: { preferencias: Preferenc
             rotulo="WhatsApp da Harmonize (com DDD; botão no formulário de cadastro)"
             valor={e.whatsapp}
             onChange={muda("whatsapp")}
+            placeholder="83 99999-9999"
+            maxLength={20}
+          />
+          <CampoTexto
+            rotulo="WhatsApp do financeiro (com DDD; recebe os pedidos de nota fiscal)"
+            valor={e.whatsappFinanceiro}
+            onChange={muda("whatsappFinanceiro")}
             placeholder="83 99999-9999"
             maxLength={20}
           />
