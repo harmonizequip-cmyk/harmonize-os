@@ -7,7 +7,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Copy, Gift, Link2, Loader2, MessageCircle } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Copy, Gift, Image as ImageIcon, Link2, Loader2, MessageCircle } from "lucide-react";
+
+const ArteIndicacaoModal = dynamic(() => import("@/components/ArteIndicacaoModal"), { ssr: false });
 import { createClient } from "@/lib/supabase/client";
 import { avisar } from "@/components/Dialogos";
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
@@ -39,6 +42,7 @@ export default function IndicacaoFicha({
   const [dados, setDados] = useState<Dados | null>(null);
   const [faltaSql, setFaltaSql] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [arte, setArte] = useState(false);
 
   const carregar = useCallback(async () => {
     const sb = createClient();
@@ -208,6 +212,13 @@ export default function IndicacaoFicha({
               >
                 {dados.codigo ? <Copy size={13} /> : <Link2 size={13} />} Copiar link
               </button>
+              <button
+                type="button"
+                onClick={() => setArte(true)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-neutral-700 ring-1 ring-neutral-200"
+              >
+                <ImageIcon size={13} /> Artes para divulgar
+              </button>
               <Link
                 href={`/clientes/indicacoes/como-a-cliente-ve?cliente=${cliente.id}`}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-neutral-700 ring-1 ring-neutral-200"
@@ -218,6 +229,7 @@ export default function IndicacaoFicha({
           )}
         </div>
       )}
+      {arte && <ArteIndicacaoModal cliente={cliente} onClose={() => setArte(false)} />}
     </section>
   );
 }

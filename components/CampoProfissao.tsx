@@ -1,6 +1,6 @@
 "use client";
 
-// Profissão em botões de toque, mais a especialidade quando cabe (lib/profissao.ts).
+// Profissão em botões de toque, mais a especialidade (todas; lib/profissao.ts).
 // Usado no formulário de cadastro (/cadastro/<token>) e no portal ("Complete seu cadastro").
 
 import { ESPECIALIDADE_MAX, PROFISSOES, perguntaEspecialidade } from "@/lib/profissao";
@@ -28,7 +28,7 @@ export default function CampoProfissao({
               key={p.id}
               type="button"
               aria-pressed={marcada}
-              onClick={() => onChange({ profissao: p.id, especialidade: p.id === profissao ? especialidade : "" })}
+              onClick={() => onChange({ profissao: p.id, especialidade: p.id === profissao || (p.id !== "outra" && profissao !== "outra") ? especialidade : "" })}
               className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-medium ${marcada ? "border-brand-teal bg-brand-teal/10 text-neutral-900 ring-1 ring-brand-teal" : "border-neutral-300 bg-white text-neutral-700"}`}
             >
               {p.rotulo}

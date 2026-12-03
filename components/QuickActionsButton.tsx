@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ehEspacoPessoal } from "@/lib/espaco";
-import { Banknote, CalendarDays, MapPin, CalendarPlus, ClipboardList, KeyRound, ListChecks, type LucideIcon, Megaphone, Mic, Plus, Tag, Target, UserPlus, Wallet, X } from "lucide-react";
+import { Banknote, CalendarDays, Gift, MapPin, CalendarPlus, ClipboardList, KeyRound, ListChecks, type LucideIcon, Megaphone, Mic, Plus, Tag, Target, UserPlus, Wallet, X } from "lucide-react";
 import { IconeChip, type CorVisual } from "@/components/ui/Visual";
 import { createClient } from "@/lib/supabase/client";
 import dynamic from "next/dynamic";
@@ -17,6 +17,7 @@ const NovoEventoModal = dynamic(() => import("@/app/(app)/agenda/NovoEventoModal
 const ReservarHiproModal = dynamic(() => import("@/app/(app)/agenda/ReservarHiproModal"), { ssr: false });
 const CalculadoraLocacaoModal = dynamic(() => import("@/components/CalculadoraLocacaoModal"), { ssr: false });
 const TabelaPrecosModal = dynamic(() => import("@/components/TabelaPrecosModal"), { ssr: false });
+const ArteIndicacaoModal = dynamic(() => import("@/components/ArteIndicacaoModal"), { ssr: false });
 const ReceberPagamentoModal = dynamic(() => import("@/components/ReceberPagamentoModal"), { ssr: false });
 import type { PricingConfig } from "@/lib/rental-pricing";
 
@@ -52,6 +53,7 @@ type ActionKey =
   | "receber"
   | "despesa_voz"
   | "tabela"
+  | "indicacao_arte"
   | "planejador"
   | "acesso_planejador"
   | "campanha"
@@ -73,6 +75,7 @@ const VISUAL_ACAO: Record<ActionKey, { icone: LucideIcon; cor: CorVisual }> = {
   lead: { icone: UserPlus, cor: "rosa" },
   tarefa: { icone: ListChecks, cor: "verde" },
   tabela: { icone: Tag, cor: "roxo" },
+  indicacao_arte: { icone: Gift, cor: "ambar" },
   campanha: { icone: Megaphone, cor: "rosa" },
   oferecer_datas: { icone: MapPin, cor: "teal" },
 };
@@ -94,6 +97,7 @@ const ACTIONS: { key: ActionKey; label: string; dica: string; emoji: string; mod
   { key: "lead", label: "Novo lead", dica: "Ou cliente", emoji: "🧲", module: "clientes", grupo: "Clientes" },
   { key: "tarefa", label: "Tarefa", dica: "Lembrete com data", emoji: "🗒️", module: "clientes", grupo: "Clientes" },
   { key: "tabela", label: "Tabela de preços", dica: "Arte para mandar", emoji: "🏷️", module: "clientes", grupo: "Clientes" },
+  { key: "indicacao_arte", label: "Indique e ganhe", dica: "Artes da indicação", emoji: "🎁", module: "clientes", grupo: "Clientes" },
   { key: "acesso_planejador", label: "Formulário do Planejador", dica: "Acesso da cliente", emoji: "🔑", module: "configuracoes", grupo: "Clientes" },
   { key: "campanha", label: "Campanha", dica: "Arte + mensagem, um a um", emoji: "📣", module: "clientes", grupo: "Clientes" },
 ];
@@ -308,6 +312,7 @@ export default function QuickActionsButton({
         />
       )}
       {activeModal === "tabela" && <TabelaPrecosModal onClose={() => setActiveModal(null)} />}
+      {activeModal === "indicacao_arte" && <ArteIndicacaoModal onClose={() => setActiveModal(null)} />}
       {activeModal === "locacao_disparos" && (
         <CalculadoraLocacaoModal
           mode={{ kind: "create", clients, equipments }}

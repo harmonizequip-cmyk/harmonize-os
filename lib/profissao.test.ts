@@ -11,6 +11,7 @@ describe("profissão", () => {
       "fisioterapeuta",
       "enfermeira",
       "farmaceutica",
+      "dona_clinica",
       "outra",
     ]);
     expect(ehProfissao("dentista")).toBe(true);
@@ -21,12 +22,19 @@ describe("profissão", () => {
     expect(perguntaEspecialidade("medica")?.rotulo).toBe("Especialidade");
     expect(perguntaEspecialidade("dentista")?.rotulo).toBe("Especialidade");
     expect(perguntaEspecialidade("outra")?.rotulo).toBe("Qual profissão?");
-    expect(perguntaEspecialidade("biomedica")).toBeNull();
+    expect(perguntaEspecialidade("biomedica")?.rotulo).toBe("Especialidade");
+    expect(perguntaEspecialidade("dona_clinica")?.rotulo).toBe("Sua formação ou especialidade");
+    expect(perguntaEspecialidade(null)).toBeNull();
+    expect(PROFISSOES.every((p) => perguntaEspecialidade(p.id))).toBe(true);
   });
 
   it("texto da ficha", () => {
     expect(textoProfissao("medica", "Dermatologia")).toBe("Médica(o) · Dermatologia");
-    expect(textoProfissao("biomedica", "qualquer")).toBe("Biomédica(o)");
+    expect(textoProfissao("biomedica", "Estética")).toBe("Biomédica(o) · Estética");
+    expect(textoProfissao("dona_clinica", "")).toBe("Dona(o) de clínica");
+    expect(profissaoDoTexto("Dona de clínica")).toBe("dona_clinica");
+    expect(profissaoDoTexto("Proprietária")).toBe("dona_clinica");
+    expect(profissaoDoTexto("Biomédica e dona de clínica")).toBe("biomedica");
     expect(textoProfissao("outra", "Cosmetóloga")).toBe("Cosmetóloga");
     expect(textoProfissao("outra", "")).toBe("Outra profissão");
     expect(textoProfissao(null, "x")).toBeNull();

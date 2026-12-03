@@ -48,7 +48,7 @@ export default async function ComoAClienteVePage(props: { searchParams: Promise<
       ) : error && /indicacoes_da_cliente|function/i.test(error.message) ? (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Falta rodar o SQL das indicações no portal.</p>
       ) : (
-        <MinhasIndicacoes dados={(data as ResumoIndicacoes | null) ?? null} erro={error ? "Não consegui carregar as indicações." : null} hoje={hojeLocal()} />
+        <MinhasIndicacoes dados={(data as ResumoIndicacoes | null) ?? null} erro={error ? "Não consegui carregar as indicações." : null} hoje={hojeLocal()} nome={nome} />
       )}
     </div>
   );
