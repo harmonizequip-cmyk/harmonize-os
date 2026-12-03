@@ -71,6 +71,7 @@ export default function AcessosClient({
   const [busca, setBusca] = useState("");
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [liberada, setLiberada] = useState<LinhaAcesso | null>(null);
+  const [reenvio, setReenvio] = useState(false);
   const [preenchendo, setPreenchendo] = useState(false);
   const [escolhida, setEscolhida] = useState("");
 
@@ -114,7 +115,10 @@ export default function AcessosClient({
     }
     if (!l.email) return avisar("Sem e-mail de login para liberar. Abra a ficha da cliente.", "erro");
     const ok = await rodar(l.cliente.id, () => sb.rpc("liberar_acesso_planejador", { p_email: l.email, p_client_id: l.cliente.id }), "Acesso liberado por 60 dias.");
-    if (ok && l.motivo === "preencheu") setLiberada(l);
+    if (ok && l.motivo === "preencheu") {
+      setReenvio(false);
+      setLiberada(l);
+    }
   }
 
   async function alternarFotos(l: LinhaAcesso) {
@@ -168,7 +172,7 @@ export default function AcessosClient({
         saudacao: saudacao(liberada),
         origem: typeof window !== "undefined" ? window.location.origin : "",
         email: liberada.email ?? "",
-        senha: "a que você criou no cadastro",
+        senha: reenvio ? "a que você já usa (se não lembrar, toque em \"Esqueci minha senha\" na tela de entrada)" : "a que você criou no cadastro",
       })
     : "";
   const waLiberada = liberada ? buildWhatsAppLink(liberada.cliente.whatsapp, mensagemLiberada) : null;
@@ -257,7 +261,7 @@ export default function AcessosClient({
       {liberada && (
         <section className="cartao space-y-3 p-4 ring-2 ring-emerald-300">
           <p className="flex items-center gap-2 text-sm font-bold text-emerald-800">
-            <CheckCircle2 size={17} /> Acesso de {liberada.cliente.nome} liberado
+            <CheckCircle2 size={17} /> {reenvio ? `Dados de acesso de ${liberada.cliente.nome}` : `Acesso de ${liberada.cliente.nome} liberado`}
           </p>
           <div className="flex flex-wrap gap-2">
             {waLiberada && (
@@ -326,6 +330,19 @@ export default function AcessosClient({
               </div>
               {!somenteLeitura && (
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {aba === "com" && l.email && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReenvio(true);
+                        setLiberada(l);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-bold text-white"
+                    >
+                      <MessageCircle size={14} /> Mandar acesso
+                    </button>
+                  )}
                   {aba === "com" && (
                     <button type="button" onClick={() => pausar(l)} disabled={ocupado === l.cliente.id} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold text-rose-700 ring-1 ring-rose-200 disabled:opacity-60">
                       {ocupado === l.cliente.id ? <Loader2 size={14} className="animate-spin" /> : <PauseCircle size={14} />} Pausar
