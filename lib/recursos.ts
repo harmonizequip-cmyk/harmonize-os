@@ -48,6 +48,14 @@ export const RECURSOS: Recurso[] = [
     previa: "/clientes/indicacoes/como-a-cliente-ve",
     desde: "03/12/2026",
   },
+  {
+    id: "cadastro-portal",
+    nome: "Completar o cadastro (profissão)",
+    descricao:
+      "Ao entrar no portal, quem ainda não tem profissão vê o cartão \"Complete seu cadastro\" (Biomédica, Dentista, Médica, Esteticista... e a especialidade), com \"Agora não\". No topo, \"Meu cadastro\" para trocar depois.",
+    previa: "/planejador/completar-cadastro",
+    desde: "03/12/2026",
+  },
 ];
 
 const ID_VALIDO = /^[a-z0-9-]{1,60}$/;

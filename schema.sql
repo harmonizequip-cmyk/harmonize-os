@@ -7101,6 +7101,10 @@ begin
       'Dados atualizados pelo formulário de cadastro', jsonb_build_object('cadastro_id', p_id, 'campos', v_c));
   end if;
 
+  -- Profissão escrita no formulário Google vira o código da lista, só se a ficha está sem (03/12/2026).
+  update clients set profissao = profissao_do_texto(v_cad.profissao)
+   where id = v_cliente and profissao is null and profissao_do_texto(v_cad.profissao) is not null;
+
   update cadastros_recebidos
      set status = 'importado', client_id = v_cliente, resolvido_em = now(), resolvido_por = auth.uid()
    where id = p_id;
@@ -15409,6 +15413,21 @@ revoke execute on function public.indicacao_criar_convite(text) from public, ano
 grant execute on function public.indicacao_criar_convite(text) to service_role;
 
 -- 7. Formulário: abre com o nome de quem indicou e o prazo; recebe amarrando a indicação.
+-- Profissão da cliente (migration 2026-12-03-profissao-cliente.sql): colunas antes das funções que as leem.
+alter table public.clients
+  add column if not exists profissao text,
+  add column if not exists especialidade text;
+alter table public.clients drop constraint if exists clients_profissao_valida;
+alter table public.clients add constraint clients_profissao_valida
+  check (profissao is null or profissao in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','outra'));
+alter table public.clients drop constraint if exists clients_especialidade_tamanho;
+alter table public.clients add constraint clients_especialidade_tamanho
+  check (especialidade is null or char_length(especialidade) <= 80);
+comment on column public.clients.profissao is
+  'Profissão da cliente (código: biomedica, dentista, medica, esteticista, fisioterapeuta, enfermeira, farmaceutica, outra). Rótulos em lib/profissao.ts.';
+comment on column public.clients.especialidade is
+  'Especialidade (médica ou dentista) ou o nome da profissão quando profissao = outra. Até 80 caracteres.';
+
 create or replace function public.convite_cadastro_abrir(p_token text)
 returns jsonb
 language sql
@@ -15426,6 +15445,8 @@ as $$
            -- O resto da ficha, para o formulário já vir preenchido (02/11/2026).
            'nome_completo', c.name, 'documento', c.document, 'clinica', c.clinic_name,
            'endereco', c.address, 'cidade', c.city, 'uf', c.state,
+           -- Profissão e especialidade (03/12/2026).
+           'profissao', c.profissao, 'especialidade', c.especialidade,
            -- Link de indicação de uma cliente (programa de indicação, 02/11/2026).
            'indicacao', cv.indicador_id is not null,
            'indicador_nome', nome_curto_cliente(cv.indicador_id),
@@ -15457,6 +15478,9 @@ declare
   v_end text := upper(nullif(btrim(p_dados ->> 'endereco'), ''));
   v_cidade text := upper(nullif(btrim(p_dados ->> 'cidade'), ''));
   v_uf text := upper(nullif(btrim(p_dados ->> 'uf'), ''));
+  -- Profissão (código da lista fixa) e especialidade (texto livre), 03/12/2026.
+  v_prof text := lower(nullif(btrim(p_dados ->> 'profissao'), ''));
+  v_esp text := left(nullif(btrim(p_dados ->> 'especialidade'), ''), 80);
   -- Como conheceu a Harmonize (código da lista de origens) e, se foi indicação, quem indicou.
   v_origem text := lower(nullif(btrim(p_dados ->> 'como_conheceu'), ''));
   v_origem_rotulo text := left(nullif(btrim(p_dados ->> 'como_conheceu_rotulo'), ''), 40);
@@ -15478,6 +15502,10 @@ begin
     raise exception 'Preencha nome completo, WhatsApp com DDD e e-mail.';
   end if;
   if v_trat is not null and v_trat not in ('Dr.', 'Dra.') then v_trat := null; end if;
+  if v_prof is not null and v_prof not in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','outra') then
+    v_prof := null;
+  end if;
+  if v_prof is null or v_prof not in ('medica','dentista','outra') then v_esp := null; end if;
   if v_origem is not null and v_origem !~ '^[a-z0-9_]{1,40}$' then v_origem := null; v_origem_rotulo := null; end if;
   if v_origem is distinct from 'indicacao' then v_indicou := null; end if;
 
@@ -15506,7 +15534,7 @@ begin
   if v_client is not null then
     select jsonb_build_object('name', name, 'treatment', treatment, 'display_name', display_name, 'whatsapp', whatsapp,
                               'email', email, 'document', document, 'clinic_name', clinic_name, 'address', address,
-                              'city', city, 'state', state)
+                              'city', city, 'state', state, 'profissao', profissao, 'especialidade', especialidade)
       into v_antes from clients where id = v_client;
     update clients set
       name = v_nome,
@@ -15519,13 +15547,15 @@ begin
       address = coalesce(v_end, address),
       city = coalesce(v_cidade, city),
       state = coalesce(v_uf, state),
+      profissao = coalesce(v_prof, profissao),
+      especialidade = case when v_prof is null then especialidade else v_esp end,
       -- A resposta dela vale quando a ficha ainda não tinha origem (ou só "formulário").
       origem = case when origem is null or origem = 'formulario' then coalesce(v_origem, origem) else origem end
     where id = v_client;
   else
     v_novo := true;
-    insert into clients (name, treatment, display_name, whatsapp, email, document, clinic_name, address, city, state, origem, stage)
-    values (v_nome, v_trat, v_exib, v_whats, v_email, v_doc, v_clinica, v_end, v_cidade, v_uf, coalesce(v_origem, 'formulario'), 'lead')
+    insert into clients (name, treatment, display_name, whatsapp, email, document, clinic_name, address, city, state, profissao, especialidade, origem, stage)
+    values (v_nome, v_trat, v_exib, v_whats, v_email, v_doc, v_clinica, v_end, v_cidade, v_uf, v_prof, v_esp, coalesce(v_origem, 'formulario'), 'lead')
     returning id into v_client;
   end if;
 
@@ -16839,3 +16869,72 @@ end;
 $$;
 revoke execute on function public.excluir_registro_conversa(uuid) from public, anon;
 grant execute on function public.excluir_registro_conversa(uuid) to authenticated, service_role;
+
+-- Profissão da cliente (migration 2026-12-03-profissao-cliente.sql)
+
+-- Profissão escrita à mão para o código (igual a profissaoDoTexto em lib/profissao.ts).
+create or replace function public.profissao_do_texto(p_texto text)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select case
+    when t = '' then null
+    when t like '%biom%' then 'biomedica'
+    when t like '%dentist%' or t like '%odont%' then 'dentista'
+    when t like '%fisio%' then 'fisioterapeuta'
+    when t like '%enferm%' then 'enfermeira'
+    when t like '%farmac%' then 'farmaceutica'
+    when t like '%estet%' then 'esteticista'
+    when t like '%medic%' or t like '%dermato%' or t like '%plastic%' then 'medica'
+    else 'outra' end
+  from (select lower(btrim(translate(coalesce(p_texto, ''),
+    'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç',
+    'AAAAAEEEEIIIIOOOOOUUUUCaaaaaeeeeiiiiooooouuuuc'))) as t) x;
+$$;
+revoke execute on function public.profissao_do_texto(text) from public, anon;
+grant execute on function public.profissao_do_texto(text) to authenticated, service_role;
+
+-- Portal: a cliente vê e atualiza a própria profissão (cartão "Complete seu cadastro").
+create or replace function public.meu_cadastro()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object('profissao', c.profissao, 'especialidade', c.especialidade)
+    from clients c
+   where c.id = public.cliente_do_usuario();
+$$;
+revoke execute on function public.meu_cadastro() from public, anon;
+grant execute on function public.meu_cadastro() to authenticated, service_role;
+
+create or replace function public.atualizar_meu_cadastro(p_profissao text, p_especialidade text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_client uuid := public.cliente_do_usuario();
+  v_prof text := lower(nullif(btrim(p_profissao), ''));
+  v_esp text := left(nullif(btrim(p_especialidade), ''), 80);
+  v_antes jsonb;
+begin
+  if v_client is null then raise exception 'Acesso pausado. Fale com a Harmonize.'; end if;
+  if v_prof is null or v_prof not in ('biomedica','dentista','medica','esteticista','fisioterapeuta','enfermeira','farmaceutica','outra') then
+    raise exception 'Escolha a sua profissão.';
+  end if;
+  if v_prof not in ('medica','dentista','outra') then v_esp := null; end if;
+  if v_prof = 'outra' and v_esp is null then raise exception 'Escreva qual é a sua profissão.'; end if;
+  select jsonb_build_object('profissao', profissao, 'especialidade', especialidade) into v_antes from clients where id = v_client;
+  update clients set profissao = v_prof, especialidade = v_esp where id = v_client;
+  perform registrar_movimentacao('editado', 'cliente', v_client, 'Profissão atualizada pela cliente (portal)',
+    jsonb_build_object('antes', v_antes, 'depois', jsonb_build_object('profissao', v_prof, 'especialidade', v_esp)));
+end;
+$$;
+revoke execute on function public.atualizar_meu_cadastro(text, text) from public, anon;
+grant execute on function public.atualizar_meu_cadastro(text, text) to authenticated, service_role;
+

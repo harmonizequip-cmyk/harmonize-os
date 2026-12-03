@@ -6,15 +6,30 @@ import { problemaSenha, REGRA_SENHA } from "@/lib/senha";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { Compass, Gift, KeyRound, LogOut, UsersRound, X } from "lucide-react";
+import { Compass, Gift, IdCard, KeyRound, LogOut, UsersRound, X } from "lucide-react";
+import CompletarCadastro, { type MeuCadastro } from "@/components/CompletarCadastro";
 import { ENDERECO_TOUR } from "@/lib/tour-planejador";
 import ProfissionaisCliente from "@/components/planejador/ProfissionaisCliente";
 
-export default function PortalTopo({ nome, clienteId, comoUsar, indicacoes }: { nome: string; clienteId?: string | null; comoUsar?: boolean; indicacoes?: boolean }) {
+export default function PortalTopo({
+  nome,
+  clienteId,
+  comoUsar,
+  indicacoes,
+  cadastro,
+}: {
+  nome: string;
+  clienteId?: string | null;
+  comoUsar?: boolean;
+  indicacoes?: boolean;
+  /** Profissão dela (só com o recurso "cadastro-portal" liberado; null = escondido). */
+  cadastro?: MeuCadastro | null;
+}) {
   const supabase = createClient();
   const router = useRouter();
   const [trocando, setTrocando] = useState(false);
   const [equipe, setEquipe] = useState(false);
+  const [meuCadastro, setMeuCadastro] = useState(false);
   const [senha, setSenha] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -59,6 +74,11 @@ export default function PortalTopo({ nome, clienteId, comoUsar, indicacoes }: { 
               <UsersRound size={17} /> <span className="hidden sm:inline">Profissionais</span>
             </button>
           )}
+          {cadastro && (
+            <button onClick={() => setMeuCadastro((v) => !v)} aria-label="Meu cadastro" title="Meu cadastro" className="inline-flex items-center gap-1 text-xs font-semibold hover:text-brand-teal-dark">
+              <IdCard size={17} /> <span className="hidden sm:inline">Meu cadastro</span>
+            </button>
+          )}
           <button onClick={() => setTrocando((v) => !v)} aria-label="Trocar senha" className="hover:text-brand-teal-dark">
             <KeyRound size={17} />
           </button>
@@ -76,6 +96,11 @@ export default function PortalTopo({ nome, clienteId, comoUsar, indicacoes }: { 
             <ProfissionaisCliente clienteId={clienteId} portal semMoldura />
             <p className="mt-2 text-[11px] text-neutral-500">Quem você cadastrar aqui aparece para escolher no campo Profissional do planejamento.</p>
           </div>
+        </div>
+      )}
+      {meuCadastro && cadastro && (
+        <div className="mx-auto max-w-6xl px-4 pb-3 md:px-8">
+          <CompletarCadastro inicial={cadastro} modo="painel" onFechar={() => setMeuCadastro(false)} />
         </div>
       )}
       {(trocando || aviso) && (

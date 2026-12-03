@@ -7,6 +7,8 @@
 // Harmonize liberar. Pergunta também como conheceu a Harmonize (e quem indicou).
 
 import CampoSenha from "@/components/CampoSenha";
+import CampoProfissao, { problemaProfissao } from "@/components/CampoProfissao";
+import { ehProfissao } from "@/lib/profissao";
 import { useEffect, useState } from "react";
 import { Gift, MessageCircle } from "lucide-react";
 import { buildWhatsAppLink } from "@/lib/format";
@@ -30,6 +32,8 @@ type Dados = {
   como_conheceu: string;
   como_conheceu_rotulo: string;
   indicado_por: string;
+  profissao: string;
+  especialidade: string;
 };
 
 type Origem = { valor: string; rotulo: string };
@@ -44,6 +48,7 @@ const ORIGENS_PADRAO: Origem[] = [
 const VAZIO: Dados = {
   tratamento: "", nome_completo: "", nome_exibicao: "", whatsapp: "", email: "", documento: "", clinica: "", endereco: "", cidade: "", uf: "",
   como_conheceu: "", como_conheceu_rotulo: "", indicado_por: "",
+  profissao: "", especialidade: "",
 };
 
 export default function FormularioCadastro({ token }: { token: string }) {
@@ -89,6 +94,8 @@ export default function FormularioCadastro({ token }: { token: string }) {
           endereco: r.endereco ?? "",
           cidade: r.cidade ?? "",
           uf: r.uf ?? "",
+          profissao: ehProfissao(r.profissao) ? r.profissao : "",
+          especialidade: r.especialidade ?? "",
         }));
         if (Array.isArray(r.origens) && r.origens.length) setOrigens(r.origens as Origem[]);
         if (r.indicacao && r.expira_em) setIndicacao({ nome: r.indicador_nome ?? null, expira: r.expira_em });
@@ -108,6 +115,8 @@ export default function FormularioCadastro({ token }: { token: string }) {
     setErro(null);
     if (!d.nome_completo.trim() || !d.whatsapp.trim() || !d.email.trim()) return setErro("Preencha nome completo, WhatsApp e e-mail.");
     if (d.whatsapp.replace(/\D/g, "").length < 10) return setErro("Coloque o WhatsApp com DDD.");
+    const semProfissao = problemaProfissao(d.profissao, d.especialidade);
+    if (semProfissao) return setErro(semProfissao);
     if (!indicacao && !d.como_conheceu) return setErro("Conte como você conheceu a Harmonize.");
     if (d.como_conheceu === "indicacao" && !d.indicado_por.trim()) return setErro("Coloque o nome de quem indicou a Harmonize.");
     const ruim = problemaSenha(senha);
@@ -256,6 +265,11 @@ export default function FormularioCadastro({ token }: { token: string }) {
               Clínica
               <input value={d.clinica} onChange={mudar("clinica")} className={campo} />
             </label>
+            <CampoProfissao
+              profissao={d.profissao}
+              especialidade={d.especialidade}
+              onChange={(v) => setD((x) => ({ ...x, ...v }))}
+            />
             <label className={rotulo}>
               Endereço
               <input value={d.endereco} onChange={mudar("endereco")} autoComplete="street-address" className={campo} />

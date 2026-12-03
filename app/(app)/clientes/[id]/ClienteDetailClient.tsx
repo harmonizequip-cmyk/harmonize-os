@@ -30,6 +30,7 @@ import AnotacoesFicha from "@/components/AnotacoesFicha";
 import ConversasFicha from "@/components/ConversasFicha";
 import MelhoresDatasModal from "@/components/MelhoresDatasModal";
 import { Atalho, Atalhos } from "@/components/Atalhos";
+import { textoProfissao } from "@/lib/profissao";
 import { linkEvento, linkLancamentosCliente, linkLocacoesCliente, linkNovoPlanejamento, linkTarefasCliente } from "@/lib/atalhos";
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -63,6 +64,9 @@ interface Client {
   contrato_endereco?: string | null;
   state?: string | null;
   is_test?: boolean;
+  // Profissão e especialidade (migration 2026-12-03-profissao-cliente).
+  profissao?: string | null;
+  especialidade?: string | null;
 }
 
 interface RentalRow {
@@ -476,6 +480,9 @@ export default function ClienteDetailClient({
         )}
         {(client as { tabela_antiga?: boolean }).tabela_antiga && (
           <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800">Tabela antiga de preço</span>
+        )}
+        {textoProfissao(client.profissao, client.especialidade) && (
+          <span className="rounded-full bg-neutral-100 px-3 py-1 font-medium text-neutral-700">{textoProfissao(client.profissao, client.especialidade)}</span>
         )}
       </div>
 
