@@ -57,7 +57,7 @@ async function carregar(): Promise<Indicada[]> {
   if (error || !leads?.length) return [];
   const ids = leads.map((l) => l.id);
   const [{ data: notas }, { data: tarefas }, { data: descontos }] = await Promise.all([
-    sb.from("cliente_anotacoes").select("client_id, created_at").in("client_id", ids).in("origem", ["digitada", "voz", "assistente"]),
+    sb.from("cliente_anotacoes").select("client_id, created_at").in("client_id", ids).in("origem", ["digitada", "voz", "assistente", "conversa"]),
     sb.from("tasks").select("client_id").in("client_id", ids).eq("status", "concluida"),
     sb.from("descontos_indicacao").select("client_id, valido_ate").in("client_id", ids).eq("tipo", "indicado").is("usado_em", null),
   ]);

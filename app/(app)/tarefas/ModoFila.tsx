@@ -158,6 +158,9 @@ export default function ModoFila({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setMandou(true)}
+            data-conversa-cliente={t.client_id ?? undefined}
+            data-conversa-nome={t.client_display_name || t.client_name || ""}
+            data-conversa-origem="tarefas"
             className="block rounded-xl bg-brand-teal py-3 text-center text-sm font-semibold text-white"
           >
             💬 Abrir no WhatsApp

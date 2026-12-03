@@ -326,6 +326,9 @@ export default function TarefasClient({
                                 href={link}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                data-conversa-cliente={task.client_id ?? undefined}
+                                data-conversa-nome={task.client_display_name || task.client_name || ""}
+                                data-conversa-origem="tarefas"
                                 className="block rounded-lg border border-brand-teal py-1.5 text-center text-xs font-medium text-brand-teal"
                               >
                                 💬 Enviar no WhatsApp

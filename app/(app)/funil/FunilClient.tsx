@@ -828,6 +828,9 @@ export default function FunilClient({
                                   href={link}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  data-conversa-cliente={lead.id}
+                                  data-conversa-nome={lead.display_name || lead.name}
+                                  data-conversa-origem="funil"
                                   className="rounded-lg border border-brand-teal px-2.5 py-1 text-[11px] font-medium text-brand-teal"
                                 >
                                   💬 WhatsApp

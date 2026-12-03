@@ -358,6 +358,9 @@ export default function LeadCardModal({
                 href={buildWhatsAppLink(lead.whatsapp)!}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-conversa-cliente={lead.id}
+                data-conversa-nome={lead.display_name || lead.name}
+                data-conversa-origem="funil"
                 className="flex-1 text-center text-sm text-brand-teal underline underline-offset-2"
               >
                 WhatsApp

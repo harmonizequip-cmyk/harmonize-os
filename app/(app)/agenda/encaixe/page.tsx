@@ -134,6 +134,9 @@ export default async function EncaixePage(props: { searchParams: Promise<{ data?
                       href={zap}
                       target="_blank"
                       rel="noopener noreferrer"
+                      data-conversa-cliente={c.pessoa.id}
+                      data-conversa-nome={c.pessoa.displayName || c.pessoa.nome}
+                      data-conversa-origem="encaixe"
                       className="inline-flex h-10 flex-shrink-0 items-center gap-1.5 rounded-xl bg-emerald-50 px-3 text-xs font-bold text-emerald-700"
                     >
                       <MessageCircle size={15} /> Oferecer

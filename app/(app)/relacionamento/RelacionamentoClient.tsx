@@ -34,6 +34,7 @@ import { IconeChip, type CorVisual } from "@/components/ui/Visual";
 import HeroTela from "@/components/ui/HeroTela";
 import { createClient } from "@/lib/supabase/client";
 import { buildWhatsAppLink, formatCurrency } from "@/lib/format";
+import { marcarConversaAberta } from "@/lib/registro-conversa";
 import { saudacaoCurta } from "@/lib/saudacao";
 import { usePreferencias } from "@/lib/usar-preferencias";
 import {
@@ -201,6 +202,7 @@ export default function RelacionamentoClient({
       avisar("Sem WhatsApp no cadastro. Abra a ficha para completar.", "erro");
       return;
     }
+    marcarConversaAberta({ clientId: p.id, nome: nomeCurto(p), origem: "relacionamento" });
     window.open(link, "_blank");
     if (await registrarContato(p, "WhatsApp")) avisar(`Conversa com ${nomeCurto(p)} registrada.`);
   }
