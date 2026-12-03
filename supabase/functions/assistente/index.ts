@@ -21,6 +21,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { CONHECIMENTO, CONHECIMENTO_PESSOAL, INSIGHTS } from "./conhecimento.ts";
 import { NEUROVENDAS, REESCREVER } from "./neurovendas.ts";
+import { validarMensagem, problemasGraves, textoDosProblemas, separarAbordagem, type Checagem } from "./validar-mensagem.ts";
 
 const SITE = "https://harmonize-os.vercel.app";
 const CORS = {
@@ -560,6 +561,8 @@ type Estado = {
   planejamentos: PlanejamentoIA[];
   orcamentos: number;
   escolhas: { marcadas: string[]; saldo: number | null; queixa: string | null; paciente: string | null }[];
+  /** Mensagens de WhatsApp já devolvidas para correção, por cliente (só uma vez). */
+  reprovadas: Record<string, number>;
 };
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -900,11 +903,30 @@ async function executarFerramenta(
       }
       const texto = String(entrada.texto ?? "").trim();
       if (!texto) return { texto: "Mensagem vazia.", erro: true };
+      // Conferência automática (neurovendas fase 1): regras do guia + dados reais.
+      const checagem = [...validarMensagem(texto, { variaveis: null }), ...(await conferirDados(supabase, c.id, texto))];
+      const graves = problemasGraves(checagem);
+      if (graves.length && !estado.reprovadas[c.id]) {
+        estado.reprovadas[c.id] = 1;
+        return {
+          texto: `A conferência automática recusou a mensagem. Reescreva corrigindo só isto e chame preparar_whatsapp de novo:\n${textoDosProblemas(graves)}`,
+          erro: true,
+        };
+      }
       if (!c.whatsapp) return { texto: `${nomeCliente} não tem WhatsApp no cadastro. Mostre o texto para ele copiar.`, erro: true };
       estado.whatsapp.push({ client_id: c.id, nome: nomeCliente, telefone: c.whatsapp, texto });
       if (!estado.clienteId) estado.clienteId = c.id;
       // O telefone fica no resultado para a tela remontar o botão ao reabrir a conversa.
-      return { texto: JSON.stringify({ ok: true, nome: nomeCliente, telefone: c.whatsapp }), erro: false };
+      const pendentes = checagem.filter((x) => !x.ok).map((x) => x.texto);
+      return {
+        texto: JSON.stringify({
+          ok: true,
+          nome: nomeCliente,
+          telefone: c.whatsapp,
+          ...(pendentes.length ? { conferencia: `Avise o Eder destes pontos da conferência: ${pendentes.join("; ")}` } : {}),
+        }),
+        erro: false,
+      };
     }
     if (nome === "definir_orcamento") {
       if (estado.escopo !== "pessoal") return { texto: "Orçamento só existe no Pessoal.", erro: true };
@@ -937,6 +959,65 @@ async function executarFerramenta(
 
 // Botão "Melhorar com neurovendas" (03/12/2026): uma chamada curta, sem conversa
 // nem ferramentas, que devolve só o texto reescrito para o dono aprovar.
+// Dados reais que a mensagem cita: desconto de indicação e datas oferecidas como livres.
+async function conferirDados(supabase: SupabaseClient, clientId: string, texto: string): Promise<Checagem[]> {
+  const out: Checagem[] = [];
+  const hoje = hojeSaoPaulo();
+  try {
+    const pcts = [...texto.matchAll(/(\d{1,2})\s*%/g)].map((m) => Number(m[1]));
+    if (pcts.length && /indica/i.test(texto)) {
+      const { data } = await supabase
+        .from("descontos_indicacao")
+        .select("percentual")
+        .eq("client_id", clientId)
+        .is("usado_em", null)
+        .gte("valido_ate", hoje);
+      const tem = new Set((data ?? []).map((d: { percentual: number }) => Number(d.percentual)));
+      const falsos = pcts.filter((p) => !tem.has(p));
+      out.push({
+        id: "desconto",
+        ok: falsos.length === 0,
+        nivel: "erro",
+        texto: falsos.length ? `Ela não tem desconto de indicação de ${falsos.join("% ou ")}% disponível` : "Desconto confere com o disponível",
+      });
+    }
+    const oferece = /livre|dispon[ií]ve|encaix|separ|vaga/i.test(texto);
+    const datas = [...texto.matchAll(/(?<!\d)(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?!\d)/g)];
+    if (oferece && datas.length) {
+      const ano = Number(hoje.slice(0, 4));
+      const ocupadas: string[] = [];
+      for (const m of datas.slice(0, 8)) {
+        const dd = m[1].padStart(2, "0"), mm = m[2].padStart(2, "0");
+        let iso = `${m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : ano}-${mm}-${dd}`;
+        if (!m[3] && iso < hoje) iso = `${ano + 1}-${mm}-${dd}`;
+        if (!DATA.test(iso)) continue;
+        const [{ data: ev }, { data: bl }] = await Promise.all([
+          supabase
+            .from("calendar_events")
+            .select("id, client_id")
+            .in("event_type", ["hipro_1", "hipro_2"])
+            .neq("status", "cancelada")
+            .eq("is_test", false)
+            .lte("date_start", iso)
+            .or(`date_end.gte.${iso},and(date_end.is.null,date_start.eq.${iso})`),
+          supabase.from("bloqueios_equipamento").select("id").lte("data_inicio", iso).gte("data_fim", iso),
+        ]);
+        const deOutra = (ev ?? []).some((e: { client_id: string | null }) => e.client_id !== clientId);
+        if (deOutra || (bl ?? []).length) ocupadas.push(`${dd}/${mm}`);
+      }
+      out.push({
+        id: "datas",
+        ok: ocupadas.length === 0,
+        nivel: "erro",
+        texto: ocupadas.length ? `Data que não está livre na agenda: ${ocupadas.join(", ")}` : "Datas oferecidas estão livres",
+      });
+    }
+  } catch {
+    // Sem conseguir conferir, não bloqueia: o checklist do guia continua valendo.
+  }
+  return out;
+}
+
 async function reescrever(
   supabase: SupabaseClient,
   chave: string,
@@ -962,34 +1043,62 @@ async function reescrever(
     `Variáveis permitidas: ${variaveis.length ? variaveis.map((v) => `{${v}}`).join(", ") : "nenhuma (não use chaves)"}\n` +
     `Limite: ${limite} caracteres (mire em até ${Math.min(limite, 600)}).\n\n` +
     `Mensagem do Eder:\n${texto}`;
-  let r: Response;
-  try {
-    r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({
-        model: MODELO,
-        max_tokens: 1500,
-        system: [{ type: "text", text: `${NEUROVENDAS}\n\n${REESCREVER}` }],
-        messages: [{ role: "user", content: pedido }],
-      }),
-    });
-  } catch {
-    return json({ erro: "A IA não respondeu. Confira a internet e tente de novo." }, 502);
-  }
-  if (!r.ok) return json({ erro: r.status === 429 ? "A IA está ocupada. Tente em um minuto." : "A IA não respondeu. Tente de novo." }, 502);
-  const dados = await r.json();
-  const saida = ((dados.content ?? []) as { type: string; text?: string }[])
-    .filter((b) => b.type === "text")
-    .map((b) => b.text ?? "")
-    .join("")
-    .trim()
-    .replace(/^["“]|["”]$/g, "")
-    .replace(/\s*—\s*/g, ", ")
-    .slice(0, limite);
-  const u = dados.usage ?? {};
   const [pe, ps, pcl, pce] = PRECOS[MODELO] ?? PRECOS["claude-sonnet-5-5"];
-  const e = Number(u.input_tokens ?? 0), sa = Number(u.output_tokens ?? 0), cl = Number(u.cache_read_input_tokens ?? 0), ce = Number(u.cache_creation_input_tokens ?? 0);
+  let e = 0, sa = 0, cl = 0, ce = 0;
+  const mensagens: { role: string; content: string }[] = [{ role: "user", content: pedido }];
+  // Uma chamada; se a conferência achar erro grave, uma segunda pedindo a correção.
+  async function chamar(): Promise<{ bruto: string } | Response> {
+    let r: Response;
+    try {
+      r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({
+          model: MODELO,
+          max_tokens: 1500,
+          system: [{ type: "text", text: `${NEUROVENDAS}\n\n${REESCREVER}`, cache_control: { type: "ephemeral" } }],
+          messages: mensagens,
+        }),
+      });
+    } catch {
+      return json({ erro: "A IA não respondeu. Confira a internet e tente de novo." }, 502);
+    }
+    if (!r.ok) return json({ erro: r.status === 429 ? "A IA está ocupada. Tente em um minuto." : "A IA não respondeu. Tente de novo." }, 502);
+    const dados = await r.json();
+    const u = dados.usage ?? {};
+    e += Number(u.input_tokens ?? 0);
+    sa += Number(u.output_tokens ?? 0);
+    cl += Number(u.cache_read_input_tokens ?? 0);
+    ce += Number(u.cache_creation_input_tokens ?? 0);
+    const bruto = ((dados.content ?? []) as { type: string; text?: string }[])
+      .filter((b) => b.type === "text")
+      .map((b) => b.text ?? "")
+      .join("")
+      .trim();
+    return { bruto };
+  }
+  const limpar = (m: string) => m.trim().replace(/^["“]|["”]$/g, "").slice(0, limite);
+  let resp = await chamar();
+  if (resp instanceof Response) return resp;
+  const primeira = separarAbordagem(resp.bruto);
+  let abordagem = primeira.abordagem;
+  let saida = limpar(primeira.mensagem);
+  const graves = problemasGraves(validarMensagem(saida, { limite, variaveis, original: texto }));
+  if (saida && graves.length) {
+    mensagens.push({ role: "assistant", content: resp.bruto }, {
+      role: "user",
+      content: `A conferência automática recusou esta versão:\n${textoDosProblemas(graves)}\nReescreva corrigindo só isso, no mesmo formato.`,
+    });
+    resp = await chamar();
+    if (!(resp instanceof Response)) {
+      const nova = separarAbordagem(resp.bruto);
+      const limpa = limpar(nova.mensagem);
+      if (limpa) {
+        abordagem = nova.abordagem ?? abordagem;
+        saida = limpa;
+      }
+    }
+  }
   const custo = (e * pe + sa * ps + cl * pcl + ce * pce) / 1_000_000;
   await supabase.from("assistente_uso").insert({
     user_id: userId,
@@ -1002,7 +1111,7 @@ async function reescrever(
     custo_usd: Math.round(custo * 100000) / 100000,
   });
   if (!saida) return json({ erro: "A IA não devolveu texto. Tente de novo." }, 502);
-  return json({ texto: saida, custo_usd: Math.round(custo * 10000) / 10000 });
+  return json({ texto: saida, abordagem, custo_usd: Math.round(custo * 10000) / 10000 });
 }
 
 Deno.serve(async (req) => {
@@ -1065,7 +1174,7 @@ Deno.serve(async (req) => {
   // Conversa: continua a anterior ou começa uma nova.
   let conversaId = modoInsights ? null : corpo.conversa_id || null;
   let historico: Mensagem[] = [];
-  const estado: Estado = { escopo, orcamentos: 0, clienteId: !pessoal && corpo.cliente_id && UUID.test(corpo.cliente_id) ? corpo.cliente_id : null, whatsapp: [], planilhas: [], agendas: [], insights: 0, planejamentos: [], escolhas: [] };
+  const estado: Estado = { escopo, orcamentos: 0, clienteId: !pessoal && corpo.cliente_id && UUID.test(corpo.cliente_id) ? corpo.cliente_id : null, whatsapp: [], planilhas: [], agendas: [], insights: 0, planejamentos: [], escolhas: [], reprovadas: {} };
   if (conversaId) {
     const { data: conv } = await supabase
       .from("assistente_conversas")
