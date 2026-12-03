@@ -78,7 +78,7 @@ export default function AcessoPlanejadorCard({ cliente, onCadastroAtualizado }: 
   const [senha, setSenha] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [pronto, setPronto] = useState<{ email: string; senha: string; confirmar: boolean; doFormulario?: boolean } | null>(null);
+  const [pronto, setPronto] = useState<{ email: string; senha: string; confirmar: boolean; doFormulario?: boolean; reenvio?: boolean } | null>(null);
   const [convite, setConvite] = useState<Convite | null>(null);
   const [linkConvite, setLinkConvite] = useState<string | null>(null);
   const [gerandoConvite, setGerandoConvite] = useState(false);
@@ -215,7 +215,13 @@ export default function AcessoPlanejadorCard({ cliente, onCadastroAtualizado }: 
         saudacao: saudacaoCurta({ name: cliente.name, treatment: tratamento, displayName: nome }),
         origem: typeof window !== "undefined" ? window.location.origin : "",
         email: pronto.email,
-        senha: pronto.senha || (pronto.doFormulario ? "a que você criou no cadastro" : "a mesma que você já usa"),
+        senha:
+          pronto.senha ||
+          (pronto.reenvio
+            ? "a que você já usa (se não lembrar, toque em \"Esqueci minha senha\" na tela de entrada)"
+            : pronto.doFormulario
+              ? "a que você criou no cadastro"
+              : "a mesma que você já usa"),
         confirmar: pronto.confirmar,
       })
     : "";
@@ -357,9 +363,19 @@ export default function AcessoPlanejadorCard({ cliente, onCadastroAtualizado }: 
                 {!a.active && <span className="ml-1 text-neutral-400">(desligado)</span>}
               </span>
               {a.active ? (
-                <button onClick={() => remover(a)} className="flex-shrink-0 font-medium text-rose-600">
-                  Tirar acesso
-                </button>
+                <span className="flex flex-shrink-0 items-center gap-3">
+                  {!somenteLeitura && (
+                    <button
+                      onClick={() => setPronto({ email: a.email, senha: "", confirmar: false, reenvio: true })}
+                      className="flex items-center gap-1 font-semibold text-emerald-700"
+                    >
+                      <MessageCircle size={13} /> Mandar acesso
+                    </button>
+                  )}
+                  <button onClick={() => remover(a)} className="font-medium text-rose-600">
+                    Tirar acesso
+                  </button>
+                </span>
               ) : (
                 <button onClick={() => religar(a)} className="flex-shrink-0 font-medium text-brand-teal-dark">
                   Religar
@@ -426,7 +442,7 @@ export default function AcessoPlanejadorCard({ cliente, onCadastroAtualizado }: 
       {pronto && (
         <div className="mt-3 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
-            <Check size={14} /> Acesso liberado. Mande os dados para ela:
+            <Check size={14} /> {pronto.reenvio ? "Dados de acesso para mandar a ela:" : "Acesso liberado. Mande os dados para ela:"}
           </p>
           <pre className="whitespace-pre-wrap rounded-lg bg-white px-3 py-2 font-sans text-xs text-neutral-700">{mensagem}</pre>
           <div className="grid grid-cols-2 gap-2">
