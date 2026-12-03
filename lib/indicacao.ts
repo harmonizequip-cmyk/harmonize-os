@@ -318,3 +318,9 @@ export function mensagemConviteColega(link: string): string {
     link,
   ].join("\n");
 }
+
+/** Dias digitados no "Prorrogar voucher" (1 a 365); null se não for um número válido. */
+export function lerDiasProrrogar(texto: string | null | undefined): number | null {
+  const n = Number(String(texto ?? "").replace(/\D/g, ""));
+  return Number.isInteger(n) && n >= 1 && n <= 365 ? n : null;
+}
