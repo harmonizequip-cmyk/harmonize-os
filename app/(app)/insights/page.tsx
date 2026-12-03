@@ -1,5 +1,21 @@
+import { createClient } from "@/lib/supabase/server";
+import { hojeLocal } from "@/lib/period";
+import { carregarSaudeClientes, type SaudeComCliente } from "@/lib/carregar-saude-clientes";
 import InsightsClient from "./InsightsClient";
 
-export default function InsightsPage() {
-  return <InsightsClient />;
+// Cérebro: insights da IA (com fila de ação e resultado em 30 dias) e a saúde do
+// consultório das clientes (sinais calculados sem IA, lib/saude-clientes.ts).
+export const dynamic = "force-dynamic";
+
+export default async function InsightsPage() {
+  const supabase = createClient();
+  const hoje = hojeLocal();
+  let saude: SaudeComCliente[] = [];
+  let saudeErro: string | null = null;
+  try {
+    saude = await carregarSaudeClientes(supabase, hoje);
+  } catch (e) {
+    saudeErro = e instanceof Error ? e.message : "Não consegui ler a saúde das clientes.";
+  }
+  return <InsightsClient hoje={hoje} saude={saude} saudeErro={saudeErro} />;
 }

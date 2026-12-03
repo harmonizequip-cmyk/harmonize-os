@@ -14,6 +14,9 @@ export interface Insight {
   status: "novo" | "feito" | "arquivado";
   util: boolean | null;
   created_at: string;
+  resolvido_em?: string | null;
+  /** Quem foi chamada pela fila (client_id -> hora ISO); null antes do SQL de 03/12/2026. */
+  contatos?: Record<string, string> | null;
 }
 
 export const CATEGORIAS_INSIGHT: { id: CategoriaInsight; rotulo: string; emoji: string; cor: string }[] = [
@@ -47,4 +50,22 @@ export function perguntaParaAprofundar(i: Pick<Insight, "titulo" | "acao">): str
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 500);
+}
+
+/**
+ * Modelo de mensagem da fila do insight (Cérebro 3.5): aproveita o texto entre
+ * aspas do "próximo passo", trocando a saudação que vier nele por {saudacao}.
+ * Sem texto entre aspas, começa só com a saudação para o dono completar.
+ */
+export function modeloDaAcao(acao: string | null | undefined): string {
+  const t = (acao ?? "").replace(/\s+/g, " ");
+  const aspas = Array.from(t.matchAll(/["“]([^"”]{25,})["”]/g)).map((m) => m[1].trim());
+  if (!aspas.length) return "{saudacao} Tudo bem? ";
+  let msg = aspas.sort((a, b) => b.length - a.length)[0];
+  // Tira "Oi", "Olá", "Olá, Dra. Fulana!" ou "Oi [nome]," do começo.
+  msg = msg.replace(/^(oi|ol[áa]|bom dia|boa tarde|boa noite)(?=[\s,!])[,\s]*(\[[^\]]*\]|[^!,?]{0,40})?[!,]\s*/i, "");
+  // Variáveis soltas que a IA às vezes escreve viram texto comum.
+  msg = msg.replace(/\[[^\]]*\]/g, "").replace(/[{}]/g, "").replace(/\s{2,}/g, " ").trim();
+  if (!msg) return "{saudacao} Tudo bem? ";
+  return `{saudacao} ${msg.charAt(0).toLocaleUpperCase("pt-BR")}${msg.slice(1)}`.slice(0, 1200);
 }

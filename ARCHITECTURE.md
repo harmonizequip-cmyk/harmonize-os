@@ -248,8 +248,10 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 #### `app/(app)/insights/`
 
-- `InsightsClient.tsx`: Tela do Cérebro (`InsightsClient`): lista os insights por categoria, gera novos pela Edge Function `assistente` em modo insights e permite marcar como feito, arquivar e avaliar. Usa `insights` e `clients`.
-- `page.tsx` (rota `/insights`): Página /insights (`InsightsPage`): apenas renderiza `InsightsClient`.
+- `FilaInsight.tsx`: Fila do insight (Cérebro 3.5, `FilaInsight`): uma cliente do insight por vez, mensagem com `{saudacao}`/`{nome}`/`{cidade}` tirada do próximo passo (`modeloDaAcao`, editável), "Abrir conversa", "Já falei" e "Pular"; no fim, "Marcar o insight como feito".
+- `InsightsClient.tsx`: Tela do Cérebro (`InsightsClient`): saúde do consultório no topo, lista os insights por categoria, gera novos pela Edge Function `assistente` em modo insights, permite marcar como feito, arquivar e avaliar, abre a fila do insight e mostra o resultado de cada ação em 30 dias (e o resumo no topo). Usa `insights`, `clients`, `calendar_events`, `rentals_contabilizaveis` e `tasks` (por `registrarConversa`).
+- `SaudeClientes.tsx`: Cartão "Saúde do consultório" (`SaudeClientes`): clientes com sinal de alerta (disparos caindo, ritmo mais lento, pagamento lento) e as que estão crescendo, com sugestão, menu ⋮ e "Puxar conversa no WhatsApp" (registra a conversa).
+- `page.tsx` (rota `/insights`): Página /insights (`InsightsPage`): carrega a saúde das clientes no servidor (`carregarSaudeClientes`) e renderiza `InsightsClient`.
 
 #### `app/(app)/locacoes/`
 
@@ -604,8 +606,14 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `historico-paciente.ts`: Histórico do paciente (visto pela cliente, que aluga o HIPRO, e pelo dono): junta os planejamentos do mesmo paciente e monta a linha do tempo com cada sessão (as fechadas e a aberta). Só contas, sem tela.
 - `importar-fatura.test.ts`: Testes automatizados (Vitest) das regras de `lib/importar-fatura.ts`.
 - `importar-fatura.ts`: Importar fatura do cartão (arquivo OFX do banco). Funções puras e testadas. Formato visto na fatura do Nubank: cada compra é um <STMTTRN> com TRNTYPE (DEBIT = compra, CREDIT = pagamento ou desconto), DTPOSTED (AAAAMMDD), TRNAMT (compra negativa), FITID e MEMO. Parcela vem no fim do MEMO (" - Parcela 3/12"). O FITID é o mesmo em todas as parcelas da mesma compra (e no IOF ou desconto dela), então serve para ligar as parcelas entre faturas.
+- `insights-resultado.test.ts`: Testes automatizados (Vitest) das regras de `lib/insights-resultado.ts`.
+- `insights-resultado.ts`: Cérebro 2.5: resultado de cada insight em que o dono agiu ("Fiz" ou fila): clientes medidas, quem marcou atendimento novo em 30 dias, quanto rendeu, frase e resumo.
 - `insights.test.ts`: Testes automatizados (Vitest) das regras de `lib/insights.ts`.
-- `insights.ts`: Cérebro (tela /insights): categorias e ordem dos insights gerados pela IA.
+- `insights.ts`: Cérebro (tela /insights): categorias e ordem dos insights gerados pela IA e `modeloDaAcao` (mensagem da fila tirada do próximo passo).
+- `carregar-saude-clientes.ts`: Carrega a saúde do consultório das clientes (locações de HIPRO, saldos e reservas futuras) para o Cérebro.
+- `registrar-conversa.ts`: Registra uma conversa com a cliente como no "Já falei" do Relacionamento (fecha tarefas de conversa pendentes ou grava uma concluída).
+- `saude-clientes.test.ts`: Testes automatizados (Vitest) das regras de `lib/saude-clientes.ts`.
+- `saude-clientes.ts`: Saúde do consultório (Cérebro): sinais por cliente sem IA (disparos caindo ou subindo, ritmo mais lento, pagamento atrasado ou mais lento), sugestão e mensagem de parceiro.
 - `lancamentos-fatura.test.ts`: Testes automatizados (Vitest) das regras de `lib/lancamentos-fatura.ts`.
 - `lancamentos-fatura.ts`: Lista de lançamentos com o cartão agrupado: as compras de uma fatura viram uma linha só ("Fatura NUBANK nov/2026"), que abre a tela Cartões. A compra conta no vencimento da fatura (transactions.date), então todas as compras de uma fatura têm a mesma data e o grupo fica no lugar da primeira delas. Função pura (testada).
 - `lembrete-fatura.test.ts`: Testes automatizados (Vitest) das regras de `lib/lembrete-fatura.ts`.
@@ -2011,12 +2019,14 @@ Insights do Cérebro (`/insights`): sugestões geradas pela IA a partir de consu
 | `util` | `boolean` | Não | (sem padrão) | Avaliação do usuário: `true` (útil), `false` (não útil) ou nulo (sem avaliação). Gravada pelos botões de polegar em `InsightsClient.tsx`; a IA lê para calibrar os próximos insights. |
 | `created_at` | `timestamp with time zone` | Sim | `now()` | Data e hora de criação, preenchida por `now()`. |
 | `resolvido_em` | `timestamp with time zone` | Não | (sem padrão) | Data e hora em que o insight saiu de `novo`. `InsightsClient.tsx` grava a hora atual ao mudar `status` para `feito` ou `arquivado` e volta a nulo quando o status volta a `novo`. |
+| `contatos` | `jsonb` | Sim | `'{}'::jsonb` | Clientes chamadas pela fila do insight: objeto `client_id` → hora ISO (check `insights_contatos_objeto`). Gravado por `InsightsClient.tsx` a cada "Abrir conversa" ou "Já falei"; o resultado em 30 dias (`lib/insights-resultado.ts`) mede essas clientes a partir do primeiro contato. Migration `2026-12-03-cerebro-resultado.sql`. |
 
 Chaves e restrições:
 
 - PK `insights_pkey`: `PRIMARY KEY (id)`
 - FK `insights_user_id_fkey`: `user_id` → `profiles.id` (ON DELETE CASCADE)
 - Check `insights_acao_check`: `CHECK (((acao IS NULL) OR (length(acao) <= 1200)))`
+- Check `insights_contatos_objeto`: `CHECK ((jsonb_typeof(contatos) = 'object'::text))`
 - Check `insights_categoria_check`: `CHECK ((categoria = ANY (ARRAY['prospeccao'::text, 'relacionamento'::text, 'vendas'::text, 'financeiro'::text, 'agenda'::text, 'marketing'::text, 'operacao'::text])))`
 - Check `insights_evidencia_check`: `CHECK (((evidencia IS NULL) OR (length(evidencia) <= 800)))`
 - Check `insights_impacto_check`: `CHECK (((impacto >= 1) AND (impacto <= 3)))`
@@ -3690,6 +3700,7 @@ erDiagram
     boolean util
     timestamptz created_at
     timestamptz resolvido_em
+    jsonb contatos
   }
   locacao_contagens {
     uuid id PK
@@ -4827,6 +4838,8 @@ Rotas: `/assistente`, `/insights`.
 - Cérebro cabe no limite de 150 s da Edge Function: consultas em paralelo antes, chamadas à IA com prazo de 135 s e mensagem própria quando demora.
 - Login de cliente é recusado; Pessoal exige a permissão `pessoal` e não mistura memórias.
 - Envio da agenda: dia 20 abre o mês seguinte, dia 5 atualiza; mensagens diferentes para cada cliente; "Marcar enviado" grava em `agenda_envios`.
+- Cérebro 2.5 e 3.5 (03/12/2026): insight com clientes abre a fila (uma por vez, WhatsApp pronto, "Já falei", "Pular"); cada conversa grava `insights.contatos` e a conversa do Relacionamento. Resultado: a partir do primeiro contato (ou do "Fiz"), quem marcou atendimento de HIPRO ou mentoria criado em até 30 dias (não cancelado, fora teste) e o valor das locações desses atendimentos (`rentals_contabilizaveis`, deslocamento à parte somado). Com fila, mede só as chamadas; sem fila, todas do insight.
+- Saúde do consultório (sem IA): cliente com 2 ou mais locações de HIPRO nos últimos 365 dias. Disparos caindo = média das 2 últimas até 60% da média das anteriores (3 ou mais locações com 1.000 disparos ou mais); subindo = 40% acima. Ritmo lento = sem reserva futura e sem alugar há 1,5x o intervalo médio dela (mínimo 30 dias). Pagamento = saldo aberto há 15 dias ou mais, ou a última paga 7 dias mais devagar que a média (e com 10 ou mais).
 
 **Arquivos que executam** (entrada e tudo o que ela importa): `app/(app)/assistente/AssistenteClient.tsx`, `app/(app)/assistente/CartaoAgenda.tsx`, `app/(app)/assistente/CartaoEscolhaAreas.tsx`, `app/(app)/assistente/CartaoPlanejamento.tsx`, `app/(app)/assistente/mensagem-erro.ts`, `app/(app)/assistente/page.tsx`, `app/(app)/insights/InsightsClient.tsx`, `app/(app)/insights/page.tsx`, `components/Atalhos.tsx`, `components/BonecoCorporal.tsx`, `components/ClientPicker.tsx`, `components/Dialogos.tsx`, `components/SeletorPlanejamento.tsx`, `components/SomenteLeitura.tsx`, `lib/agenda-imagens.ts`, `lib/assistente.ts`, `lib/atalhos.ts`, `lib/availability-image.ts`, `lib/boneco-corporal.ts`, `lib/busca-cliente.ts`, `lib/corpo-foto-dados.ts`, `lib/corpo-foto.ts`, `lib/exportar-planilha.ts`, `lib/falar.ts`, `lib/format.ts`, `lib/grafico-fluxo.ts`, `lib/graficos-exportacao.ts`, `lib/insights.ts`, `lib/period.ts`, `lib/planejamento.ts`, `lib/planilha-graficos.ts`, `lib/planilha-xlsx.ts`, `lib/reconhecer-fala.ts`, `lib/supabase/client.ts`, `lib/valor.ts`, `supabase/functions/assistente/conhecimento.ts`, `supabase/functions/assistente/index.ts`.
 

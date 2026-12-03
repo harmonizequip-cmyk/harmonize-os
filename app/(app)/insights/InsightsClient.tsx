@@ -6,7 +6,14 @@ import { createClient } from "@/lib/supabase/client";
 import { mensagemDeErro } from "../assistente/mensagem-erro";
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
 import { CATEGORIAS_INSIGHT, categoriaInfo, ordenarInsights, perguntaParaAprofundar, type Insight } from "@/lib/insights";
-import { Archive, Brain, Check, ChevronDown, ChevronUp, Copy, Sparkles, ThumbsDown, ThumbsUp, Undo2 } from "lucide-react";
+import { Archive, Brain, Check, ChevronDown, ChevronUp, Copy, ListChecks, Sparkles, Target, ThumbsDown, ThumbsUp, Undo2 } from "lucide-react";
+import { formatCurrency } from "@/lib/format";
+import { fraseDoResultado, inicioDaMedicao, clientesMedidas, resultadoDoInsight, resumoDosResultados, type EventoResultado, type LocacaoResultado, type ResultadoInsight } from "@/lib/insights-resultado";
+import { registrarConversa } from "@/lib/registrar-conversa";
+import { avisar } from "@/components/Dialogos";
+import type { SaudeComCliente } from "@/lib/carregar-saude-clientes";
+import FilaInsight, { type ClienteFila } from "./FilaInsight";
+import SaudeClientes from "./SaudeClientes";
 
 const FRASES_ESPERA = [
   "Lendo o funil e os leads parados...",
@@ -23,12 +30,17 @@ function CartaoInsight({
   nomes,
   onMudar,
   somenteLeitura,
+  resultado,
+  onFila,
 }: {
   insight: Insight;
   nomes: Map<string, string>;
   onMudar: (id: string, campos: Partial<Insight>) => void;
   somenteLeitura: boolean;
+  resultado: ResultadoInsight | null;
+  onFila: () => void;
 }) {
+  const chamadas = Object.keys(insight.contatos ?? {}).length;
   const cat = categoriaInfo(insight.categoria);
   const [aberto, setAberto] = useState(insight.status === "novo");
   const [copiado, setCopiado] = useState(false);
@@ -81,6 +93,27 @@ function CartaoInsight({
           )}
 
           {insight.evidencia && <p className="text-xs leading-relaxed text-neutral-500">📊 {insight.evidencia}</p>}
+
+          {resultado && (
+            <div className={`rounded-xl border p-3 ${resultado.agendaram.length ? "border-emerald-200 bg-emerald-50" : "border-neutral-200 bg-neutral-50"}`}>
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                <Target size={13} /> Resultado
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-neutral-800">{fraseDoResultado(resultado, formatCurrency)}</p>
+              {resultado.agendaram.length > 0 && (
+                <p className="mt-1 text-xs text-neutral-600">Marcaram: {resultado.agendaram.map((id) => nomes.get(id) ?? "Cliente").join(", ")}</p>
+              )}
+            </div>
+          )}
+
+          {!somenteLeitura && insight.client_ids.length > 0 && (
+            <button
+              onClick={onFila}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white"
+            >
+              <ListChecks size={15} /> {chamadas ? `Continuar a fila (${chamadas} de ${insight.client_ids.length} chamadas)` : `Chamar as ${insight.client_ids.length === 1 ? "cliente" : `${insight.client_ids.length} clientes`} uma por uma`}
+            </button>
+          )}
 
           {insight.client_ids.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -152,7 +185,7 @@ function CartaoInsight({
   );
 }
 
-export default function InsightsClient() {
+export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: string; saude: SaudeComCliente[]; saudeErro: string | null }) {
   const supabase = createClient();
   const somenteLeitura = useSomenteLeitura();
   const [insights, setInsights] = useState<Insight[] | null>(null);
@@ -164,13 +197,25 @@ export default function InsightsClient() {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [verFeitos, setVerFeitos] = useState(false);
+  const [clientes, setClientes] = useState<Map<string, ClienteFila>>(new Map());
+  const [resultados, setResultados] = useState<Map<string, ResultadoInsight>>(new Map());
+  const [semColunaContatos, setSemColunaContatos] = useState(false);
+  const [filaDe, setFilaDe] = useState<string | null>(null);
 
   async function carregar() {
-    const { data, error } = await supabase
-      .from("insights")
-      .select("id, categoria, titulo, texto, acao, evidencia, impacto, client_ids, status, util, created_at")
-      .order("created_at", { ascending: false })
-      .limit(300);
+    const campos = "id, categoria, titulo, texto, acao, evidencia, impacto, client_ids, status, util, created_at, resolvido_em";
+    const primeira = await supabase.from("insights").select(`${campos}, contatos`).order("created_at", { ascending: false }).limit(300);
+    let data: unknown[] | null = primeira.data;
+    let error = primeira.error;
+    let semColuna = false;
+    // Antes do SQL de 03/12/2026 não há a coluna contatos: carrega sem ela.
+    if (error && /contatos/.test(error.message)) {
+      semColuna = true;
+      const segunda = await supabase.from("insights").select(campos).order("created_at", { ascending: false }).limit(300);
+      data = segunda.data;
+      error = segunda.error;
+    }
+    setSemColunaContatos(semColuna);
     if (error) {
       setErro("Não consegui abrir os insights.");
       setInsights([]);
@@ -178,11 +223,71 @@ export default function InsightsClient() {
     }
     const lista = (data ?? []) as Insight[];
     setInsights(lista);
-    const ids = Array.from(new Set(lista.flatMap((i) => i.client_ids ?? [])));
+    const ids = Array.from(new Set(lista.flatMap((i) => [...(i.client_ids ?? []), ...Object.keys(i.contatos ?? {})])));
     if (ids.length) {
-      const { data: cs } = await supabase.from("clients").select("id, name, display_name, treatment").in("id", ids);
+      const { data: cs } = await supabase.from("clients").select("id, name, display_name, treatment, whatsapp, city, is_client").in("id", ids);
+      const mapa = new Map((cs ?? []).map((c) => [c.id, c as ClienteFila]));
+      setClientes(mapa);
       setNomes(new Map((cs ?? []).map((c) => [c.id, [c.treatment, c.display_name || c.name].filter(Boolean).join(" ")])));
     }
+    await medirResultados(lista);
+  }
+
+  // Cérebro 2.5: resultado de cada insight em que o dono agiu (Fiz ou fila).
+  async function medirResultados(lista: Insight[]) {
+    const comAcao = lista.filter((i) => inicioDaMedicao({ ...i, resolvido_em: i.resolvido_em ?? null, contatos: i.contatos ?? null }) && clientesMedidas({ ...i, resolvido_em: i.resolvido_em ?? null, contatos: i.contatos ?? null }).length);
+    if (!comAcao.length) {
+      setResultados(new Map());
+      return;
+    }
+    const ids = Array.from(new Set(comAcao.flatMap((i) => clientesMedidas({ ...i, resolvido_em: i.resolvido_em ?? null, contatos: i.contatos ?? null }))));
+    const desde = comAcao.map((i) => inicioDaMedicao({ ...i, resolvido_em: i.resolvido_em ?? null, contatos: i.contatos ?? null }) as string).sort()[0];
+    const { data: evs, error } = await supabase
+      .from("calendar_events")
+      .select("client_id, created_at, status, event_type, rental_id, is_test")
+      .in("client_id", ids)
+      .gte("created_at", desde)
+      .limit(2000);
+    if (error) return;
+    const eventos = (evs ?? []) as EventoResultado[];
+    const rentalIds = Array.from(new Set(eventos.map((e) => e.rental_id).filter((r): r is string => !!r)));
+    let locacoes: LocacaoResultado[] = [];
+    if (rentalIds.length) {
+      const { data: ls } = await supabase
+        .from("rentals_contabilizaveis")
+        .select("id, calculated_value, valor_deslocamento, deslocamento_incluso_no_valor")
+        .in("id", rentalIds);
+      locacoes = (ls ?? []) as LocacaoResultado[];
+    }
+    const mapa = new Map<string, ResultadoInsight>();
+    for (const i of comAcao) {
+      const r = resultadoDoInsight({ ...i, resolvido_em: i.resolvido_em ?? null, contatos: i.contatos ?? null }, eventos, locacoes, hoje);
+      if (r) mapa.set(i.id, r);
+    }
+    setResultados(mapa);
+  }
+
+  // Fila: registra a conversa (Relacionamento) e guarda o contato no insight.
+  async function registrarContatoDaFila(insight: Insight, c: ClienteFila, comoFoi: string): Promise<boolean> {
+    const falha = await registrarConversa(supabase, {
+      clientId: c.id,
+      ehCliente: !!c.is_client,
+      titulo: `Conversa (${comoFoi}, Cérebro): ${insight.titulo}`,
+      hoje,
+    });
+    if (falha) {
+      avisar(falha, "erro");
+      return false;
+    }
+    const contatos = { ...(insight.contatos ?? {}), [c.id]: new Date().toISOString() };
+    setInsights((l) => (l ?? []).map((i) => (i.id === insight.id ? { ...i, contatos } : i)));
+    if (semColunaContatos) {
+      avisar("Conversa registrada. Falta rodar o SQL do Cérebro para ele medir o resultado desta fila.");
+      return true;
+    }
+    const { error } = await supabase.from("insights").update({ contatos }).eq("id", insight.id);
+    if (error) avisar("A conversa ficou registrada, mas não consegui guardar no insight.", "erro");
+    return true;
   }
 
   useEffect(() => {
@@ -216,8 +321,10 @@ export default function InsightsClient() {
   }
 
   async function mudar(id: string, campos: Partial<Insight>) {
-    setInsights((l) => (l ?? []).map((i) => (i.id === id ? { ...i, ...campos } : i)));
     const extra = campos.status ? { resolvido_em: campos.status === "novo" ? null : new Date().toISOString() } : {};
+    const nova = (insights ?? []).map((i) => (i.id === id ? { ...i, ...campos, ...extra } : i));
+    setInsights(nova);
+    if (campos.status) medirResultados(nova);
     const { error } = await supabase.from("insights").update({ ...campos, ...extra }).eq("id", id);
     if (error) {
       setErro("Não consegui salvar. Tente de novo.");
@@ -235,6 +342,8 @@ export default function InsightsClient() {
     return m;
   }, [insights]);
   const totalNovos = Array.from(contagem.values()).reduce((s, n) => s + n, 0);
+  const resumo = useMemo(() => resumoDosResultados(Array.from(resultados.values())), [resultados]);
+  const insightDaFila = filaDe ? (insights ?? []).find((i) => i.id === filaDe) ?? null : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 pb-28">
@@ -258,6 +367,18 @@ export default function InsightsClient() {
                 </span>
               );
             })}
+          </div>
+        )}
+        {resumo.insights > 0 && (
+          <div className="relative mt-3 rounded-2xl bg-white/15 px-3 py-2.5 backdrop-blur">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-100">Resultado do que você fez</p>
+            <p className="mt-0.5 text-sm font-semibold">
+              {resumo.agendaram} de {resumo.pessoas} {resumo.pessoas === 1 ? "cliente marcou" : "clientes marcaram"}
+              {resumo.faturado > 0 ? ` · ${formatCurrency(resumo.faturado)}` : ""}
+            </p>
+            <p className="text-[11px] text-white/80">
+              Em {resumo.insights} {resumo.insights === 1 ? "insight" : "insights"}, contando 30 dias depois da ação.
+            </p>
           </div>
         )}
         <p className="relative mt-3 text-sm text-white/90">
@@ -292,6 +413,13 @@ export default function InsightsClient() {
       </div>
 
       {erro && <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{erro}</p>}
+      {semColunaContatos && !somenteLeitura && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Falta rodar o SQL do Cérebro: a fila funciona, mas o resultado só conta pelo "Fiz".
+        </p>
+      )}
+
+      <SaudeClientes lista={saude} erro={saudeErro} hoje={hoje} somenteLeitura={somenteLeitura} />
       {aviso && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{aviso}</p>}
 
       {insights && insights.length > 0 && (
@@ -326,7 +454,7 @@ export default function InsightsClient() {
 
       <div className="space-y-3">
         {novos.map((i) => (
-          <CartaoInsight key={i.id} insight={i} nomes={nomes} onMudar={mudar} somenteLeitura={somenteLeitura} />
+          <CartaoInsight key={i.id} insight={i} nomes={nomes} onMudar={mudar} somenteLeitura={somenteLeitura} resultado={resultados.get(i.id) ?? null} onFila={() => setFilaDe(i.id)} />
         ))}
       </div>
 
@@ -342,11 +470,27 @@ export default function InsightsClient() {
           {verFeitos && (
             <div className="mt-2 space-y-3">
               {resolvidos.map((i) => (
-                <CartaoInsight key={i.id} insight={i} nomes={nomes} onMudar={mudar} somenteLeitura={somenteLeitura} />
+                <CartaoInsight key={i.id} insight={i} nomes={nomes} onMudar={mudar} somenteLeitura={somenteLeitura} resultado={resultados.get(i.id) ?? null} onFila={() => setFilaDe(i.id)} />
               ))}
             </div>
           )}
         </div>
+      )}
+
+      {insightDaFila && (
+        <FilaInsight
+          titulo={insightDaFila.titulo}
+          acao={insightDaFila.acao}
+          clientes={insightDaFila.client_ids.map((id) => clientes.get(id)).filter((c): c is ClienteFila => !!c)}
+          contatos={insightDaFila.contatos ?? {}}
+          podeMarcarFeito={insightDaFila.status === "novo"}
+          onContato={(c, como) => registrarContatoDaFila(insightDaFila, c, como)}
+          onMarcarFeito={() => mudar(insightDaFila.id, { status: "feito" })}
+          onFechar={() => {
+            setFilaDe(null);
+            medirResultados(insights ?? []);
+          }}
+        />
       )}
     </div>
   );

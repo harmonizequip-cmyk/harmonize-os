@@ -7226,7 +7226,9 @@ create table if not exists public.insights (
   status text not null default 'novo' check (status in ('novo', 'feito', 'arquivado')),
   util boolean,
   created_at timestamptz not null default now(),
-  resolvido_em timestamptz
+  resolvido_em timestamptz,
+  -- Cérebro 2.5 (migrations/2026-12-03-cerebro-resultado.sql): quem foi chamada pela fila e quando.
+  contatos jsonb not null default '{}'::jsonb constraint insights_contatos_objeto check (jsonb_typeof(contatos) = 'object')
 );
 create index if not exists insights_user_idx on public.insights (user_id, status, created_at desc);
 alter table public.insights enable row level security;
@@ -7239,6 +7241,8 @@ create trigger trg_somente_leitura before insert or update or delete on public.i
 
 comment on table public.insights is
   'Cérebro: insights gerados pela IA (Edge Function assistente, modo insights) com o próximo passo. status novo/feito/arquivado e util (avaliação do dono) orientam as próximas gerações.';
+comment on column public.insights.contatos is
+  'Clientes chamadas pela fila do insight (client_id -> hora ISO). Mede o resultado em 30 dias (lib/insights-resultado.ts).';
 
 -- Planejador HIPRO (migrations/2026-10-16-planejamentos.sql)
 create table if not exists public.planejamentos (

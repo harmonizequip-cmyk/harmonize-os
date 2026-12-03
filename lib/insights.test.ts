@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoriaInfo, ordenarInsights, perguntaParaAprofundar, type Insight } from "./insights";
+import { categoriaInfo, modeloDaAcao, ordenarInsights, perguntaParaAprofundar, type Insight } from "./insights";
 
 const base = (p: Partial<Insight>): Insight => ({
   id: "x",
@@ -38,5 +38,20 @@ describe("insights", () => {
     expect(p).toContain("Reativar 7 clientes");
     expect(p).toContain("Mandar mensagem");
     expect(perguntaParaAprofundar({ titulo: "a".repeat(800), acao: null }).length).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("modeloDaAcao", () => {
+  it("usa o texto entre aspas e troca a saudação", () => {
+    expect(modeloDaAcao('Mande no WhatsApp: "Oi, Dra. Ana! Faz tempo que a gente não se vê, quer ver as datas de janeiro?" e ofereça datas.')).toBe(
+      "{saudacao} Faz tempo que a gente não se vê, quer ver as datas de janeiro?"
+    );
+    expect(modeloDaAcao("Mensagem: “Olá [nome], separei datas perto de você neste mês, posso mandar?”")).toBe(
+      "{saudacao} Separei datas perto de você neste mês, posso mandar?"
+    );
+  });
+  it("sem aspas começa pela saudação", () => {
+    expect(modeloDaAcao("Ligue para as clientes sumidas.")).toBe("{saudacao} Tudo bem? ");
+    expect(modeloDaAcao(null)).toBe("{saudacao} Tudo bem? ");
   });
 });
