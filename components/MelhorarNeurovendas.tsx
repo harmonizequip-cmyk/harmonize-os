@@ -4,11 +4,14 @@
 // à função assistente (modo "reescrever", guia em
 // supabase/functions/assistente/neurovendas.ts) e mostra a versão sugerida
 // para o dono usar ou descartar. Nada é trocado sem o toque em "Usar este texto".
+// Fase 1 (03/12/2026): mostra "Por que esta abordagem" e a conferência automática
+// (lib/validar-mensagem.ts, a mesma que a função usa para pedir a correção).
 
 import { useState } from "react";
-import { Check, Loader2, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Check, CircleCheck, Loader2, Sparkles, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { mensagemDeErro } from "@/app/(app)/assistente/mensagem-erro";
+import { validarMensagem } from "@/lib/validar-mensagem";
 
 export default function MelhorarNeurovendas({
   texto,
@@ -27,6 +30,8 @@ export default function MelhorarNeurovendas({
 }) {
   const [carregando, setCarregando] = useState(false);
   const [sugestao, setSugestao] = useState<string | null>(null);
+  const [abordagem, setAbordagem] = useState<string | null>(null);
+  const [original, setOriginal] = useState("");
   const [erro, setErro] = useState<string | null>(null);
 
   async function melhorar() {
@@ -49,6 +54,8 @@ export default function MelhorarNeurovendas({
       setErro("A IA não devolveu texto. Tente de novo.");
       return;
     }
+    setOriginal(texto);
+    setAbordagem(data.abordagem ? String(data.abordagem) : null);
     setSugestao(String(data.texto));
   }
 
@@ -69,6 +76,12 @@ export default function MelhorarNeurovendas({
           <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-violet-700">Versão sugerida</p>
           <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-neutral-800">{sugestao}</p>
           <p className="mt-1 text-right text-[10.5px] text-neutral-400">{sugestao.length} caracteres</p>
+          {abordagem && (
+            <p className="mt-1 text-[12px] text-violet-800">
+              <span className="font-semibold">Por que esta abordagem:</span> {abordagem}
+            </p>
+          )}
+          <Conferencia texto={sugestao} original={original} variaveis={variaveis} limite={limite} />
           <div className="mt-2 flex gap-2">
             <button
               type="button"
@@ -90,6 +103,29 @@ export default function MelhorarNeurovendas({
           </div>
           <p className="mt-1.5 text-[11px] text-neutral-500">Confira datas e valores antes de enviar. Você pode editar depois de usar.</p>
         </div>
+      )}
+    </div>
+  );
+}
+
+function Conferencia({ texto, original, variaveis, limite }: { texto: string; original: string; variaveis: string[]; limite: number }) {
+  const lista = validarMensagem(texto, { limite, variaveis, original });
+  const falhas = lista.filter((c) => !c.ok);
+  return (
+    <div className="mt-2 rounded-xl bg-white/80 p-2.5">
+      <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500">Conferência automática</p>
+      {falhas.length === 0 ? (
+        <p className="mt-1 flex items-center gap-1.5 text-[12px] text-emerald-700">
+          <CircleCheck size={14} /> Passou em tudo: tamanho, emojis, pergunta no fim, sem propaganda, sem número novo.
+        </p>
+      ) : (
+        <ul className="mt-1 space-y-0.5">
+          {falhas.map((c) => (
+            <li key={c.id} className={`flex items-start gap-1.5 text-[12px] ${c.nivel === "erro" ? "text-rose-700" : "text-amber-700"}`}>
+              <AlertTriangle size={13} className="mt-0.5 flex-shrink-0" /> {c.texto}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
