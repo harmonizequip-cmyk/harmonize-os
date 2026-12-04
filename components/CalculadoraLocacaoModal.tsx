@@ -555,7 +555,18 @@ export default function CalculadoraLocacaoModal({
   // null = usa o calculado pelo horário; texto = o que o dono digitou.
   const [excedenteDigitado, setExcedenteDigitado] = useState<string | null>(null);
   const [membranasTexto, setMembranasTexto] = useState("");
-  const horasUsadas = horaInicio && horaFim ? horasEntre(horaInicio, horaFim) : null;
+  // Só o início marcado (pedido do dono, 04/12/2026): no dia do atendimento, o fim
+  // é a hora de agora, atualizada a cada minuto, até ele marcar outro.
+  const [agoraHHMM, setAgoraHHMM] = useState(() => horaAgora());
+  useEffect(() => {
+    if (!porHora) return;
+    setAgoraHHMM(horaAgora());
+    const t = setInterval(() => setAgoraHHMM(horaAgora()), 30_000);
+    return () => clearInterval(t);
+  }, [porHora]);
+  const fimAteAgora = !horaFim && !!horaInicio && eventDate === hojeLocal();
+  const fimEfetivo = horaFim || (fimAteAgora ? agoraHHMM : "");
+  const horasUsadas = horaInicio && fimEfetivo ? horasEntre(horaInicio, fimEfetivo) : null;
   const excedenteCalculado = horasUsadas != null ? excedenteDoPacote(horasUsadas, pacoteHoras) : 0;
   const horasExcedentes =
     excedenteDigitado === null ? excedenteCalculado : Math.max(0, Number(excedenteDigitado.replace(",", ".")) || 0);
@@ -639,7 +650,7 @@ export default function CalculadoraLocacaoModal({
       if (totalDisparos <= 0) return null;
       return calcularPorHora(
         totalDisparos,
-        { pacoteHoras, horasExcedentes, membranas, ...(horasUsadas != null ? { inicio: horaInicio, fim: horaFim } : {}) },
+        { pacoteHoras, horasExcedentes, membranas, ...(horasUsadas != null ? { inicio: horaInicio, fim: fimEfetivo } : {}) },
         pricingConfig
       );
     }
@@ -650,7 +661,7 @@ export default function CalculadoraLocacaoModal({
       if (e instanceof RentalPricingError) return null;
       throw e;
     }
-  }, [isMentoria, shots, pricingConfig, tabelaAntiga, porHora, totalDisparos, pacoteHoras, horasExcedentes, membranas, horasUsadas, horaInicio, horaFim]);
+  }, [isMentoria, shots, pricingConfig, tabelaAntiga, porHora, totalDisparos, pacoteHoras, horasExcedentes, membranas, horasUsadas, horaInicio, fimEfetivo]);
 
   // O horário e o pacote do disparo livre vão para as observações da locação.
   const notaPorHora = pricing?.porHora
@@ -2287,11 +2298,27 @@ export default function CalculadoraLocacaoModal({
                           }}
                           className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
                         />
+                        {fimAteAgora ? (
+                          <span className="mt-0.5 block text-[11px] text-brand-teal">Vazio: conta até agora ({agoraHHMM})</span>
+                        ) : (
+                          !horaFim && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHoraFim(horaAgora());
+                                setExcedenteDigitado(null);
+                              }}
+                              className="mt-0.5 block text-[11px] text-brand-teal underline underline-offset-2"
+                            >
+                              Agora
+                            </button>
+                          )
+                        )}
                       </div>
                     </div>
                     {horasUsadas != null && (
                       <p className="text-xs text-neutral-600">
-                        Usou {textoHoras(horasUsadas)} de {textoHoras(pacoteHoras)} combinadas
+                        {fimAteAgora ? "Até agora: " : ""}Usou {textoHoras(horasUsadas)} de {textoHoras(pacoteHoras)} combinadas
                         {excedenteCalculado > 0 ? ` · passou ${textoHoras(excedenteCalculado)} (arredondado para cima na meia hora)` : " · dentro do pacote"}.
                       </p>
                     )}
@@ -2988,4 +3015,10 @@ export default function CalculadoraLocacaoModal({
       </div>
     </div>
   );
+}
+
+/** Hora atual em "HH:MM" (horário do aparelho). */
+function horaAgora(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
