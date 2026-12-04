@@ -24,7 +24,8 @@ import { exportarTabela } from "@/lib/exportar-planilha";
 import { barras, rankingPor, soGraficos } from "@/lib/graficos-exportacao";
 import { buildWhatsAppLink } from "@/lib/format";
 import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
-import { Copy, FileSpreadsheet, History, MessageCircle, Mic, Plus, Send, Sparkles, Square, Trash2, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { ACEITOS, MAX_ANEXOS, prepararAnexo, type AnexoAssistente } from "@/lib/anexos-assistente";
+import { Copy, FileSpreadsheet, History, Loader2, MessageCircle, Mic, Paperclip, Plus, Send, Sparkles, Square, Trash2, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { confirmar } from "@/components/Dialogos";
 
 const CHAVE_VOZ = "harmonize-assistente-voz";
@@ -186,6 +187,9 @@ export default function AssistenteClient({ escopo = "harmonize" }: { escopo?: "h
   const [bolhas, setBolhas] = useState<Bolha[]>([]);
   const [conversaId, setConversaId] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
+  const [anexos, setAnexos] = useState<AnexoAssistente[]>([]);
+  const [lendoArquivo, setLendoArquivo] = useState(false);
+  const arquivoRef = useRef<HTMLInputElement>(null);
   const [pensando, setPensando] = useState(false);
   const ocupadoRef = useRef(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -329,21 +333,56 @@ export default function AssistenteClient({ escopo = "harmonize" }: { escopo?: "h
     setFalando(false);
   }
 
+  async function escolherArquivos(lista: FileList | null) {
+    if (!lista?.length) return;
+    setErro(null);
+    setLendoArquivo(true);
+    const novos: AnexoAssistente[] = [];
+    try {
+      for (const f of Array.from(lista)) {
+        if (anexos.length + novos.length >= MAX_ANEXOS) {
+          setErro(`Mande no máximo ${MAX_ANEXOS} arquivos por pergunta.`);
+          break;
+        }
+        try {
+          novos.push(await prepararAnexo(f));
+        } catch (e) {
+          setErro(e instanceof Error ? e.message : "Não consegui ler o arquivo.");
+        }
+      }
+    } finally {
+      setLendoArquivo(false);
+      if (arquivoRef.current) arquivoRef.current.value = "";
+    }
+    if (novos.length) setAnexos((a) => [...a, ...novos].slice(0, MAX_ANEXOS));
+  }
+
   async function enviar(pergunta: string, porVoz = false) {
     const p = pergunta.trim();
+    const comArquivos = anexos;
     // Trava por ref: o estado `pensando` ainda é o antigo num toque duplo ou
     // quando a voz devolve o resultado logo depois do toque.
-    if (!p || ocupadoRef.current) return;
+    if ((!p && !comArquivos.length) || ocupadoRef.current) return;
     ocupadoRef.current = true;
     setTexto("");
+    setAnexos([]);
     setErro(null);
-    setBolhas((b) => [...b, { papel: "eu", texto: p }]);
+    setBolhas((b) => [
+      ...b,
+      { papel: "eu", texto: p, ...(comArquivos.length ? { anexos: comArquivos.map((a) => a.nome) } : {}) },
+    ]);
     setPensando(true);
     let data: any = null;
     let error: unknown = null;
     try {
       ({ data, error } = await supabase.functions.invoke("assistente", {
-        body: { mensagem: p, conversa_id: conversaRef.current, cliente_id: pessoal ? null : clienteRef.current, escopo },
+        body: {
+          mensagem: p,
+          conversa_id: conversaRef.current,
+          cliente_id: pessoal ? null : clienteRef.current,
+          escopo,
+          ...(comArquivos.length ? { anexos: comArquivos } : {}),
+        },
       }));
     } catch (e) {
       error = e;
@@ -530,6 +569,15 @@ export default function AssistenteClient({ escopo = "harmonize" }: { escopo?: "h
           b.papel === "eu" ? (
             <div key={i} className="flex justify-end">
               <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-brand-gradient px-3.5 py-2.5 text-sm text-white">
+                {b.anexos?.length ? (
+                  <span className="mb-1 flex flex-wrap gap-1">
+                    {b.anexos.map((n, j) => (
+                      <span key={j} className="flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px]">
+                        <Paperclip size={11} /> {n}
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
                 {b.texto}
               </div>
             </div>
@@ -587,6 +635,29 @@ export default function AssistenteClient({ escopo = "harmonize" }: { escopo?: "h
             </button>
           </div>
         )}
+        {(anexos.length > 0 || lendoArquivo) && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {anexos.map((a, i) => (
+              <span key={i} className="flex max-w-full items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-xs text-neutral-700 shadow-sm">
+                <Paperclip size={12} className="flex-shrink-0 text-brand-teal-dark" />
+                <span className="truncate">{a.nome}</span>
+                <button
+                  type="button"
+                  onClick={() => setAnexos((l) => l.filter((_, j) => j !== i))}
+                  aria-label={`Tirar ${a.nome}`}
+                  className="ml-0.5 text-neutral-400 hover:text-neutral-700"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+            {lendoArquivo && (
+              <span className="flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-xs text-neutral-500 shadow-sm">
+                <Loader2 size={12} className="animate-spin" /> Lendo o arquivo...
+              </span>
+            )}
+          </div>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -607,6 +678,24 @@ export default function AssistenteClient({ escopo = "harmonize" }: { escopo?: "h
             placeholder={ouvindo ? "Pode falar..." : "Pergunte ao assistente"}
             className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-neutral-800 outline-none placeholder:text-neutral-400"
           />
+          <input
+            ref={arquivoRef}
+            type="file"
+            accept={ACEITOS}
+            multiple
+            className="hidden"
+            onChange={(e) => escolherArquivos(e.target.files)}
+          />
+          <button
+            type="button"
+            onClick={() => arquivoRef.current?.click()}
+            disabled={pensando || lendoArquivo || anexos.length >= MAX_ANEXOS}
+            aria-label="Anexar foto ou arquivo"
+            title="Foto, PDF, Excel, Word ou CSV (do celular ou do Drive)"
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-600 transition hover:bg-neutral-200 disabled:opacity-40"
+          >
+            <Paperclip size={18} />
+          </button>
           {temMicrofone && (
             <button
               type="button"
@@ -622,7 +711,7 @@ export default function AssistenteClient({ escopo = "harmonize" }: { escopo?: "h
           )}
           <button
             type="submit"
-            disabled={pensando || !texto.trim()}
+            disabled={pensando || lendoArquivo || (!texto.trim() && !anexos.length)}
             aria-label="Enviar"
             className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand-gradient text-white transition disabled:opacity-40"
           >

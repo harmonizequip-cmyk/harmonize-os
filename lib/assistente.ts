@@ -33,6 +33,8 @@ export type Bolha = {
   agendas?: AgendaPedida[];
   planejamentos?: PlanejamentoIA[];
   escolhas?: EscolhaAreas[];
+  /** Nomes dos arquivos mandados junto da pergunta. */
+  anexos?: string[];
 };
 
 type BlocoGuardado = {
@@ -48,6 +50,23 @@ type BlocoGuardado = {
   is_error?: boolean;
 };
 type MensagemGuardada = { role: "user" | "assistant"; content: string | BlocoGuardado[] };
+
+/** Separa, de uma pergunta guardada com anexos, o texto e os nomes dos arquivos. */
+export function perguntaComAnexos(blocos: BlocoGuardado[]): { texto: string; anexos: string[] } {
+  const anexos: string[] = [];
+  const textos: string[] = [];
+  for (const b of blocos) {
+    if (b.type === "image") anexos.push("imagem");
+    else if (b.type === "document") anexos.push("PDF");
+    else if (b.type === "text" && typeof b.text === "string") {
+      const marca = b.text.match(/^(?:Arquivo anexado|\[PDF anexado) "([^"]*)"/);
+      if (marca) anexos.push(marca[1]);
+      else if (b.text.startsWith("[Imagem anexada")) anexos.push("imagem");
+      else textos.push(b.text);
+    }
+  }
+  return { texto: textos.join("\n").trim(), anexos };
+}
 
 /**
  * Uma bolha por pergunta e uma pela resposta final (a última fala da IA antes
@@ -97,6 +116,11 @@ export function bolhasDoHistorico(mensagens: MensagemGuardada[]): Bolha[] {
     if (m.role === "user" && typeof m.content === "string") {
       fecharResposta();
       bolhas.push({ papel: "eu", texto: m.content });
+    } else if (m.role === "user" && Array.isArray(m.content) && !m.content.some((b) => b.type === "tool_result")) {
+      // Pergunta com arquivos anexados: os arquivos viram uma marca no histórico.
+      fecharResposta();
+      const { texto, anexos } = perguntaComAnexos(m.content);
+      bolhas.push({ papel: "eu", texto, ...(anexos.length ? { anexos } : {}) });
     } else if (m.role === "user" && Array.isArray(m.content)) {
       for (const b of m.content) {
         const escolha = b.type === "tool_result" && b.tool_use_id ? pedidosEscolha.get(b.tool_use_id) : undefined;
