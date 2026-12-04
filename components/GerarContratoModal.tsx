@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ContratoDados } from "@/lib/contrato-pdf";
 import type { PricingConfig } from "@/lib/rental-pricing";
-import { DEFAULT_PRICING } from "@/lib/rental-pricing";
+import { DEFAULT_PRICING, TABELA_HORA } from "@/lib/rental-pricing";
 import { carregarPreferenciasNoNavegador } from "@/lib/usar-preferencias";
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -122,6 +122,8 @@ export default function GerarContratoModal({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client.id]);
+  // Cláusula de valor do disparo livre por hora (escolhida só neste contrato).
+  const [porHoraContrato, setPorHoraContrato] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const equipamento = origem.kind === "rental" ? origem.rental.equipments : origem.reserva.equipments;
@@ -186,7 +188,18 @@ export default function GerarContratoModal({
         tier2Limit: (pricingConfig ?? DEFAULT_PRICING).tier2Limit,
         tier2Rate: (pricingConfig ?? DEFAULT_PRICING).tier2Rate,
         tier3Rate: (pricingConfig ?? DEFAULT_PRICING).tier3Rate,
-        ...(tabelaAntiga ? { tabela: "antiga" as const } : {}),
+        ...(porHoraContrato
+          ? {
+              tabela: "hora" as const,
+              porHora: {
+                pacotes: TABELA_HORA.pacotes.map((p) => ({ horas: p.horas, valor: p.valor })),
+                horaExcedente: TABELA_HORA.horaExcedente,
+                membrana: TABELA_HORA.membrana,
+              },
+            }
+          : tabelaAntiga
+            ? { tabela: "antiga" as const }
+            : {}),
       },
       gerado_em: new Date().toISOString(),
       // Dados da Harmonize e números das cláusulas (Configurações > Empresa e
@@ -301,8 +314,20 @@ export default function GerarContratoModal({
           </div>
 
           <label className="flex items-center gap-2 text-sm text-neutral-700">
-            <input type="checkbox" checked={tabelaAntiga} onChange={(e) => setTabelaAntiga(e.target.checked)} className="h-4 w-4 accent-brand-teal" />
+            <input type="checkbox" checked={tabelaAntiga} onChange={(e) => { setTabelaAntiga(e.target.checked); if (e.target.checked) setPorHoraContrato(false); }} className="h-4 w-4 accent-brand-teal" />
             Cláusula de valor pela tabela antiga (aluguel R$ 497 + disparo)
+          </label>
+          <label className="flex items-center gap-2 text-sm text-neutral-700">
+            <input
+              type="checkbox"
+              checked={porHoraContrato}
+              onChange={(e) => {
+                setPorHoraContrato(e.target.checked);
+                if (e.target.checked) setTabelaAntiga(false);
+              }}
+              className="h-4 w-4 accent-brand-teal"
+            />
+            Cláusula de disparo livre por hora (pacotes de 4, 6 e 10 h)
           </label>
           {origem.kind === "reserva" && (
             <div>

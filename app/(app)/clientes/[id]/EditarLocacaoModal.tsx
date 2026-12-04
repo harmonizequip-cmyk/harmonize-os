@@ -793,7 +793,8 @@ export default function EditarLocacaoModal({
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label className="block text-xs font-medium text-neutral-600">Valor final</label>
-              {suggestedValue !== null && (
+              {/* Locação por hora (disparo livre): o sugerido por disparo não vale. */}
+              {suggestedValue !== null && !(rental.notes ?? "").includes("Disparo livre por hora") && (
                 <button
                   type="button"
                   onClick={usarValorSugerido}

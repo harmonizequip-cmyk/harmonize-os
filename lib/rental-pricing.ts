@@ -113,6 +113,8 @@ export interface RentalPricingBreakdown {
   // Tabela antiga (aluguel + valor por disparo), quando a locação usa ela.
   // Sem este campo, é a tabela nova (a de Configurações).
   antiga?: DetalheTabelaAntiga;
+  // Disparo livre por hora (pacote de horas), quando a locação usa ele.
+  porHora?: DetalhePorHora;
   // Carrega a config usada neste cálculo, para quem só tem o breakdown
   // em mãos (ex: montagem do resumo de WhatsApp) conseguir descrever as
   // faixas corretamente sem precisar receber o config de novo.
@@ -243,4 +245,125 @@ export function calcularLocacao(shots: number, config: PricingConfig = DEFAULT_P
 /** Valor total pela tabela, já com o aluguel da tabela antiga. */
 export function valorTotalDaTabela(b: RentalPricingBreakdown): number {
   return round2(b.totalValue + (b.antiga?.aluguel ?? 0));
+}
+
+// ------------------------------------------------------------
+// DISPARO LIVRE POR HORA (pedido do dono, 04/12/2026): o dono escolhe,
+// locação a locação, cobrar pelo tempo em vez dos disparos.
+//   - pacotes: 4 h R$ 2.500, 6 h R$ 3.000, 10 h R$ 4.500 (o que a cliente combinou);
+//   - hora excedente do equipamento: R$ 250 (proporcional ao tempo digitado;
+//     pelo horário, arredondada para cima na meia hora);
+//   - membrana furada: R$ 280 cada.
+// Os disparos continuam contados (desgaste das ponteiras), mas não entram no valor.
+// Fixa no código, como a tabela antiga.
+// ------------------------------------------------------------
+
+export const TABELA_HORA = {
+  pacotes: [
+    { horas: 4, valor: 2500 },
+    { horas: 6, valor: 3000 },
+    { horas: 10, valor: 4500 },
+  ],
+  horaExcedente: 250,
+  membrana: 280,
+} as const;
+
+export interface EscolhaPorHora {
+  /** Horas do pacote combinado (4, 6 ou 10). */
+  pacoteHoras: number;
+  /** Horas além do pacote (aceita meia hora). */
+  horasExcedentes: number;
+  /** Membranas furadas. */
+  membranas: number;
+  /** Horário do atendimento ("08:00"), só para mostrar. */
+  inicio?: string;
+  fim?: string;
+}
+
+export interface DetalhePorHora extends EscolhaPorHora {
+  valorPacote: number;
+  valorExcedente: number;
+  valorMembranas: number;
+  /** Disparos feitos (só registro, não cobrados). */
+  disparos: number;
+}
+
+export function pacoteHora(horas: number) {
+  return TABELA_HORA.pacotes.find((p) => p.horas === horas) ?? null;
+}
+
+export function calcularPorHora(shots: number, escolha: EscolhaPorHora, config: PricingConfig = DEFAULT_PRICING): RentalPricingBreakdown {
+  const pacote = pacoteHora(escolha.pacoteHoras);
+  if (!pacote) throw new RentalPricingError("Escolha o pacote de horas.");
+  const horasExcedentes = Math.max(0, Number.isFinite(escolha.horasExcedentes) ? escolha.horasExcedentes : 0);
+  const membranas = Math.max(0, Math.floor(Number.isFinite(escolha.membranas) ? escolha.membranas : 0));
+  const valorExcedente = round2(horasExcedentes * TABELA_HORA.horaExcedente);
+  const valorMembranas = round2(membranas * TABELA_HORA.membrana);
+  return {
+    shots: Math.max(0, shots || 0),
+    flatPackagePortion: 0,
+    tier2Portion: 0,
+    tier3Portion: 0,
+    flatPackageValue: 0,
+    tier2Value: 0,
+    tier3Value: 0,
+    totalValue: round2(pacote.valor + valorExcedente + valorMembranas),
+    porHora: {
+      pacoteHoras: pacote.horas,
+      horasExcedentes,
+      membranas,
+      valorPacote: pacote.valor,
+      valorExcedente,
+      valorMembranas,
+      disparos: Math.max(0, shots || 0),
+      ...(escolha.inicio && escolha.fim ? { inicio: escolha.inicio, fim: escolha.fim } : {}),
+    },
+    config,
+  };
+}
+
+/** "08:00" -> minutos do dia; inválido -> null. */
+function minutosDoHorario(h: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec((h || "").trim());
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh > 23 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+/** Horas entre dois horários ("08:00" e "15:30" = 7,5). Fim antes do início passa da meia-noite. */
+export function horasEntre(inicio: string, fim: string): number | null {
+  const a = minutosDoHorario(inicio);
+  const b = minutosDoHorario(fim);
+  if (a == null || b == null) return null;
+  let d = b - a;
+  if (d <= 0) d += 24 * 60;
+  return Math.round((d / 60) * 100) / 100;
+}
+
+/** Horas que passaram do pacote, arredondadas para cima na meia hora (4h10 num pacote de 4 h = 0,5). */
+export function excedenteDoPacote(horasUsadas: number, pacoteHoras: number): number {
+  const passou = horasUsadas - pacoteHoras;
+  if (!(passou > 0.001)) return 0;
+  return Math.ceil(passou * 2 - 0.001) / 2;
+}
+
+/**
+ * Para as horas usadas, o pacote que sai mais barato (pacote + excedente).
+ * Serve de dica: o valor cobrado é sempre o do pacote que a cliente combinou.
+ */
+export function pacoteMaisBarato(horasUsadas: number): { pacoteHoras: number; valor: number } {
+  let melhor = { pacoteHoras: TABELA_HORA.pacotes[0].horas as number, valor: Infinity };
+  for (const p of TABELA_HORA.pacotes) {
+    const valor = round2(p.valor + excedenteDoPacote(horasUsadas, p.horas) * TABELA_HORA.horaExcedente);
+    // Empate: fica o pacote maior (menos hora avulsa).
+    if (valor <= melhor.valor) melhor = { pacoteHoras: p.horas, valor };
+  }
+  return melhor;
+}
+
+/** "1,5 h", "4 h". */
+export function textoHoras(h: number): string {
+  return `${h.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} h`;
 }
