@@ -46,7 +46,9 @@ const PRECOS: Record<string, [number, number, number, number]> = {
 type Bloco =
   | { type: "text"; text: string }
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
-  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
+  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }
+  | { type: "image"; source: { type: "base64"; media_type: string; data: string } }
+  | { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string }; title?: string };
 type Mensagem = { role: "user" | "assistant"; content: string | Bloco[] };
 
 // Áreas do seletor (lib/planejamento.ts CATALOGO_AREAS + lib/boneco-corporal.ts CATALOGO_CORPORAL).
@@ -513,11 +515,82 @@ function semRaciocinio(msgs: Mensagem[]): Mensagem[] {
 }
 
 /** Corta o histórico mantendo o começo numa pergunta de texto (nunca num resultado de ferramenta solto). */
+/** Pergunta do dono (texto, ou texto com anexos), e não resultado de ferramenta. */
+function ehPergunta(m: Mensagem): boolean {
+  if (m.role !== "user") return false;
+  if (typeof m.content === "string") return true;
+  return !m.content.some((b) => b.type === "tool_result");
+}
+
 function recortarHistorico(msgs: Mensagem[]): Mensagem[] {
   if (msgs.length <= MAX_MENSAGENS_HISTORICO) return msgs;
   let i = msgs.length - MAX_MENSAGENS_HISTORICO;
-  while (i < msgs.length && !(msgs[i].role === "user" && typeof msgs[i].content === "string")) i++;
+  while (i < msgs.length && !ehPergunta(msgs[i])) i++;
   return msgs.slice(i);
+}
+
+// ------------------------------------------------------------
+// Anexos (04/12/2026, pedido do dono): foto, print, PDF e arquivos de texto
+// (Excel, CSV, Word e .txt chegam já convertidos em texto pelo celular).
+// Limites para não gastar muito; imagem e PDF não ficam guardados no
+// histórico (só uma marca), e o texto de arquivo fica guardado cortado.
+// ------------------------------------------------------------
+type Anexo = { tipo: "imagem" | "pdf" | "texto"; nome: string; mime?: string; dados: string };
+const MAX_ANEXOS = 3;
+const MAX_IMAGEM_B64 = 2_000_000; // ~1,5 MB (a tela já reduz para 1.568 px)
+const MAX_PDF_B64 = 4_500_000; // ~3,3 MB
+const MAX_TEXTO_ANEXO = 60_000; // caracteres
+const MAX_TEXTO_GUARDADO = 2_000;
+const IMAGENS_ACEITAS = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+function lerAnexos(bruto: unknown): { anexos: Anexo[]; erro?: string } {
+  if (!Array.isArray(bruto) || !bruto.length) return { anexos: [] };
+  if (bruto.length > MAX_ANEXOS) return { anexos: [], erro: `Mande no máximo ${MAX_ANEXOS} arquivos por pergunta.` };
+  const anexos: Anexo[] = [];
+  for (const a of bruto as Record<string, unknown>[]) {
+    const tipo = a?.tipo;
+    const nome = String(a?.nome ?? "arquivo").slice(0, 120);
+    const dados = typeof a?.dados === "string" ? a.dados : "";
+    if (!dados) return { anexos: [], erro: `O arquivo ${nome} chegou vazio.` };
+    if (tipo === "imagem") {
+      const mime = String(a?.mime ?? "");
+      if (!IMAGENS_ACEITAS.includes(mime)) return { anexos: [], erro: `Formato de imagem não aceito: ${nome}.` };
+      if (dados.length > MAX_IMAGEM_B64) return { anexos: [], erro: `A imagem ${nome} é grande demais.` };
+      anexos.push({ tipo, nome, mime, dados });
+    } else if (tipo === "pdf") {
+      if (dados.length > MAX_PDF_B64) return { anexos: [], erro: `O PDF ${nome} é grande demais (até uns 3 MB).` };
+      anexos.push({ tipo, nome, dados });
+    } else if (tipo === "texto") {
+      anexos.push({ tipo, nome, dados: dados.slice(0, MAX_TEXTO_ANEXO) });
+    } else return { anexos: [], erro: `Tipo de arquivo não aceito: ${nome}.` };
+  }
+  return { anexos };
+}
+
+function blocosDosAnexos(anexos: Anexo[]): Bloco[] {
+  return anexos.map((a): Bloco => {
+    if (a.tipo === "imagem") return { type: "image", source: { type: "base64", media_type: a.mime!, data: a.dados } };
+    if (a.tipo === "pdf") return { type: "document", source: { type: "base64", media_type: "application/pdf", data: a.dados }, title: a.nome };
+    return { type: "text", text: `Arquivo anexado "${a.nome}" (convertido em texto):\n${a.dados}` };
+  });
+}
+
+/** Para guardar a conversa: imagem e PDF viram uma marca; texto de arquivo fica cortado. */
+function semAnexosPesados(msgs: Mensagem[]): Mensagem[] {
+  return msgs.map((m) => {
+    if (m.role !== "user" || typeof m.content === "string") return m;
+    if (!m.content.some((b) => b.type === "image" || b.type === "document" || (b.type === "text" && b.text.startsWith("Arquivo anexado ")))) return m;
+    return {
+      role: "user",
+      content: m.content.map((b): Bloco => {
+        if (b.type === "image") return { type: "text", text: "[Imagem anexada: não fica guardada; o que foi lido está na resposta seguinte.]" };
+        if (b.type === "document") return { type: "text", text: `[PDF anexado "${b.title ?? "arquivo"}": não fica guardado; o que foi lido está na resposta seguinte.]` };
+        if (b.type === "text" && b.text.startsWith("Arquivo anexado ") && b.text.length > MAX_TEXTO_GUARDADO)
+          return { type: "text", text: b.text.slice(0, MAX_TEXTO_GUARDADO) + "\n[... resto do arquivo não guardado]" };
+        return b;
+      }),
+    };
+  });
 }
 
 /** Cópia das mensagens com marca de cache na última, para as rodadas seguintes saírem baratas. */
@@ -1140,7 +1213,7 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (!perfil?.active || perfil.somente_leitura || perfil.cliente_id) return json({ erro: "Seu acesso não inclui o assistente." }, 403);
 
-  let corpo: { mensagem?: string; conversa_id?: string | null; cliente_id?: string | null; modo?: string; foco?: string; escopo?: string; texto?: string; situacao?: string; variaveis?: string[]; limite?: number };
+  let corpo: { mensagem?: string; anexos?: unknown; conversa_id?: string | null; cliente_id?: string | null; modo?: string; foco?: string; escopo?: string; texto?: string; situacao?: string; variaveis?: string[]; limite?: number };
   try {
     corpo = await req.json();
   } catch {
@@ -1157,7 +1230,9 @@ Deno.serve(async (req) => {
   const pergunta = modoInsights
     ? `Gere uma nova rodada de insights para a Harmonize. ${FOCOS[String(corpo.foco)] ?? "Olhe tudo, de forma ampla."}`
     : String(corpo.mensagem ?? "").trim().slice(0, 4000);
-  if (!pergunta) return json({ erro: "Escreva ou fale a pergunta." }, 400);
+  const { anexos, erro: erroAnexo } = modoInsights ? { anexos: [] as Anexo[] } : lerAnexos(corpo.anexos);
+  if (erroAnexo) return json({ erro: erroAnexo }, 400);
+  if (!pergunta && !anexos.length) return json({ erro: "Escreva ou fale a pergunta." }, 400);
 
   // Trava de gasto do mês (além do limite que fica no console da Anthropic).
   const { data: usoMes } = await supabase
@@ -1246,7 +1321,13 @@ Deno.serve(async (req) => {
     blocoCliente +
     blocoOrcamento;
 
-  const mensagens: Mensagem[] = [...historico, { role: "user", content: pergunta }];
+  const textoPergunta = pergunta || "Veja o que mandei e me diga o que encontrou.";
+  const mensagens: Mensagem[] = [
+    ...historico,
+    anexos.length
+      ? { role: "user", content: [...blocosDosAnexos(anexos), { type: "text", text: textoPergunta }] }
+      : { role: "user", content: pergunta },
+  ];
   const enviar = () => recortarHistorico(mensagens);
 
   const uso = { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
@@ -1387,13 +1468,14 @@ Deno.serve(async (req) => {
   } else if (conversaId) {
     await supabase
       .from("assistente_conversas")
-      .update({ mensagens: semRaciocinio(mensagens), client_id: estado.clienteId, updated_at: new Date().toISOString() })
+      .update({ mensagens: semRaciocinio(semAnexosPesados(mensagens)), client_id: estado.clienteId, updated_at: new Date().toISOString() })
       .eq("id", conversaId);
   } else {
-    const titulo = pergunta.length > 60 ? pergunta.slice(0, 57) + "..." : pergunta;
+    const base = pergunta || `Arquivo: ${anexos.map((a) => a.nome).join(", ")}`;
+    const titulo = base.length > 60 ? base.slice(0, 57) + "..." : base;
     const { data: nova } = await supabase
       .from("assistente_conversas")
-      .insert({ user_id: userId, client_id: estado.clienteId, escopo, titulo, mensagens: semRaciocinio(mensagens) })
+      .insert({ user_id: userId, client_id: estado.clienteId, escopo, titulo, mensagens: semRaciocinio(semAnexosPesados(mensagens)) })
       .select("id")
       .single();
     conversaId = nova?.id ?? null;
