@@ -15,7 +15,7 @@
 // sujeita a ajuste; quando é uma pré-reserva sem disparos definidos
 // ainda, o texto descreve só a tabela de tarifas.
 import { Document, Page, Text, View, StyleSheet, pdf } from "@react-pdf/renderer";
-import { TABELA_ANTIGA } from "./rental-pricing";
+import { TABELA_ANTIGA, TABELA_HORA } from "./rental-pricing";
 import {
   contratadoDoContrato,
   termosDoContrato,
@@ -64,7 +64,10 @@ export interface ContratoDados {
     tier2Rate: number;
     tier3Rate: number;
     // "antiga": a 2ª cláusula sai pela tabela antiga (aluguel + disparo). Sem o campo, a de Configurações.
-    tabela?: "antiga";
+    // "hora": disparo livre por hora (pacote de horas, hora excedente e membrana).
+    tabela?: "antiga" | "hora";
+    // Retrato da tabela por hora no momento da geração (só com tabela "hora").
+    porHora?: { pacotes: { horas: number; valor: number }[]; horaExcedente: number; membrana: number };
   };
   gerado_em: string;
   // Retrato dos dados da Harmonize e dos números das cláusulas
@@ -223,11 +226,33 @@ function ContratoDocument({ dados }: { dados: ContratoDados }) {
         </Text>
 
         <Text style={styles.clauseTitle}>2ª CLÁUSULA. DO VALOR E FORMA DE PAGAMENTO</Text>
+        {dados.precificacao.tabela === "hora" ? (
+          <>
+            <Text style={styles.paragraph}>
+              A locação é na modalidade de disparo livre, cobrada pelo tempo de uso do equipamento, conforme o pacote de horas
+              contratado. A quantidade de disparos é registrada apenas para controle e não altera o valor:
+            </Text>
+            {(dados.precificacao.porHora ?? TABELA_HORA).pacotes.map((p) => (
+              <Text key={p.horas} style={styles.bullet}>
+                • Pacote de {p.horas} horas: {formatCurrencyBR(p.valor)};
+              </Text>
+            ))}
+            <Text style={styles.bullet}>
+              • Hora excedente ao pacote contratado: {formatCurrencyBR((dados.precificacao.porHora ?? TABELA_HORA).horaExcedente)} por
+              hora, contada em frações de meia hora;
+            </Text>
+            <Text style={styles.bullet}>
+              • Membrana danificada (furada) durante o uso: {formatCurrencyBR((dados.precificacao.porHora ?? TABELA_HORA).membrana)} por
+              unidade.
+            </Text>
+          </>
+        ) : (
         <Text style={styles.paragraph}>
           O valor da locação é calculado com base na quantidade de disparos realizados durante o período de locação,
           conforme a tabela vigente:
         </Text>
-        {dados.precificacao.tabela === "antiga" ? (
+        )}
+        {dados.precificacao.tabela === "hora" ? null : dados.precificacao.tabela === "antiga" ? (
           <>
             <Text style={styles.bullet}>
               • Aluguel do equipamento de {formatCurrencyBR(TABELA_ANTIGA.aluguel)}, pago no ato da reserva, acrescido do valor

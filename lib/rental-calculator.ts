@@ -15,7 +15,7 @@ import type {
   RentalPricingBreakdown,
   MentoriaPricingBreakdown,
 } from "./rental-pricing";
-import { RESERVATION_FEE, TABELA_ANTIGA } from "./rental-pricing";
+import { RESERVATION_FEE, TABELA_ANTIGA, TABELA_HORA, horasEntre, textoHoras } from "./rental-pricing";
 import { DEFAULT_PREFERENCIAS, type Preferencias } from "./preferencias";
 import { CONTAS_PIX_PADRAO, contaPorCodigo, type ContaPix } from "./contas-pix";
 
@@ -192,11 +192,13 @@ export function ordenarContagens(
 export function valorDosDisparos(input: {
   isMentoria: boolean;
   shots: number;
-  pricing: { totalValue: number } | null;
+  pricing: { totalValue: number; porHora?: { valorMembranas: number } } | null;
   mentoriaPricing: { totalValue: number } | null;
   custoManualPorDisparo: number | null;
 }): number {
   if (input.isMentoria) return input.mentoriaPricing?.totalValue ?? 0;
+  // Disparo livre por hora: a membrana furada é reposição, fora da base do desconto.
+  if (input.pricing?.porHora) return round2(input.pricing.totalValue - input.pricing.porHora.valorMembranas);
   if (input.custoManualPorDisparo != null) return round2(input.shots * input.custoManualPorDisparo);
   return input.pricing?.totalValue ?? 0;
 }
@@ -281,11 +283,33 @@ export interface ResumoWhatsAppInput extends ResumoLocacaoInput {
   pendentesAnteriores?: { data: string; valor: number }[];
 }
 
+/** Linhas do disparo livre por hora (resumo de WhatsApp). */
+export function linhasPorHora(h: NonNullable<RentalPricingBreakdown["porHora"]>): string[] {
+  const out: string[] = [];
+  if (h.inicio && h.fim) {
+    const usadas = horasEntre(h.inicio, h.fim);
+    out.push(`  Horário: ${h.inicio} às ${h.fim}${usadas != null ? ` (${textoHoras(usadas)})` : ""}`);
+  }
+  out.push(`  Pacote disparo livre ${textoHoras(h.pacoteHoras)}: ${fmtMoney(h.valorPacote)}`);
+  if (h.horasExcedentes > 0) {
+    out.push(`  Hora excedente: ${textoHoras(h.horasExcedentes)} x ${fmtMoney(TABELA_HORA.horaExcedente)} = ${fmtMoney(h.valorExcedente)}`);
+  }
+  if (h.membranas > 0) {
+    out.push(`  Membrana furada: ${fmtInt(h.membranas)} x ${fmtMoney(TABELA_HORA.membrana)} = ${fmtMoney(h.valorMembranas)}`);
+  }
+  return out;
+}
+
 // Conta pela tabela de preços (pacote fixo, excedente, acima do limite), uma
 // linha por parte, no formato do resumo do WhatsApp.
 function linhasDaTabela(pricing: RentalPricingBreakdown): string[] {
   const { config } = pricing;
   const out: string[] = [];
+  const h = pricing.porHora;
+  if (h) {
+    out.push(...linhasPorHora(h));
+    return out;
+  }
   const a = pricing.antiga;
   if (a) {
     if (a.minimoAplicado) out.push(`  Mínimo de ${fmtInt(TABELA_ANTIGA.minimo)} disparos (usou ${fmtInt(a.disparosUsados)})`);
@@ -358,7 +382,8 @@ export function buildResumoWhatsApp(input: ResumoWhatsAppInput, resumo: ResumoLo
       linhas.push(`  • Vira crédito para a próxima: ${fmtInt(viraCredito)} disparos (vale depois que esta locação for paga)`);
     }
     linhas.push("");
-    linhas.push("💡 *VALOR DOS DISPAROS*");
+    linhas.push(input.pricing?.porHora ? "⏱️ *DISPARO LIVRE POR HORA*" : "💡 *VALOR DOS DISPAROS*");
+    if (input.pricing?.porHora) linhas.push("  Disparos livres: contados só para controle, não entram no valor.");
     if (!input.pricing) {
       linhas.push("  Todos os disparos foram cobertos pelo crédito.");
     } else if (input.custoManualPorDisparo != null) {
@@ -381,7 +406,7 @@ export function buildResumoWhatsApp(input: ResumoWhatsAppInput, resumo: ResumoLo
     } else {
       linhas.push(...linhasDaTabela(input.pricing));
     }
-    linhas.push(`  ▸ *Subtotal disparos: ${fmtMoney(resumo.subtotalProduto)}*`);
+    linhas.push(`  ▸ *Subtotal ${input.pricing?.porHora ? "da locação" : "disparos"}: ${fmtMoney(resumo.subtotalProduto)}*`);
   }
 
   if (resumo.valorDeslocamento > 0) {

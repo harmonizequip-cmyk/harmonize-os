@@ -2,7 +2,7 @@ import { roundedRectPath } from "./availability-image";
 import type { ItemAjuste, ResumoLocacao } from "./rental-calculator";
 import { rotuloCupomImagem } from "./cupons";
 import type { MentoriaPricingBreakdown, RentalPricingBreakdown } from "./rental-pricing";
-import { TABELA_ANTIGA } from "./rental-pricing";
+import { TABELA_ANTIGA, TABELA_HORA, horasEntre, textoHoras } from "./rental-pricing";
 
 // ============================================================
 // IMAGEM DO CÁLCULO DOS DISPAROS
@@ -125,6 +125,26 @@ export function descreverFaixa(
       negociado.tabelaValor = tabela.valorDisparos;
     }
     return negociado;
+  }
+
+  const h = pricing.porHora;
+  if (h) {
+    const linhasH: string[] = [];
+    if (h.inicio && h.fim) {
+      const usadas = horasEntre(h.inicio, h.fim);
+      linhasH.push(`Horário: ${h.inicio} às ${h.fim}${usadas != null ? ` (${textoHoras(usadas)})` : ""}`);
+    }
+    linhasH.push(`Pacote de ${textoHoras(h.pacoteHoras)}: ${reais(h.valorPacote)}`);
+    if (h.horasExcedentes > 0) linhasH.push(`Hora excedente: ${textoHoras(h.horasExcedentes)} x ${reais(TABELA_HORA.horaExcedente)} = ${reais(h.valorExcedente)}`);
+    if (h.membranas > 0) linhasH.push(`Membrana furada: ${inteiro(h.membranas)} x ${reais(TABELA_HORA.membrana)} = ${reais(h.valorMembranas)}`);
+    linhasH.push(`${inteiro(h.disparos)} disparos livres (não cobrados)`);
+    return {
+      faixaTitulo: "DISPARO LIVRE POR HORA",
+      faixaSubtitulo: `Pacote de ${textoHoras(h.pacoteHoras)} combinado`,
+      faixaChip: reais(h.valorPacote),
+      faixaLinhas: linhasH,
+      valorDisparos: pricing.totalValue,
+    };
   }
 
   const a = pricing.antiga;
@@ -402,7 +422,7 @@ export function linhasRecibo(d: DadosImagemCalculo): LinhaRecibo[] {
     if (desconto) out.push({ tipo: "linha", rotulo: desconto[1], detalhe: desconto[2], valor });
     else out.push({ tipo: "linha", rotulo, valor });
   }
-  out.push({ tipo: "subtotal", rotulo: ehMentoria ? "Valor da mentoria" : "Valor dos disparos", valor: reais(d.valorDisparos) });
+  out.push({ tipo: "subtotal", rotulo: ehMentoria ? "Valor da mentoria" : d.faixaTitulo === "DISPARO LIVRE POR HORA" ? "Valor da locação" : "Valor dos disparos", valor: reais(d.valorDisparos) });
   if (d.ajustes.length) {
     out.push({ tipo: "secao", rotulo: "Ajustes" });
     for (const a of d.ajustes) out.push({ tipo: "linha", rotulo: a.rotulo, valor: a.valor, tom: a.tom });

@@ -36,7 +36,13 @@ import { paraEscolha } from "@/lib/categorias";
 import ClientPicker from "@/components/ClientPicker";
 import {
   calcularLocacao,
+  calcularPorHora,
+  excedenteDoPacote,
+  horasEntre,
+  pacoteMaisBarato,
+  textoHoras,
   TABELA_ANTIGA,
+  TABELA_HORA,
   calculateMentoriaValue,
   DEFAULT_MENTORIA_PRICING,
   RentalPricingError,
@@ -537,6 +543,26 @@ export default function CalculadoraLocacaoModal({
   const trocaPonteira = temAplicadores && !!aplicadorUltima && aplicadorUltima !== montadaNoHipro;
 
   // ------------------------------------------------------------
+  // Disparo livre por hora (pedido do dono, 04/12/2026): escolhido só nesta
+  // locação. Pacote combinado (4, 6 ou 10 h), horário de início e fim (calcula
+  // as horas excedentes, que dá para corrigir à mão) e membranas furadas.
+  // Os disparos continuam contados (desgaste), mas não entram no valor.
+  // ------------------------------------------------------------
+  const [porHora, setPorHora] = useState(false);
+  const [pacoteHoras, setPacoteHoras] = useState<number>(TABELA_HORA.pacotes[0].horas);
+  const [horaInicio, setHoraInicio] = useState("");
+  const [horaFim, setHoraFim] = useState("");
+  // null = usa o calculado pelo horário; texto = o que o dono digitou.
+  const [excedenteDigitado, setExcedenteDigitado] = useState<string | null>(null);
+  const [membranasTexto, setMembranasTexto] = useState("");
+  const horasUsadas = horaInicio && horaFim ? horasEntre(horaInicio, horaFim) : null;
+  const excedenteCalculado = horasUsadas != null ? excedenteDoPacote(horasUsadas, pacoteHoras) : 0;
+  const horasExcedentes =
+    excedenteDigitado === null ? excedenteCalculado : Math.max(0, Number(excedenteDigitado.replace(",", ".")) || 0);
+  const membranas = Math.max(0, Math.floor(Number(membranasTexto) || 0));
+  const dicaPacote = porHora && horasUsadas != null ? pacoteMaisBarato(horasUsadas) : null;
+
+  // ------------------------------------------------------------
   // Crédito de disparos da cliente (view creditos_saldo)
   // ------------------------------------------------------------
   const [saldoCredito, setSaldoCredito] = useState<{ disponiveis: number; aguardando: number } | null>(null);
@@ -571,7 +597,7 @@ export default function CalculadoraLocacaoModal({
   const creditoDisponivel = saldoCredito?.disponiveis ?? 0;
   const creditoMaximo = creditoUsavel(totalDisparos, creditoDisponivel);
   const creditoUsado =
-    isMentoria || !usarCredito || creditoDisponivel <= 0
+    isMentoria || porHora || !usarCredito || creditoDisponivel <= 0
       ? 0
       : creditoDigitado === null
       ? creditoMaximo
@@ -608,14 +634,36 @@ export default function CalculadoraLocacaoModal({
   }, [activeClientId, isMentoria]);
 
   const pricing = useMemo(() => {
-    if (isMentoria || !shots || shots <= 0) return null;
+    if (isMentoria) return null;
+    if (porHora) {
+      if (totalDisparos <= 0) return null;
+      return calcularPorHora(
+        totalDisparos,
+        { pacoteHoras, horasExcedentes, membranas, ...(horasUsadas != null ? { inicio: horaInicio, fim: horaFim } : {}) },
+        pricingConfig
+      );
+    }
+    if (!shots || shots <= 0) return null;
     try {
       return calcularLocacao(shots, pricingConfig, tabelaAntiga);
     } catch (e) {
       if (e instanceof RentalPricingError) return null;
       throw e;
     }
-  }, [isMentoria, shots, pricingConfig, tabelaAntiga]);
+  }, [isMentoria, shots, pricingConfig, tabelaAntiga, porHora, totalDisparos, pacoteHoras, horasExcedentes, membranas, horasUsadas, horaInicio, horaFim]);
+
+  // O horário e o pacote do disparo livre vão para as observações da locação.
+  const notaPorHora = pricing?.porHora
+    ? [
+        `Disparo livre por hora: pacote de ${textoHoras(pricing.porHora.pacoteHoras)}`,
+        pricing.porHora.inicio && pricing.porHora.fim ? `das ${pricing.porHora.inicio} às ${pricing.porHora.fim}` : "",
+        pricing.porHora.horasExcedentes > 0 ? `${textoHoras(pricing.porHora.horasExcedentes)} excedente(s)` : "",
+        pricing.porHora.membranas > 0 ? `${pricing.porHora.membranas} membrana(s) furada(s)` : "",
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
+  const notasParaSalvar = [notes.trim(), notaPorHora].filter(Boolean).join("\n") || null;
 
   // Linhas de pagamento (forma/valor/conta pix). Declarado antes do cálculo da
   // mentoria porque a forma da primeira linha decide à vista ou parcelado; do
@@ -644,7 +692,7 @@ export default function CalculadoraLocacaoModal({
   // ------------------------------------------------------------
   const [usarCustoManual, setUsarCustoManual] = useState(false);
   const [custoManualInput, setCustoManualInput] = useState(""); // "0,065" como escrito; só dígitos = centavos ("9" = R$0,09)
-  const custoManualPorDisparo = usarCustoManual ? lerCustoPorDisparo(custoManualInput) : null;
+  const custoManualPorDisparo = usarCustoManual && !porHora ? lerCustoPorDisparo(custoManualInput) : null;
 
   // ------------------------------------------------------------
   // Deslocamento
@@ -1291,7 +1339,7 @@ export default function CalculadoraLocacaoModal({
         p_shots: totalDisparos,
         p_calculated_value: resumo.valorBruto,
         p_payment_method: primeiraForma,
-        p_notes: notes || null,
+        p_notes: notasParaSalvar,
         p_pix_conta: primeiraPixConta,
         p_pago: false,
       });
@@ -1309,7 +1357,7 @@ export default function CalculadoraLocacaoModal({
         p_shots: totalDisparos,
         p_calculated_value: resumo.valorBruto,
         p_payment_method: primeiraForma,
-        p_notes: notes || null,
+        p_notes: notasParaSalvar,
         p_pago: false,
         p_pix_conta: primeiraPixConta,
         p_event_date_end: isPeriodo ? eventDateEnd : null,
@@ -1336,7 +1384,7 @@ export default function CalculadoraLocacaoModal({
         p_shots: isMentoria ? patientCountNumber : totalDisparos,
         p_calculated_value: resumo.valorBruto,
         p_payment_method: primeiraForma,
-        p_notes: notes || null,
+        p_notes: notasParaSalvar,
         p_pix_conta: primeiraPixConta,
         p_pago: false,
       });
@@ -2175,6 +2223,115 @@ export default function CalculadoraLocacaoModal({
                   <label className="mb-2 flex items-start gap-2 rounded-xl border border-neutral-200 bg-white p-2.5 text-xs text-neutral-600">
                     <input
                       type="checkbox"
+                      checked={porHora}
+                      onChange={(e) => {
+                        setPorHora(e.target.checked);
+                        if (e.target.checked) {
+                          setTabelaAntiga(false);
+                          setUsarCustoManual(false);
+                        }
+                      }}
+                      className="mt-0.5 h-4 w-4 accent-brand-teal"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-neutral-800">Disparo livre por hora</span>
+                      Pacotes {TABELA_HORA.pacotes.map((p) => `${p.horas} h ${formatCurrency(p.valor)}`).join(" · ")}. Hora excedente{" "}
+                      {formatCurrency(TABELA_HORA.horaExcedente)}, membrana furada {formatCurrency(TABELA_HORA.membrana)}. Os disparos são
+                      contados, mas não cobrados.
+                    </span>
+                  </label>
+                )}
+                {porHora && (
+                  <div className="mb-3 space-y-3 rounded-xl border border-brand-teal/30 bg-brand-teal/5 p-3 text-sm">
+                    <div>
+                      <p className="mb-1 text-xs font-medium text-neutral-600">Pacote que a cliente combinou</p>
+                      <div className="flex flex-wrap gap-2">
+                        {TABELA_HORA.pacotes.map((p) => (
+                          <button
+                            key={p.horas}
+                            type="button"
+                            onClick={() => {
+                              setPacoteHoras(p.horas);
+                              setExcedenteDigitado(null);
+                            }}
+                            className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
+                              pacoteHoras === p.horas ? "border-brand-teal bg-brand-teal text-white" : "border-neutral-300 bg-white text-neutral-700"
+                            }`}
+                          >
+                            {p.horas} h · {formatCurrency(p.valor)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-neutral-600">Começou às</label>
+                        <input
+                          type="time"
+                          value={horaInicio}
+                          onChange={(e) => {
+                            setHoraInicio(e.target.value);
+                            setExcedenteDigitado(null);
+                          }}
+                          className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-neutral-600">Terminou às</label>
+                        <input
+                          type="time"
+                          value={horaFim}
+                          onChange={(e) => {
+                            setHoraFim(e.target.value);
+                            setExcedenteDigitado(null);
+                          }}
+                          className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                    </div>
+                    {horasUsadas != null && (
+                      <p className="text-xs text-neutral-600">
+                        Usou {textoHoras(horasUsadas)} de {textoHoras(pacoteHoras)} combinadas
+                        {excedenteCalculado > 0 ? ` · passou ${textoHoras(excedenteCalculado)} (arredondado para cima na meia hora)` : " · dentro do pacote"}.
+                      </p>
+                    )}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-neutral-600">Horas excedentes</label>
+                        <input
+                          inputMode="decimal"
+                          value={excedenteDigitado ?? (horasExcedentes > 0 ? String(horasExcedentes).replace(".", ",") : "")}
+                          onChange={(e) => setExcedenteDigitado(e.target.value.replace(/[^0-9,\.]/g, ""))}
+                          placeholder="0"
+                          className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
+                        />
+                        <span className="mt-0.5 block text-[11px] text-neutral-500">x {formatCurrency(TABELA_HORA.horaExcedente)} (dá para corrigir)</span>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-neutral-600">Membranas furadas</label>
+                        <input
+                          inputMode="numeric"
+                          value={membranasTexto}
+                          onChange={(e) => setMembranasTexto(onlyDigits(e.target.value))}
+                          placeholder="0"
+                          className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
+                        />
+                        <span className="mt-0.5 block text-[11px] text-neutral-500">x {formatCurrency(TABELA_HORA.membrana)}</span>
+                      </div>
+                    </div>
+                    {dicaPacote && dicaPacote.pacoteHoras !== pacoteHoras && pricing?.porHora &&
+                      dicaPacote.valor < pricing.porHora.valorPacote + pricing.porHora.valorExcedente && (
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                          Para {textoHoras(horasUsadas ?? 0)}, o pacote de {textoHoras(dicaPacote.pacoteHoras)} sairia{" "}
+                          {formatCurrency(dicaPacote.valor)} (sem membrana). Vale o pacote que a cliente combinou; troque só se foi esse o combinado.
+                        </p>
+                      )}
+                  </div>
+                )}
+                {!tudoNoCredito && !porHora && (
+                  <label className="mb-2 flex items-start gap-2 rounded-xl border border-neutral-200 bg-white p-2.5 text-xs text-neutral-600">
+                    <input
+                      type="checkbox"
                       checked={tabelaAntiga}
                       onChange={(e) => setTabelaAntiga(e.target.checked)}
                       className="mt-0.5 h-4 w-4 accent-brand-teal"
@@ -2187,7 +2344,21 @@ export default function CalculadoraLocacaoModal({
                     </span>
                   </label>
                 )}
-                {pricing && (
+                {pricing?.porHora && (
+                  <div className="rounded-xl bg-brand-teal/10 p-3 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-neutral-600">Valor da locação (disparo livre)</span>
+                      <span className="font-semibold text-brand-teal">{formatCurrency(pricing.totalValue)}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      Pacote {textoHoras(pricing.porHora.pacoteHoras)} {formatCurrency(pricing.porHora.valorPacote)}
+                      {pricing.porHora.horasExcedentes > 0 && ` · +${textoHoras(pricing.porHora.horasExcedentes)} excedente ${formatCurrency(pricing.porHora.valorExcedente)}`}
+                      {pricing.porHora.membranas > 0 && ` · ${pricing.porHora.membranas} membrana(s) ${formatCurrency(pricing.porHora.valorMembranas)}`}
+                      {` · ${pricing.porHora.disparos.toLocaleString("pt-BR")} disparos não cobrados`}
+                    </p>
+                  </div>
+                )}
+                {pricing && !pricing.porHora && (
                   <>
                     <div className="rounded-xl bg-brand-teal/10 p-3 text-sm">
                       <div className="flex items-center justify-between">
