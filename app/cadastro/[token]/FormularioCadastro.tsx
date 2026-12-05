@@ -15,6 +15,8 @@ import { Gift, MessageCircle } from "lucide-react";
 import { buildWhatsAppLink } from "@/lib/format";
 import { tempoRestante, PERCENTUAL_INDICACAO } from "@/lib/indicacao";
 import { problemaSenha, REGRA_SENHA } from "@/lib/senha";
+import EscolherDatasInteresse from "@/components/EscolherDatasInteresse";
+import { hojeLocal } from "@/lib/period";
 
 const URL_FUNCAO = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/cadastro-cliente`;
 const CABECALHOS = { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "", "Content-Type": "application/json" };
@@ -36,6 +38,7 @@ type Dados = {
   profissao: string;
   especialidade: string;
   enderecos_extras: EnderecoEditavel[];
+  datas_interesse: string[];
 };
 
 type Origem = { valor: string; rotulo: string };
@@ -50,7 +53,7 @@ const ORIGENS_PADRAO: Origem[] = [
 const VAZIO: Dados = {
   tratamento: "", nome_completo: "", nome_exibicao: "", whatsapp: "", email: "", documento: "", clinica: "", endereco: "", cidade: "", uf: "",
   como_conheceu: "", como_conheceu_rotulo: "", indicado_por: "",
-  profissao: "", especialidade: "", enderecos_extras: [],
+  profissao: "", especialidade: "", enderecos_extras: [], datas_interesse: [],
 };
 
 export default function FormularioCadastro({ token }: { token: string }) {
@@ -291,6 +294,13 @@ export default function FormularioCadastro({ token }: { token: string }) {
               <p className={rotulo}>Atende em mais de uma cidade?</p>
               <p className="text-xs text-neutral-500">Coloque os outros endereços onde você atende. A Harmonize escolhe o certo em cada reserva.</p>
               <OutrosEnderecos valor={d.enderecos_extras} onChange={(v) => setD((x) => ({ ...x, enderecos_extras: v }))} />
+            </div>
+            <div className="space-y-1.5">
+              <p className={rotulo}>Datas em que você gostaria de alugar (opcional)</p>
+              <p className="text-xs text-neutral-500">
+                Toque nas datas que te interessam. Se alguma estiver ocupada, você fica na espera e a Harmonize te avisa se abrir vaga.
+              </p>
+              <EscolherDatasInteresse hoje={hojeLocal()} valor={d.datas_interesse} onChange={(v) => setD((x) => ({ ...x, datas_interesse: v }))} />
             </div>
             {!indicacao && (
             <div className="space-y-2">

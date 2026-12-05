@@ -72,7 +72,31 @@ async function configDoFormulario(): Promise<{ origens: { valor: string; rotulo:
   }
 }
 
-async function avisar(nome: string, clientId: string, novo: boolean, comoConheceu: string | null, indicou: string | null) {
+// Datas de interesse (05/12/2026): cópia de lib/datas-interesse.ts (datasInteresseValidas e textoDatasInteresse).
+const DATAS_INTERESSE_MAX = 6;
+function hojeBrasilia(): string {
+  return new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+}
+function datasInteresseValidas(lista: unknown, hoje: string): string[] {
+  if (!Array.isArray(lista)) return [];
+  const boas = new Set<string>();
+  for (const v of lista) {
+    const s = String(v ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || s <= hoje) continue;
+    const d = new Date(`${s}T12:00:00Z`);
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s || d.getUTCDay() === 0) continue;
+    boas.add(s);
+  }
+  return [...boas].sort().slice(0, DATAS_INTERESSE_MAX);
+}
+function dm(iso: string) {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+}
+function textoDatasInteresse(datas: string[]): string {
+  return `Datas de interesse (pelo formulário): ${datas.map(dm).join(", ")}. Se alguma ficar livre, oferecer.`;
+}
+
+async function avisar(nome: string, clientId: string, novo: boolean, comoConheceu: string | null, indicou: string | null, datas: string[] = []) {
   const { data: seg } = await admin.rpc("alertas_segredos").single();
   if (!(seg as any)?.vapid_private) return;
   webpush.setVapidDetails(SITE, VAPID_PUBLIC, (seg as any).vapid_private);
@@ -80,7 +104,7 @@ async function avisar(nome: string, clientId: string, novo: boolean, comoConhece
   const url = `/clientes/${clientId}`;
   const aviso = {
     title: `📋 ${nome} preencheu o cadastro`,
-    body: `${novo ? "Cadastro novo criado" : "Cadastro atualizado"}${comoConheceu ? `. Conheceu por ${indicou ? `indicação de ${indicou}` : comoConheceu}` : ""}. Toque para liberar o Planejador e a Academy.`,
+    body: `${novo ? "Cadastro novo criado" : "Cadastro atualizado"}${comoConheceu ? `. Conheceu por ${indicou ? `indicação de ${indicou}` : comoConheceu}` : ""}${datas.length ? `. Quer alugar em ${datas.map((d) => d.slice(8, 10) + "/" + d.slice(5, 7)).join(", ")}` : ""}. Toque para liberar o Planejador e a Academy.`,
     url,
     tag: `cadastro-cliente-${clientId}`,
     actions: [{ action: "ver", title: "Liberar acesso", url }],
@@ -187,8 +211,17 @@ Deno.serve(async (req) => {
     return json({ erro: error.message || "Não consegui salvar o cadastro." }, 400);
   }
   const r = res as { client_id: string; nome: string; tratamento: string | null; novo: boolean; como_conheceu?: string | null; indicado_por?: string | null };
+  // Datas em que ela gostaria de alugar: viram anotação (o Encaixe lê e mostra ela
+  // primeiro quando a data ficar livre). Falhar aqui não derruba o cadastro.
+  const datasInteresse = datasInteresseValidas(corpo?.dados?.datas_interesse, hojeBrasilia());
+  if (datasInteresse.length && r.client_id) {
+    const { error: eAnot } = await admin
+      .from("cliente_anotacoes")
+      .insert({ client_id: r.client_id, texto: textoDatasInteresse(datasInteresse), origem: "formulario" });
+    if (eAnot) console.error("datas_interesse", eAnot.message);
+  }
   try {
-    await avisar([r.tratamento, r.nome].filter(Boolean).join(" "), r.client_id, r.novo, r.como_conheceu ?? null, r.indicado_por ?? null);
+    await avisar([r.tratamento, r.nome].filter(Boolean).join(" "), r.client_id, r.novo, r.como_conheceu ?? null, r.indicado_por ?? null, datasInteresse);
   } catch (e) {
     console.error("aviso", (e as Error).message);
   }
