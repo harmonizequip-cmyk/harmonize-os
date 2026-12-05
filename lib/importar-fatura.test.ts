@@ -92,15 +92,15 @@ describe("plano de importação", () => {
   it("fatura já paga: só as parcelas que faltam, depois da última do arquivo", () => {
     const p = planejarImportacao(f, { diaVencimento: 2, modo: "paga" });
     expect(p.faturaRef).toBe("2026-10");
-    // Latam 1/4 -> 2,3,4; Lavagem 3/12 (4 e 5 antecipadas) -> 6..12;
-    // Curso 2/12 (11 e 12 antecipadas) -> 3..10, uma por fatura depois desta
+    // Latam 1/4 -> 2,3,4; Curso 2/12 (11 e 12 antecipadas) -> 3..10;
+    // Lavagem 3, 4 e 5 seguidas -> 6..12
     const por = (nome: string) => p.itens.filter((i) => i.nome === nome);
     expect(por("Latam Air").map((i) => i.parcela_num)).toEqual([2, 3, 4]);
     expect(por("Latam Air").map((i) => i.fatura_ref)).toEqual(["2026-11", "2026-12", "2027-01"]);
     expect(por("Lavagem").map((i) => i.parcela_num)).toEqual([6, 7, 8, 9, 10, 11, 12]);
+    expect(por("Lavagem")[0].fatura_ref).toBe("2026-11");
     expect(por("Curso Online").map((i) => i.parcela_num)).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
     expect(por("Curso Online")[0].fatura_ref).toBe("2026-11");
-    expect(por("Lavagem")[0].fatura_ref).toBe("2026-11");
     expect(p.itens.every((i) => i.origem === "futura")).toBe(true);
     expect(p.itens.find((i) => i.nome === "Latam Air")).toMatchObject({ valor: 573.84, descricao: "Latam Air (2/4)", data: "2026-09-26" });
   });
@@ -124,9 +124,7 @@ describe("plano de importação", () => {
     expect(p.itens.map((i) => [i.parcela_num, i.fatura_ref])).toEqual([
       [8, "2027-01"],
       [9, "2027-02"],
-      [11, "2027-03"],
-      [12, "2027-04"],
-    ]);
+    ]); // 11 e 12 foram antecipadas em faturas anteriores
   });
 
   it("chaves únicas, mesmo com compras idênticas no arquivo", () => {
