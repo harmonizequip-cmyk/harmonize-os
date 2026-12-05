@@ -178,7 +178,8 @@ begin
            'cidade', coalesce(nullif(st.preferencias -> 'empresa' ->> 'cidadeForo', ''), 'João Pessoa/PB')) into v_pix
     from contas_pix p left join settings st on st.id = true
    where p.ativa order by p.padrao desc, p.ordem, p.created_at limit 1;
-  select reservation_fee into v_taxa from settings where id = true;
+  -- Mesmo valor que definir_taxa_agendamento grava ao confirmar (valor_taxa_atual).
+  v_taxa := valor_taxa_atual();
   return coalesce((
     select jsonb_agg(jsonb_build_object(
       'id', e.id,
@@ -189,7 +190,7 @@ begin
       'hora_fim', to_char(e.time_end, 'HH24:MI'),
       'cidade', coalesce(e.local_atendimento->>'cidade', c.city),
       'situacao', s.situacao,
-      'taxa_valor', case when s.situacao = 'pre_reserva' then coalesce(nullif(e.taxa_valor, 0), v_taxa) end,
+      'taxa_valor', case when s.situacao = 'pre_reserva' then v_taxa end,
       'pix', case when s.situacao = 'pre_reserva' then v_pix end,
       'comprovante_em', case when s.situacao = 'pre_reserva' then e.taxa_comprovante_em end
     ) order by e.date_start)
