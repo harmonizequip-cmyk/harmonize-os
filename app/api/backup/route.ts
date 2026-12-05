@@ -53,6 +53,7 @@ const TABELAS = [
   "descontos_indicacao",
   "conversas_registro",
   "extrato_conferencias",
+  "pedidos_data",
 ];
 
 // Tabelas que podem ainda não existir no banco (SQL das campanhas, dos pacientes, das fotos ou das
@@ -69,6 +70,7 @@ const PODEM_FALTAR = new Set([
   "descontos_indicacao",
   "conversas_registro",
   "extrato_conferencias",
+  "pedidos_data",
 ]);
 
 function tabelaNaoExiste(error: { code?: string; message?: string }): boolean {

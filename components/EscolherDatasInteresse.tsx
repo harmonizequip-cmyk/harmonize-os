@@ -14,10 +14,13 @@ export default function EscolherDatasInteresse({
   hoje,
   valor,
   onChange,
+  mesesAFrente = MESES_A_FRENTE,
 }: {
   hoje: string;
   valor: string[];
   onChange: (v: string[]) => void;
+  /** Até quantos meses à frente (padrão 3, o do formulário; o portal usa 6). */
+  mesesAFrente?: number;
 }) {
   const anoHoje = Number(hoje.slice(0, 4));
   const mesHoje = Number(hoje.slice(5, 7));
@@ -48,7 +51,7 @@ export default function EscolherDatasInteresse({
         <button
           type="button"
           aria-label="Próximo mês"
-          disabled={desloc >= MESES_A_FRENTE}
+          disabled={desloc >= mesesAFrente}
           onClick={() => setDesloc((x) => x + 1)}
           className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-600 disabled:opacity-30"
         >

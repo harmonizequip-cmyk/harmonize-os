@@ -69,9 +69,20 @@ export default async function AgendaPage() {
     };
   }
 
+  // Cliente avisou pelo portal que pagou a taxa (05/12/2026). Consulta à parte:
+  // sem o SQL, a coluna não existe e só não aparece o selo.
+  const { data: comprovantes } = await supabase
+    .from("calendar_events")
+    .select("id, taxa_comprovante_em")
+    .eq("taxa_status", "pendente")
+    .not("taxa_comprovante_em", "is", null);
+  const taxaAvisada: Record<string, string> = {};
+  for (const c of (comprovantes ?? []) as { id: string; taxa_comprovante_em: string }[]) taxaAvisada[c.id] = c.taxa_comprovante_em;
+
   return (
     <AgendaClient
       creditos={creditos}
+      taxaAvisada={taxaAvisada}
       initialEvents={normalizedEvents}
       clients={clients}
       equipments={equipments ?? []}

@@ -61,6 +61,8 @@ export function datasCitadas(texto: string, anotadaEm: string): string[] {
 
 const INTERESSE = /interess|quer alugar|quero alugar|querendo alugar|pensa em alugar|quer marcar|quer agendar|aguardando|esperando|lista de espera|sem vaga|nao tem vaga|nao tinha vaga|nao havia vaga|quando tiver vaga|se abrir vaga|se vagar|avisar quando|me avisa|me chama/;
 
+const DESISTIU = /\bdesisti(u|ram|ndo)?\b/;
+
 /** A anotação fala de interesse em alugar ou de esperar uma vaga. */
 export function falaDeInteresse(texto: string): boolean {
   return INTERESSE.test(semAcento(texto));
@@ -96,8 +98,17 @@ export function interessesAnotados(anotacoes: AnotacaoCrua[], hoje: string, dias
     const em = a.created_at.slice(0, 10);
     if (em < desde) continue;
     const datas = datasCitadas(a.texto, em);
-    if (datas.length === 0 && !falaDeInteresse(a.texto)) continue;
     const atual = mapa.get(a.client_id);
+    // "Desistiu ... das datas: 10/12/2026" (pedido cancelado no portal): tira essas datas.
+    if (DESISTIU.test(semAcento(a.texto))) {
+      if (atual) {
+        const restam = atual.datas.filter((d) => !datas.includes(d));
+        if (restam.length === 0) mapa.delete(a.client_id);
+        else mapa.set(a.client_id, { ...atual, datas: restam });
+      }
+      continue;
+    }
+    if (datas.length === 0 && !falaDeInteresse(a.texto)) continue;
     const todas = new Set([...(atual?.datas ?? []), ...datas]);
     // Mostra a mais recente que cita data; sem nenhuma com data, a mais recente de interesse.
     const trocaTexto = !atual || datas.length > 0 || atual.datas.length === 0;

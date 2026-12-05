@@ -1,7 +1,8 @@
 // Função "cadastro-cliente" (Supabase Edge Function, sem login): o formulário
 // que a cliente preenche sozinha em /cadastro/<token> para ganhar acesso ao
 // Planejador e à Contourline Academy (quem cadastra na Academy é o dono).
-// Também atende o link de indicação de cada cliente (POST { acao: "indicacao", codigo }).
+// Também atende o link de indicação de cada cliente (POST { acao: "indicacao", codigo })
+// e os avisos do portal (POST { acao: "pedido-datas" } e { acao: "comprovante-taxa", evento }, com o login da cliente).
 //
 //   GET  ?token=...                      -> o link vale? + o que já se sabe dela
 //   POST { token, dados: {...}, senha }  -> cria o login dela e atualiza/cria o cadastro
@@ -124,6 +125,114 @@ async function avisar(nome: string, clientId: string, novo: boolean, comoConhece
   }
 }
 
+// Pedido de data pelo portal (05/12/2026): a cliente grava por pedir_datas (com o
+// login dela) e depois chama esta função com o mesmo login. Aqui só se confere
+// quem ela é e se avisa o dono dos pedidos dela ainda não avisados (avisado_em).
+async function avisarPedidosDeData(req: Request): Promise<Response> {
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!jwt) return json({ erro: "Entre no portal de novo." }, 401);
+  const { data: u, error: eUser } = await admin.auth.getUser(jwt);
+  if (eUser || !u?.user) return json({ erro: "Entre no portal de novo." }, 401);
+  const { data: perfil } = await admin.from("profiles").select("cliente_id, active").eq("id", u.user.id).maybeSingle();
+  const clienteId = (perfil as any)?.active ? (perfil as any)?.cliente_id : null;
+  if (!clienteId) return json({ erro: "Sem acesso." }, 403);
+  const desde = new Date(Date.now() - 3600 * 1000).toISOString();
+  const { data: pedidos, error } = await admin
+    .from("pedidos_data")
+    .select("id, datas, observacao")
+    .eq("client_id", clienteId)
+    .eq("status", "aberto")
+    .is("avisado_em", null)
+    .gte("created_at", desde);
+  if (error) return json({ erro: "Não consegui avisar agora." }, 500);
+  if (!pedidos?.length) return json({ avisados: 0 });
+  const { data: cli } = await admin.from("clients").select("name, display_name").eq("id", clienteId).maybeSingle();
+  const nome = String((cli as any)?.display_name || (cli as any)?.name || "Uma cliente").trim();
+  const { data: seg } = await admin.rpc("alertas_segredos").single();
+  const temChave = !!(seg as any)?.vapid_private;
+  if (temChave) webpush.setVapidDetails(SITE, VAPID_PUBLIC, (seg as any).vapid_private);
+  const { data: inscricoes } = temChave ? await admin.from("push_inscricoes").select("id, endpoint, p256dh, auth") : { data: [] };
+  for (const p of pedidos as { id: string; datas: string[]; observacao: string | null }[]) {
+    const datas = (p.datas ?? []).map((d) => d.slice(8, 10) + "/" + d.slice(5, 7)).join(", ");
+    const url = `/agenda/pedidos?pedido=${p.id}`;
+    const aviso = {
+      title: `📅 ${nome} quer alugar`,
+      body: `Pediu pelo portal: ${datas}${p.observacao ? `. "${p.observacao.slice(0, 80)}"` : ""}. Toque para ver se está livre e responder.`,
+      url,
+      tag: `pedido-data-${p.id}`,
+      actions: [{ action: "ver", title: "Ver e responder", url }],
+    };
+    try {
+      await admin.from("notificacoes").insert({ tipo: "pedido_data", titulo: aviso.title, texto: aviso.body, url });
+    } catch (e) {
+      console.error("historico", (e as Error).message);
+    }
+    for (const i of inscricoes ?? []) {
+      try {
+        await webpush.sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, JSON.stringify(aviso), { TTL: 86400 });
+      } catch (e: any) {
+        if (e?.statusCode === 404 || e?.statusCode === 410) await admin.from("push_inscricoes").delete().eq("id", i.id);
+      }
+    }
+    await admin.from("pedidos_data").update({ avisado_em: new Date().toISOString() }).eq("id", p.id);
+  }
+  return json({ avisados: pedidos.length });
+}
+
+// Taxa de reserva paga, segundo a cliente (05/12/2026): ela grava por
+// informar_pagamento_taxa (com o login dela) e manda o comprovante no WhatsApp;
+// aqui só se avisa o dono para conferir e confirmar. Um aviso por reserva a cada 10 minutos.
+async function avisarComprovanteTaxa(req: Request, eventoId: string): Promise<Response> {
+  if (!/^[0-9a-f-]{36}$/.test(eventoId)) return json({ erro: "Reserva inválida." }, 400);
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!jwt) return json({ erro: "Entre no portal de novo." }, 401);
+  const { data: u, error: eUser } = await admin.auth.getUser(jwt);
+  if (eUser || !u?.user) return json({ erro: "Entre no portal de novo." }, 401);
+  const { data: perfil } = await admin.from("profiles").select("cliente_id, active").eq("id", u.user.id).maybeSingle();
+  const clienteId = (perfil as any)?.active ? (perfil as any)?.cliente_id : null;
+  if (!clienteId) return json({ erro: "Sem acesso." }, 403);
+  const { data: ev } = await admin
+    .from("calendar_events")
+    .select("id, date_start, event_type, taxa_status, taxa_comprovante_em, clients(name, display_name)")
+    .eq("id", eventoId)
+    .eq("client_id", clienteId)
+    .maybeSingle();
+  const quando = (ev as any)?.taxa_comprovante_em ? new Date((ev as any).taxa_comprovante_em).getTime() : 0;
+  if (!ev || (ev as any).taxa_status !== "pendente" || Date.now() - quando > 10 * 60 * 1000) return json({ avisado: false });
+  const url = `/agenda?evento=${eventoId}`;
+  const desde = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { data: ja } = await admin.from("notificacoes").select("id").eq("url", url).eq("tipo", "taxa_comprovante").gte("criada_em", desde).limit(1);
+  if (ja?.length) return json({ avisado: false });
+  const cli = Array.isArray((ev as any).clients) ? (ev as any).clients[0] : (ev as any).clients;
+  const nome = String(cli?.display_name || cli?.name || "Uma cliente").trim();
+  const d = String((ev as any).date_start);
+  const aviso = {
+    title: `💰 ${nome} disse que pagou a taxa`,
+    body: `Reserva de ${d.slice(8, 10)}/${d.slice(5, 7)} (${(ev as any).event_type === "hipro_1" ? "HIPRO 1" : "HIPRO 2"}). Confira o comprovante no WhatsApp e confirme a taxa.`,
+    url,
+    tag: `taxa-comprovante-${eventoId}`,
+    actions: [{ action: "ver", title: "Conferir", url }],
+  };
+  try {
+    await admin.from("notificacoes").insert({ tipo: "taxa_comprovante", titulo: aviso.title, texto: aviso.body, url });
+  } catch (e) {
+    console.error("historico", (e as Error).message);
+  }
+  const { data: seg } = await admin.rpc("alertas_segredos").single();
+  if ((seg as any)?.vapid_private) {
+    webpush.setVapidDetails(SITE, VAPID_PUBLIC, (seg as any).vapid_private);
+    const { data: inscricoes } = await admin.from("push_inscricoes").select("id, endpoint, p256dh, auth");
+    for (const i of inscricoes ?? []) {
+      try {
+        await webpush.sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, JSON.stringify(aviso), { TTL: 86400 });
+      } catch (e: any) {
+        if (e?.statusCode === 404 || e?.statusCode === 410) await admin.from("push_inscricoes").delete().eq("id", i.id);
+      }
+    }
+  }
+  return json({ avisado: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
@@ -139,6 +248,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erro: "Use POST." }, 405);
 
   const corpo = await req.json().catch(() => null);
+
+  if (corpo?.acao === "pedido-datas") return await avisarPedidosDeData(req);
+  if (corpo?.acao === "comprovante-taxa") return await avisarComprovanteTaxa(req, String(corpo?.evento ?? ""));
 
   // Link de indicação (/indicacao/<codigo>): abre um formulário de 7 dias amarrado a quem indicou.
   if (corpo?.acao === "indicacao") {

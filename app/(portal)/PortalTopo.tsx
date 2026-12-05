@@ -6,7 +6,7 @@ import { problemaSenha, REGRA_SENHA } from "@/lib/senha";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { Compass, Gift, IdCard, KeyRound, LogOut, UsersRound, X } from "lucide-react";
+import { CalendarHeart, Compass, Gift, IdCard, KeyRound, LogOut, UsersRound, X } from "lucide-react";
 import CompletarCadastro, { type MeuCadastro } from "@/components/CompletarCadastro";
 import { ENDERECO_TOUR } from "@/lib/tour-planejador";
 import ProfissionaisCliente from "@/components/planejador/ProfissionaisCliente";
@@ -16,12 +16,15 @@ export default function PortalTopo({
   clienteId,
   comoUsar,
   indicacoes,
+  pedirDatas,
   cadastro,
 }: {
   nome: string;
   clienteId?: string | null;
   comoUsar?: boolean;
   indicacoes?: boolean;
+  /** "Quero alugar" (recurso "datas-portal" liberado). */
+  pedirDatas?: boolean;
   /** Profissão dela (só com o recurso "cadastro-portal" liberado; null = escondido). */
   cadastro?: MeuCadastro | null;
 }) {
@@ -63,6 +66,11 @@ export default function PortalTopo({
           <Link href={ENDERECO_TOUR} aria-label="Como usar o Planejador" title="Como usar" className="inline-flex items-center gap-1 text-xs font-semibold hover:text-brand-teal-dark">
             <Compass size={17} /> <span>Como usar</span>
           </Link>
+          )}
+          {pedirDatas && (
+            <Link href="/portal/datas" aria-label="Quero alugar: pedir datas" title="Quero alugar" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-teal-dark hover:text-brand-teal">
+              <CalendarHeart size={17} /> <span>Quero alugar</span>
+            </Link>
           )}
           {indicacoes && (
             <Link href="/portal/indicacoes" aria-label="Minhas indicações" title="Minhas indicações" className="inline-flex items-center gap-1 text-xs font-semibold hover:text-brand-teal-dark">
