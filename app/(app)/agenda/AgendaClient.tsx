@@ -206,6 +206,7 @@ export default function AgendaClient({
   diasTaxa = 3,
   bloqueios = [],
   creditos = {},
+  taxaAvisada = {},
 }: {
   initialEvents: EventRow[];
   clients: ClientOption[];
@@ -217,6 +218,8 @@ export default function AgendaClient({
   bloqueios?: BloqueioAgenda[];
   /** Saldo de crédito por client_id (só de quem tem reserva sem disparos). */
   creditos?: Record<string, SaldoCredito>;
+  /** Reservas em que a cliente avisou pelo portal que pagou a taxa (id → quando). */
+  taxaAvisada?: Record<string, string>;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -591,6 +594,11 @@ export default function AgendaClient({
                 {ehPreReserva(e) && (
                   <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
                     Pré-reserva
+                  </span>
+                )}
+                {ehPreReserva(e) && taxaAvisada[e.id] && (
+                  <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    Cliente diz que pagou: conferir
                   </span>
                 )}
                 {ehPreReserva(e) && taxaVencida(e.created_at, hojeLocal(), diasTaxa) && (

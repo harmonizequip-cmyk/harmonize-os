@@ -56,6 +56,14 @@ export const RECURSOS: Recurso[] = [
     previa: "/planejador/completar-cadastro",
     desde: "03/12/2026",
   },
+  {
+    id: "datas-portal",
+    nome: "Quero alugar e Minhas reservas",
+    descricao:
+      "Botão \"Quero alugar\" no topo do portal: a cliente marca até 6 datas (próximos 6 meses, sem domingo) e uma observação, e manda. Você recebe o aviso no celular, vê em Agenda > Pedidos de data se cada data está livre e responde no WhatsApp. Ela não vê a agenda; vê os pedidos dela e se já foram respondidos. Também \"Minhas reservas\" (e a próxima no início do portal): \"Pré-reserva\" enquanto a taxa não foi paga e \"Reservado\" quando você confirma o pagamento (ou a reserva é isenta, confirmada ou já virou locação).",
+    previa: "/agenda/pedidos/como-a-cliente-ve",
+    desde: "05/12/2026",
+  },
 ];
 
 const ID_VALIDO = /^[a-z0-9-]{1,60}$/;

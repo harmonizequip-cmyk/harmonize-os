@@ -25,6 +25,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const liberados = cliente ? await carregarRecursosLiberados(supabase) : [];
   const comoUsar = estaLiberado(liberados, "tour-planejador");
   const indicacoes = estaLiberado(liberados, "indicacoes-portal");
+  const pedirDatas = estaLiberado(liberados, "datas-portal");
   // Profissão da cliente (03/12/2026): cartão "Complete seu cadastro" e "Meu cadastro" no topo.
   // Erro ou SQL não rodado = nada aparece.
   let meuCadastro: MeuCadastro | null = null;
@@ -45,7 +46,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-screen bg-neutral-50">
-      <PortalTopo nome={cliente?.profissional ?? user.email ?? ""} clienteId={cliente?.client_id ?? null} comoUsar={comoUsar} indicacoes={indicacoes} cadastro={meuCadastro} />
+      <PortalTopo nome={cliente?.profissional ?? user.email ?? ""} clienteId={cliente?.client_id ?? null} comoUsar={comoUsar} indicacoes={indicacoes} pedirDatas={pedirDatas} cadastro={meuCadastro} />
       <div className="mx-auto max-w-6xl px-4 py-6 md:px-8">
         {cliente ? (
           <>

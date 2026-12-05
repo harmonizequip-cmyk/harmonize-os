@@ -451,6 +451,25 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
     .is("indicado_por", null)
     .eq("is_test", false);
 
+  // Pedidos de data do portal ainda sem resposta (sem o SQL, a tabela não existe e nada aparece).
+  const { data: pedidosAbertos } = await supabase
+    .from("pedidos_data")
+    .select("created_at, clients(name, display_name)")
+    .eq("status", "aberto")
+    .order("created_at", { ascending: true })
+    .limit(20);
+
+  // Taxa de reserva que a cliente disse ter pago pelo portal, esperando o dono conferir.
+  const { data: taxasAvisadas } = await supabase
+    .from("calendar_events")
+    .select("id, date_start, clients(name, display_name)")
+    .eq("taxa_status", "pendente")
+    .neq("status", "cancelada")
+    .eq("is_test", false)
+    .not("taxa_comprovante_em", "is", null)
+    .order("date_start")
+    .limit(20);
+
   // Descontos de indicação que vencem em até 3 dias (sem o SQL, a tabela não existe e nada aparece).
   const { data: descontosPerto } = await supabase
     .from("descontos_indicacao")
@@ -804,6 +823,33 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       href: "/clientes/indicacoes",
       nivel: "info",
     });
+  if (taxasAvisadas && taxasAvisadas.length > 0) {
+    const n = taxasAvisadas.length;
+    const t = taxasAvisadas[0] as { id: string; date_start: string; clients?: unknown };
+    const cli = (Array.isArray(t.clients) ? t.clients[0] : t.clients) as { name?: string | null; display_name?: string | null } | null;
+    avisos.push({
+      id: "taxa-comprovante",
+      icone: "taxa",
+      texto: n === 1 ? `${cli?.display_name || cli?.name || "Uma cliente"} disse que pagou a taxa` : `${n} clientes disseram que pagaram a taxa`,
+      detalhe: "Conferir o comprovante no WhatsApp e confirmar a taxa",
+      href: n === 1 ? `/agenda?evento=${t.id}` : "/pendencias",
+      nivel: "atencao",
+    });
+  }
+  if (pedidosAbertos && pedidosAbertos.length > 0) {
+    const n = pedidosAbertos.length;
+    const primeiro = pedidosAbertos[0] as { created_at: string; clients?: unknown };
+    const cli = (Array.isArray(primeiro.clients) ? primeiro.clients[0] : primeiro.clients) as { name?: string | null; display_name?: string | null } | null;
+    const horas = (Date.now() - new Date(primeiro.created_at).getTime()) / 3600000;
+    avisos.push({
+      id: "pedidos-data",
+      icone: "agenda",
+      texto: n === 1 ? `${cli?.display_name || cli?.name || "Uma cliente"} pediu uma data` : `${n} pedidos de data das clientes`,
+      detalhe: "Pelo portal: ver se está livre e responder no WhatsApp",
+      href: "/agenda/pedidos",
+      nivel: horas >= 24 ? "urgente" : "atencao",
+    });
+  }
   if (descontosVencendoLista.length > 0) {
     const n = descontosVencendoLista.length;
     const maisPerto = descontosVencendoLista[0].dias;

@@ -168,6 +168,8 @@ export const AVISOS_DASHBOARD: { id: string; rotulo: string; dica: string }[] = 
   { id: "aplicadores", rotulo: "Garantia de aplicador acabando", dica: "Entre 90% e 100% da garantia." },
   { id: "cadastros", rotulo: "Cadastros novos do formulário", dica: "Conferir e liberar na Academy." },
   { id: "indicacoes", rotulo: "Indicações para ligar", dica: "Nome de quem indicou que não bateu com um cadastro só." },
+  { id: "taxa-comprovante", rotulo: "Cliente disse que pagou a taxa", dica: "Avisou pelo portal e mandou o comprovante no WhatsApp: conferir e confirmar." },
+  { id: "pedidos-data", rotulo: "Pedidos de data das clientes", dica: "Cliente pediu uma data pelo portal (Quero alugar) e ainda não foi respondida." },
   { id: "importar-fatura", rotulo: "Importar fatura do cartão", dica: "Depois do fechamento, até importar o OFX." },
   { id: "descontos-vencendo", rotulo: "Descontos de indicação vencendo", dica: "Faltam 3 dias ou menos." },
   { id: "sem-cidade", rotulo: "Cadastros sem cidade", dica: "Ficam fora do Encaixe e das Melhores datas." },

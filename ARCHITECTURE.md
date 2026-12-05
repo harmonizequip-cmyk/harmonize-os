@@ -835,6 +835,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `2026-11-10-cidades-extras.sql`: Coluna `clients.cidades_extras text[] not null default '{}'` (outras cidades onde a cliente atende; Melhores datas deixa escolher, o Encaixe usa a mais perto). Não altera dado.
 - `2026-12-03-enderecos-atendimento.sql`: Colunas `clients.enderecos_extras` (jsonb) e `calendar_events.local_atendimento` (jsonb, onde vai ser a reserva); gatilho `trg_clients_enderecos_extras` (função `clients_enderecos_extras`); `convite_cadastro_abrir`/`convite_cadastro_receber` leem e gravam os endereços. Não altera dado existente.
 - `2026-12-03-profissao-cliente.sql`: Colunas `clients.profissao` e `clients.especialidade`; função `profissao_do_texto`; `convite_cadastro_abrir`/`convite_cadastro_receber` e `confirmar_cadastro_recebido` passam a ler e gravar a profissão; portal: `meu_cadastro()` e `atualizar_meu_cadastro`. Altera dado: preenche a profissão de quem veio do formulário Google e está sem.
+- `2026-12-05-pedidos-de-data-portal.sql`: Tabela `pedidos_data` (RLS: dono com `clientes` ou a própria cliente do portal; `trg_somente_leitura`), origem `portal` no check de `cliente_anotacoes`, coluna `calendar_events.taxa_comprovante_em`; funções `pedir_datas`, `cancelar_pedido_data` (portal), `responder_pedido_data` (dono), `minhas_reservas` e `informar_pagamento_taxa` (portal). Não altera dado existente.
 - `2026-12-04-conferir-extrato.sql`: Categorias "Caixinha" (entrada e saída, Harmonize e Pessoal, sistema) e "Lâminas (Laser Dream)" (entrada da Harmonize, comum); tabela `extrato_conferencias` (RLS por espaço, `trg_somente_leitura`); funções `pode_conferir_extrato` (interna), `conferir_extrato`, `desfazer_conferencia_extrato` e `lancar_do_extrato`. Não altera dado existente.
 - `2026-12-03-registro-conversa.sql`: Tabela `conversas_registro` (RLS clientes, `trg_somente_leitura`), origem `conversa` no check de `cliente_anotacoes`, funções `registrar_conversa` (registro, tarefas, anotação e movimentação) e `excluir_registro_conversa`. Não altera dado existente.
 - `2026-10-31-ajuste-de-saldo.sql`: Migration: ajuste de saldo (31/10/2026). Categorias de sistema "Ajuste de saldo" (entrada e saída, Harmonize e Pessoal) e as funções `saldo_do_caixa(p_scope)` (saldo com a regra das telas) e `ajustar_saldo(p_scope, p_saldo_real, p_observacao)`, que lança a diferença como um lançamento de ajuste. Não altera nem apaga dado existente.
@@ -923,7 +924,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 ## 1.2 Dicionário de dados e tabelas
 
-O banco tem **44 tabelas**, **11 views**, **6 tipos enumerados**, **153 funções** (nomes distintos), **70 gatilhos**, **98 políticas RLS** (tabelas e Storage), **4 pastas no Storage**, **3 segredos no Vault** e **3 rotinas no pg_cron**. Além do banco, o app guarda estado no navegador (localStorage, sessionStorage, Cache Storage) e em objetos de memória, listados no fim desta seção.
+O banco tem **45 tabelas**, **11 views**, **6 tipos enumerados**, **153 funções** (nomes distintos), **70 gatilhos**, **98 políticas RLS** (tabelas e Storage), **4 pastas no Storage**, **3 segredos no Vault** e **3 rotinas no pg_cron**. Além do banco, o app guarda estado no navegador (localStorage, sessionStorage, Cache Storage) e em objetos de memória, listados no fim desta seção.
 
 Convenções gerais:
 
@@ -1769,6 +1770,26 @@ Movimentos do extrato da conta (OFX do banco) já decididos na tela Conferir ext
 | `created_at` | `timestamptz` | Sim | `now()` | Quando. |
 
 Segurança: RLS ligada, política `extrato_conferencias_select` (SELECT, authenticated) por `has_module_permission('financeiro')` na Harmonize e `'pessoal'` no Pessoal; gatilho `trg_somente_leitura`.
+
+#### `pedidos_data`
+
+Pedidos de data feitos pela cliente no portal ("Quero alugar", migration `2026-12-05-pedidos-de-data-portal.sql`). Escrita só por `pedir_datas` e `cancelar_pedido_data` (cliente do portal em dia, `cliente_do_usuario()`) e `responder_pedido_data` (módulo `clientes`); `avisado_em` pela Edge Function `cadastro-cliente` (service_role). Lida por `app/(app)/agenda/pedidos/` e `app/(portal)/portal/datas/`.
+
+| Nome do campo | Tipo de dado | Obrigatório | Valor padrão | Descrição / finalidade |
+|---|---|---|---|---|
+| `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador. |
+| `client_id` | `uuid` | Sim | (sem padrão) | FK para `clients.id` (`on delete cascade`). Índice (`client_id`, `created_at desc`). |
+| `datas` | `date[]` | Sim | (sem padrão) | Datas pedidas, 1 a 6 (check), depois de hoje, até 6 meses, sem domingo (validado em `pedir_datas`). |
+| `observacao` | `text` | Não | (sem padrão) | Observação da cliente, até 300 caracteres. |
+| `status` | `text` | Sim | `'aberto'` | `aberto`, `respondido` ou `cancelado` (check). Índice parcial dos abertos. |
+| `resposta` | `text` | Não | (sem padrão) | `disponivel`, `outras_datas` ou `sem_vaga` (check): como o dono respondeu. |
+| `created_by` | `uuid` | Não | (sem padrão) | Login da cliente. |
+| `created_at` | `timestamptz` | Sim | `now()` | Quando pediu. |
+| `avisado_em` | `timestamptz` | Não | (sem padrão) | Quando o aviso saiu no celular do dono. |
+| `respondido_em` | `timestamptz` | Não | (sem padrão) | Quando o dono respondeu. |
+| `respondido_por` | `uuid` | Não | (sem padrão) | Quem respondeu. |
+
+Segurança: RLS ligada, política `pedidos_data_select` (SELECT, authenticated) por `has_module_permission('clientes') or client_id = cliente_do_usuario()`; gatilho `trg_somente_leitura`.
 
 #### `contas_pix`
 
@@ -4907,6 +4928,20 @@ Rotas: `/cadastro/[token]`, `/portal`, `/portal/[id]`, `/portal/novo`, `/portal/
 **Storage:** `PASTA_FOTOS`.
 
 **Tabelas e views tocadas:** `calendar_events` (R), `clients` (CRU), `convites_cadastro` (CR), `equipments` (R), `mentoring_events` (R), `movimentacoes` (C), `paciente_fotos` (CRUD), `pacientes` (CRUD), `planejamentos` (CRUD), `profiles` (CRU), `rentals` (R), `settings` (RU), `tasks` (R), `transactions` (R).
+
+### Pedidos de data, Minhas reservas e taxa pelo portal
+
+Rotas: `/portal/datas` (cliente), `/agenda/pedidos` (dono), `/agenda/pedidos/como-a-cliente-ve` (prévia).
+
+**O que faz (fluxo do usuário).** Com o recurso `datas-portal` liberado em Recursos em teste, a cliente toca em "Quero alugar" no topo do portal, marca até 6 datas (próximos 6 meses, sem domingo) e uma observação e envia (`pedir_datas`); a tela chama a Edge Function `cadastro-cliente` (`acao: pedido-datas`, com o login dela), que avisa o dono no celular e grava em `notificacoes`. O pedido vira anotação da cliente (origem `portal`), que o Encaixe lê como data pedida; cancelar (`cancelar_pedido_data`) grava "Desistiu ..." e tira as datas. O dono vê em `/agenda/pedidos` (aviso `pedidos-data` no Dashboard, urgente depois de 24 h) cada data com a situação (os dois HIPROs livres, só um, ocupada com quem, bloqueada), reserva dali (`ReservarHiproModal` com a cliente fixa e o HIPRO livre primeiro), abre Melhores datas e responde no WhatsApp com a mensagem pronta (está livre, ocupada com outras datas ou lista de espera), o que marca o pedido como respondido (`responder_pedido_data`; Reabrir volta para aberto). "Minhas reservas" (`minhas_reservas()`, também a próxima no início do portal): "Pré-reserva" enquanto a taxa está pendente, com o Pix copia e cola já com o valor da taxa (`lib/pix.ts`, BR Code estático com a chave padrão de Contas PIX) e a chave para copiar, e "Já paguei: enviar comprovante" (escolhe a imagem e compartilha no WhatsApp; `informar_pagamento_taxa` grava `taxa_comprovante_em` e a função `cadastro-cliente` (`acao: comprovante-taxa`) avisa o dono); "Reservado" quando a taxa está paga ou isenta, a reserva confirmada ou a locação criada. O dono vê o selo "Cliente diz que pagou: conferir" na Agenda e o aviso `taxa-comprovante` no Dashboard, e confirma a taxa como sempre.
+
+**Regras:** regras puras em `lib/pedidos-data.ts` e `lib/pix.ts` (testadas). A cliente nunca vê a agenda. Até 5 pedidos por dia por cliente. Aviso de taxa paga no máximo um a cada 10 minutos por reserva.
+
+**Arquivos:** `app/(portal)/portal/datas/page.tsx`, `app/(portal)/portal/page.tsx`, `app/(portal)/PortalTopo.tsx`, `app/(portal)/layout.tsx`, `app/(app)/agenda/pedidos/page.tsx`, `app/(app)/agenda/pedidos/PedidosDataClient.tsx`, `app/(app)/agenda/pedidos/como-a-cliente-ve/page.tsx`, `components/PedirDatas.tsx`, `components/MinhasReservas.tsx`, `components/PagarTaxaReserva.tsx`, `components/EscolherDatasInteresse.tsx`, `lib/pedidos-data.ts`, `lib/pix.ts`, `supabase/functions/cadastro-cliente/index.ts`.
+
+**Funções RPC chamadas:** `pedir_datas`, `cancelar_pedido_data`, `responder_pedido_data`, `minhas_reservas`, `informar_pagamento_taxa`, `contato_harmonize`.
+
+**Tabelas e views tocadas:** `pedidos_data` (CRU), `cliente_anotacoes` (C), `calendar_events` (RU), `contas_pix` (R), `settings` (R), `notificacoes` (C), `movimentacoes` (C).
 
 ### Assistente (IA) e Cérebro (insights)
 
