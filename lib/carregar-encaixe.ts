@@ -8,6 +8,8 @@ import { DEFAULT_PREFERENCIAS, type Preferencias } from "./preferencias";
 import { somarDias, ultimoDiaDoMes } from "./period";
 import { diasLivresAte } from "./plano-meta";
 import type { PessoaClassificada } from "./relacionamento";
+import { buscarTodas } from "./buscar-todas";
+import { interessesAnotados, type AnotacaoCrua } from "./interesse-anotacoes";
 
 /**
  * Dados do encaixe de datas livres: dias ocupados (HIPRO marcado ou bloqueio),
@@ -35,7 +37,7 @@ export async function carregarEncaixeCompleto(
   const enc = opcoes.encaixe ?? DEFAULT_PREFERENCIAS.encaixe;
   const ate = somarDias(opcoes.somenteDia && opcoes.somenteDia > hoje ? opcoes.somenteDia : hoje, enc.diasAFrente + 1);
   const de = somarDias(hoje, -1);
-  const [{ data: eventos, error: e1 }, { data: bloqueios, error: e2 }, pessoas, mapa] = await Promise.all([
+  const [{ data: eventos, error: e1 }, { data: bloqueios, error: e2 }, pessoas, mapa, anotacoes] = await Promise.all([
     supabase
       .from("calendar_events")
       .select("date_start, date_end, event_type, local_atendimento, clients(city)")
@@ -46,13 +48,27 @@ export async function carregarEncaixeCompleto(
     supabase.from("bloqueios_equipamento").select("data_inicio, data_fim").lte("data_inicio", ate).gte("data_fim", de),
     opcoes.pessoas ? Promise.resolve(opcoes.pessoas) : carregarRelacionamento(supabase, hoje),
     carregarMapaCidades(supabase),
+    // Interesse anotado (quem pediu uma data ou espera vaga): mensagens de campanha
+    // e avisos de indicação ficam fora, porque o texto é nosso, não dela.
+    buscarTodas<AnotacaoCrua>((a, b) =>
+      supabase
+        .from("cliente_anotacoes")
+        .select("client_id, texto, created_at")
+        .not("origem", "in", "(campanha,indicacao)")
+        .gte("created_at", `${somarDias(hoje, -120)}T00:00:00`)
+        .order("created_at")
+        .range(a, b)
+    ).catch((e) => {
+      throw new Error(`Não consegui ler as anotações para o encaixe: ${e instanceof Error ? e.message : e}`);
+    }),
   ]);
   if (e1 || e2) throw new Error(`Não consegui carregar a agenda para o encaixe: ${(e1 ?? e2)!.message}`);
 
-  const { ocupados, comCidade } = agendaDoEncaixe(((eventos ?? []) as any[]).map(comLocalDaReserva), bloqueios ?? [], de);
+  const { ocupados, comCidade, porHipro } = agendaDoEncaixe(((eventos ?? []) as any[]).map(comLocalDaReserva), bloqueios ?? [], de);
+  const interesses = interessesAnotados(anotacoes, hoje);
 
   const cidadeBase = opcoes.incluirBase ? enc.cidadeBase : null;
-  const lista = oportunidadesDeEncaixe({ hoje, ocupados, eventos: comCidade, pessoas, somenteDia: opcoes.somenteDia, diasAFrente: enc.diasAFrente, raioKm: enc.raioKm, mapa, cidadeBase });
+  const lista = oportunidadesDeEncaixe({ hoje, ocupados, eventos: comCidade, pessoas, somenteDia: opcoes.somenteDia, diasAFrente: enc.diasAFrente, raioKm: enc.raioKm, mapa, cidadeBase, interesses, porHipro });
   const baseValida = !!cidadeBase?.trim() && !!coordenadasDaCidade(cidadeBase, mapa);
   const semReferencia =
     opcoes.incluirBase && !baseValida && !opcoes.somenteDia

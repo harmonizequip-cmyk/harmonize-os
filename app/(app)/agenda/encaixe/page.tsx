@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, House, MapPin, MessageCircle } from "lucide-react";
+import { CalendarCheck, House, MapPin, MessageCircle, StickyNote } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { hojeLocal } from "@/lib/period";
 import { carregarRelacionamento } from "@/lib/carregar-relacionamento";
@@ -46,12 +46,18 @@ export default async function EncaixePage(props: { searchParams: Promise<{ data?
     erro = e instanceof Error ? e.message : "Não consegui montar o encaixe.";
   }
   const totalPessoas = lista.reduce((s, o) => s + o.candidatas.length, 0);
+  const soUmHipro = somenteDia ? lista[0]?.hiproLivre : undefined;
+  const nomeHipro = (h: string) => (h === "hipro_1" ? "HIPRO 1" : "HIPRO 2");
 
   return (
     <div className="space-y-4">
       <HeroTela
         etiqueta="Agenda · encaixe"
-        rotulo={somenteDia ? `Data livre: ${dataLonga(somenteDia)}` : "Oferecer datas livres"}
+        rotulo={
+          somenteDia
+            ? `${soUmHipro ? `${nomeHipro(soUmHipro)} livre` : "Data livre"}: ${dataLonga(somenteDia)}`
+            : "Oferecer datas livres"
+        }
         valor={somenteDia ? totalPessoas : lista.length}
         apoio={
           somenteDia
@@ -71,8 +77,9 @@ export default async function EncaixePage(props: { searchParams: Promise<{ data?
         <div className="cartao p-5 text-sm text-neutral-600">
           {somenteDia ? (
             <>
-              Nada para encaixar em {dataLonga(somenteDia)}. Pode ser que o dia não esteja livre nos dois HIPROs, que você não
-              tenha atendimento no dia anterior nem no seguinte, ou que ninguém sem reserva more a até {RAIO_KM} km.
+              Nada para encaixar em {dataLonga(somenteDia)}. Pode ser que os dois HIPROs estejam ocupados, que você não tenha
+              atendimento no dia anterior nem no seguinte, ou que ninguém sem reserva more a até {RAIO_KM} km. Quem pediu esta
+              data numa anotação aparece aqui mesmo longe.
             </>
           ) : (
             <>Nenhuma data livre nos próximos {encaixe.diasAFrente} dias com alguém por perto.</>
@@ -94,7 +101,9 @@ export default async function EncaixePage(props: { searchParams: Promise<{ data?
             <div className="min-w-0 flex-1">
               <p className="text-base font-bold capitalize text-neutral-900">{dataLonga(o.data)}</p>
               <p className="text-xs text-neutral-500">
-                {o.origem === "base" ? (
+                {o.origem === "pedido" ? (
+                  <>Sem atendimento perto, mas alguém pediu esta data</>
+                ) : o.origem === "base" ? (
                   <>Sem atendimento perto: saindo de {o.ancoras[0]?.cidade}</>
                 ) : (
                   <>
@@ -105,6 +114,9 @@ export default async function EncaixePage(props: { searchParams: Promise<{ data?
                   </>
                 )}
               </p>
+              {o.hiproLivre && (
+                <p className="mt-1 text-xs font-semibold text-amber-700">Só o {nomeHipro(o.hiproLivre)} está livre neste dia</p>
+              )}
             </div>
             <Link href={`/agenda?date=${o.data}`} className="whitespace-nowrap text-xs font-semibold text-brand-teal-dark">
               Abrir dia
@@ -123,11 +135,27 @@ export default async function EncaixePage(props: { searchParams: Promise<{ data?
                     </p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-neutral-500">
                       <span className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-bold ${classe.cor}`}>{classe.rotulo}</span>
+                      {c.pediuData && (
+                        <span className="rounded-full bg-teal-600 px-1.5 py-0.5 text-[10.5px] font-bold text-white">Pediu esta data</span>
+                      )}
+                      {!c.pediuData && c.interesse && (
+                        <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-800">Interesse anotado</span>
+                      )}
                       <span>
-                        {c.cidadeDela ?? c.pessoa.cidade} · ~{Math.round(c.km)} km de {c.perto}
+                        {c.km !== null
+                          ? `${c.cidadeDela ?? c.pessoa.cidade} · ~${Math.round(c.km)} km de ${c.perto}`
+                          : (c.pessoa.cidade ?? "sem cidade no cadastro")}
                       </span>
                       {c.pessoa.devida && <span className="font-semibold text-amber-600">hora de conversar</span>}
                     </p>
+                    {c.interesse && (
+                      <p className="mt-1 flex items-start gap-1 text-[11.5px] italic text-neutral-600">
+                        <StickyNote size={12} className="mt-0.5 flex-shrink-0 text-amber-600" />
+                        <span className="line-clamp-2">
+                          {new Date(c.interesse.em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })}: {c.interesse.texto}
+                        </span>
+                      </p>
+                    )}
                   </div>
                   {zap ? (
                     <a
@@ -157,7 +185,7 @@ export default async function EncaixePage(props: { searchParams: Promise<{ data?
           </ul>
           {o.candidatas.length > POR_DATA && (
             <p className="mt-1 text-xs text-neutral-400">
-              Mostrando as {POR_DATA} primeiras de {o.candidatas.length}, por prioridade.
+              Mostrando as {POR_DATA} primeiras de {o.candidatas.length}: quem pediu a data e quem tem interesse anotado vêm antes.
             </p>
           )}
         </section>

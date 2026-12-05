@@ -720,7 +720,8 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       locacoes: locMes,
       reservadas: preMes,
       diasLivres,
-      datasComGente: encaixes.map((o) => ({ data: o.data, pessoas: o.candidatas.length })),
+      // Dia com só um HIPRO livre não é dia livre do plano (regra dos dois HIPROs).
+      datasComGente: encaixes.filter((o) => !o.hiproLivre).map((o) => ({ data: o.data, pessoas: o.candidatas.length })),
       paraChamar,
     });
   } catch {
@@ -733,7 +734,12 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       texto: `${encaixes.length} ${encaixes.length === 1 ? "data livre para encaixar" : "datas livres para encaixar"} perto de onde você vai estar`,
       detalhe: encaixes
         .slice(0, 2)
-        .map((o) => `${o.data.slice(8, 10)}/${o.data.slice(5, 7)} perto de ${o.ancoras[0].cidade} (${o.candidatas.length})`)
+        .map((o) => {
+          const dia = `${o.data.slice(8, 10)}/${o.data.slice(5, 7)}`;
+          const pediu = o.candidatas.find((c) => c.pediuData);
+          if (pediu) return `${dia}: ${pediu.pessoa.displayName || pediu.pessoa.nome} pediu esta data`;
+          return `${dia} perto de ${o.ancoras[0]?.cidade ?? "você"} (${o.candidatas.length})`;
+        })
         .join(" · "),
       href: encaixes.length === 1 ? `/agenda/encaixe?data=${encaixes[0].data}` : "/agenda/encaixe",
       nivel: "info",

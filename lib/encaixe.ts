@@ -10,6 +10,7 @@ import { diasDoPeriodo, somarDias } from "./period";
 import type { PessoaClassificada } from "./relacionamento";
 import { renderizarModelo, type ModelosMensagem } from "./mensagens-modelos";
 import { variaveisDaPessoa } from "./saudacao";
+import type { InteresseAnotado } from "./interesse-anotacoes";
 
 export const RAIO_KM = 150;
 export const DIAS_A_FRENTE = 30;
@@ -27,9 +28,14 @@ export interface Ancora {
 
 export interface Candidata {
   pessoa: PessoaClassificada;
-  km: number;
-  /** Cidade de referência (onde ele vai estar) mais perto dela. */
+  /** Nulo quando ela entrou só por ter pedido a data (sem cidade conhecida ou sem atendimento ao redor). */
+  km: number | null;
+  /** Cidade de referência (onde ele vai estar) mais perto dela; vazio quando `km` é nulo. */
   perto: string;
+  /** Interesse anotado (anotação que fala de data ou de vontade de alugar). */
+  interesse?: InteresseAnotado;
+  /** Uma anotação dela pede exatamente esta data. */
+  pediuData?: boolean;
   /** Cidade dela usada na conta (a principal ou uma das extras, a mais perto). */
   cidadeDela?: string | null;
 }
@@ -38,8 +44,18 @@ export interface Oportunidade {
   data: string;
   ancoras: Ancora[];
   candidatas: Candidata[];
-  /** "atendimento": colada a um atendimento; "base": dia sem atendimento perto, medido da cidade base. */
-  origem?: "atendimento" | "base";
+  /** "atendimento": colada a um atendimento; "base": dia sem atendimento perto, medido da cidade base; "pedido": só quem pediu a data. */
+  origem?: "atendimento" | "base" | "pedido";
+  /** Preenchido quando só um HIPRO está livre no dia (o outro tem atendimento). */
+  hiproLivre?: "hipro_1" | "hipro_2";
+}
+
+/** Dias ocupados por aparelho, para achar o dia em que só um HIPRO está livre. */
+export interface OcupacaoPorHipro {
+  hipro_1: Set<string>;
+  hipro_2: Set<string>;
+  /** Dias com bloqueio (qualquer aparelho: conta como os dois ocupados). */
+  bloqueados: Set<string>;
 }
 
 function cobre(e: EventoComCidade, dia: string) {
@@ -91,25 +107,35 @@ export function agendaDoEncaixe(
   eventos: { date_start: string; date_end: string | null; event_type: string | null; clients?: unknown }[],
   bloqueios: { data_inicio: string; data_fim: string }[],
   de: string
-): { ocupados: Set<string>; comCidade: EventoComCidade[] } {
+): { ocupados: Set<string>; comCidade: EventoComCidade[]; porHipro: OcupacaoPorHipro } {
   const ocupados = new Set<string>();
   const comCidade: EventoComCidade[] = [];
+  const porHipro: OcupacaoPorHipro = { hipro_1: new Set(), hipro_2: new Set(), bloqueados: new Set() };
   for (const e of eventos) {
     const fim = e.date_end ?? e.date_start;
     if (fim < de) continue;
-    if (e.event_type === "hipro_1" || e.event_type === "hipro_2") for (const d of diasDoPeriodo(e.date_start, fim)) ocupados.add(d);
+    if (e.event_type === "hipro_1" || e.event_type === "hipro_2")
+      for (const d of diasDoPeriodo(e.date_start, fim)) {
+        ocupados.add(d);
+        porHipro[e.event_type].add(d);
+      }
     const cli = (Array.isArray(e.clients) ? e.clients[0] : e.clients) as { city?: string | null } | null | undefined;
     comCidade.push({ data: e.date_start, ate: e.date_end, cidade: cli?.city ?? null });
   }
-  for (const b of bloqueios) for (const d of diasDoPeriodo(b.data_inicio, b.data_fim, 400)) ocupados.add(d);
-  return { ocupados, comCidade };
+  for (const b of bloqueios)
+    for (const d of diasDoPeriodo(b.data_inicio, b.data_fim, 400)) {
+      ocupados.add(d);
+      porHipro.bloqueados.add(d);
+    }
+  return { ocupados, comCidade, porHipro };
 }
 
 export function candidatasPerto(
   ancoras: Ancora[],
   pessoas: PessoaClassificada[],
   raioKm = RAIO_KM,
-  mapa?: Readonly<MapaCidades>
+  mapa?: Readonly<MapaCidades>,
+  interesses?: ReadonlyMap<string, InteresseAnotado>
 ): Candidata[] {
   const pontos = ancoras.flatMap((a) => {
     const c = coordenadasDaCidade(a.cidade, mapa);
@@ -125,17 +151,36 @@ export function candidatasPerto(
       if (!c) continue;
       for (const { a, c: ca } of pontos) {
         const km = distanciaKm(c, ca);
-        if (km <= raioKm && (!melhor || km < melhor.km)) melhor = { pessoa: p, km, perto: a.cidade, cidadeDela };
+        if (km <= raioKm && (!melhor || km < (melhor.km ?? Infinity))) melhor = { pessoa: p, km, perto: a.cidade, cidadeDela };
       }
     }
-    if (melhor) lista.push(melhor);
+    if (melhor) {
+      const interesse = interesses?.get(p.id);
+      lista.push(interesse ? { ...melhor, interesse } : melhor);
+    }
   }
   return lista.sort(
     (x, y) =>
+      Number(!!y.interesse) - Number(!!x.interesse) ||
       Number(y.pessoa.devida) - Number(x.pessoa.devida) ||
       y.pessoa.prioridade - x.pessoa.prioridade ||
-      x.km - y.km
+      (x.km ?? 0) - (y.km ?? 0)
   );
+}
+
+/** Dia com só um HIPRO livre (o outro com atendimento), sem bloqueio, depois de hoje e fora domingo. */
+export function hiproLivreNoDia(dia: string, hoje: string, porHipro: OcupacaoPorHipro): "hipro_1" | "hipro_2" | null {
+  if (dia <= hoje || new Date(`${dia}T12:00:00`).getDay() === 0 || porHipro.bloqueados.has(dia)) return null;
+  const h1 = porHipro.hipro_1.has(dia);
+  const h2 = porHipro.hipro_2.has(dia);
+  if (h1 === h2) return null;
+  return h1 ? "hipro_2" : "hipro_1";
+}
+
+/** Quem pediu exatamente esta data numa anotação (sem reserva nesse dia, fora desqualificado). */
+export function pediramADataNoDia(dia: string, pessoas: PessoaClassificada[], interesses?: ReadonlyMap<string, InteresseAnotado>): PessoaClassificada[] {
+  if (!interesses) return [];
+  return pessoas.filter((p) => p.stage !== "desqualificado" && p.proximaReserva !== dia && interesses.get(p.id)?.datas.includes(dia));
 }
 
 /**
@@ -157,24 +202,47 @@ export function oportunidadesDeEncaixe(params: {
    * atendimento ao redor também entra, medido a partir dela (origem "base").
    */
   cidadeBase?: string | null;
+  /** Interesse anotado por pessoa: quem pediu a data vem primeiro, mesmo longe. */
+  interesses?: ReadonlyMap<string, InteresseAnotado>;
+  /**
+   * Ocupação por aparelho. Com ela, o dia com só um HIPRO livre também entra:
+   * sempre no `somenteDia` (veio de um cancelamento) e, na lista geral, só
+   * quando alguém pediu aquela data numa anotação.
+   */
+  porHipro?: OcupacaoPorHipro;
 }): Oportunidade[] {
-  const { hoje, ocupados, eventos, pessoas, somenteDia, diasAFrente = DIAS_A_FRENTE, raioKm = RAIO_KM, mapa } = params;
+  const { hoje, ocupados, eventos, pessoas, somenteDia, diasAFrente = DIAS_A_FRENTE, raioKm = RAIO_KM, mapa, interesses, porHipro } = params;
   const base = params.cidadeBase?.trim() && coordenadasDaCidade(params.cidadeBase, mapa) ? params.cidadeBase.trim() : null;
   const dias: string[] = [];
   if (somenteDia) dias.push(somenteDia);
   else for (let i = 1; i <= diasAFrente; i++) dias.push(somarDias(hoje, i));
   const lista: Oportunidade[] = [];
   for (const dia of dias) {
-    if (!ehDiaLivre(dia, hoje, ocupados)) continue;
+    const pediram = pediramADataNoDia(dia, pessoas, interesses);
+    let hiproLivre: Oportunidade["hiproLivre"];
+    if (!ehDiaLivre(dia, hoje, ocupados)) {
+      const um = porHipro ? hiproLivreNoDia(dia, hoje, porHipro) : null;
+      if (!um || (dia !== somenteDia && pediram.length === 0)) continue;
+      hiproLivre = um;
+    }
     let ancoras = ancorasDoDia(dia, eventos, mapa);
     let origem: Oportunidade["origem"] = "atendimento";
     if (ancoras.length === 0) {
-      if (!base) continue;
-      ancoras = [{ dia, cidade: base }];
-      origem = "base";
+      if (base) {
+        ancoras = [{ dia, cidade: base }];
+        origem = "base";
+      } else if (pediram.length > 0) origem = "pedido";
+      else continue;
     }
-    const candidatas = candidatasPerto(ancoras, pessoas, raioKm, mapa);
-    if (candidatas.length > 0) lista.push({ data: dia, ancoras, candidatas, origem });
+    const pertoDela = candidatasPerto(ancoras, pessoas, raioKm, mapa, interesses);
+    const idsPediram = new Set(pediram.map((p) => p.id));
+    // Quem pediu a data vem primeiro, com a distância quando dá para medir (sem limite de raio).
+    const pedidas: Candidata[] = pediram.map((p) => {
+      const medida = pertoDela.find((c) => c.pessoa.id === p.id) ?? candidatasPerto(ancoras, [{ ...p, proximaReserva: null }], Infinity, mapa)[0];
+      return { pessoa: p, km: medida?.km ?? null, perto: medida?.perto ?? "", cidadeDela: medida?.cidadeDela, interesse: interesses!.get(p.id), pediuData: true };
+    });
+    const candidatas = [...pedidas, ...pertoDela.filter((c) => !idsPediram.has(c.pessoa.id))];
+    if (candidatas.length > 0) lista.push({ data: dia, ancoras, candidatas, origem, ...(hiproLivre ? { hiproLivre } : {}) });
   }
   return lista;
 }
