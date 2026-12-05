@@ -316,14 +316,19 @@ export function planejarImportacao(
     }
   }
 
-  // Parcelas que ainda faltam: depois da parcela do mês, uma por fatura, pulando as
-  // que já vieram no arquivo (antecipadas).
+  // Parcelas que ainda faltam, uma por fatura. Parcelas seguidas no arquivo (3/5 e 4/5)
+  // contam pela maior. Parcela solta mais adiante (7/12 com 10/12) é antecipação, e o
+  // Nubank antecipa sempre as últimas: a 11 e a 12 já foram pagas antes e faltam só a 8
+  // e a 9 (casos reais do cartão pessoal, 05/12/2026).
   for (const [grupo, l] of daVez) {
-    const { k, n } = l.parcela!;
+    const { n } = l.parcela!;
     const vieram = noArquivo.get(grupo)!;
+    let k = l.parcela!.k;
+    while (vieram.has(k + 1)) k++;
+    const soltas = [...vieram].filter((j) => j > k);
+    const ate = soltas.length ? Math.min(...soltas) - 1 : n;
     let meses = 0;
-    for (let j = k + 1; j <= n; j++) {
-      if (vieram.has(j)) continue;
+    for (let j = k + 1; j <= ate; j++) {
       meses++;
       itens.push({
         chave: `${l.fitid}|p${j}/${n}`,
