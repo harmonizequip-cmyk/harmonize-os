@@ -398,6 +398,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 - `AcessoPlanejadorCard.tsx`: Acesso da cliente ao Planejador (portal). Dois caminhos: mandar o link do formulário (/cadastro/<token>), em que ela mesma completa o cadastro e cria a senha, e depois tocar em "Liberar acesso"; ou o formulário feito aqui uma vez por cliente. Completa o cadastro (e-mail, WhatsApp, endereço), cria o login com senha inicial e libera pelo liberar_acesso_planejador. Ela entra no mesmo endereço do sistema e cai direto no Planejador dela (/portal).
 - `AjustarSaldoLink.tsx`: Link "Ajustar" do cartão Saldo em caixa do Dashboard; leva a `/financeiro?acao=ajustar-saldo` e some no acesso só de visualização.
+- `ConferirExtrato.tsx`: Tela "Conferir extrato" (`/financeiro/conferir` e `/pessoal/conferir`): lê o OFX do extrato da conta (`lerExtratoOfx`), busca os lançamentos do período e as conferências (`extrato_conferencias`), compara (`compararExtrato`) e mostra abas Faltam no app (grupos com categoria sugerida, Lançar por `lancar_do_extrato`, pagamento de fatura por `pagar_fatura_cartao`, Ignorar), Parecidos ("É o mesmo" por `conferir_extrato`), Só no app, Batem e Já conferidos (Desfazer). Cartão "Caixinhas" com o saldo e "Informar saldo" (`preferencias.caixinhas`).
 - `AjustarSaldoModal.tsx`: Janela "Ajustar saldo" (Harmonize ou Pessoal): mostra o saldo no app, lê o saldo real (`lerSaldoInformado`), mostra a prévia do ajuste e chama a RPC `ajustar_saldo`. Abre por portal no `<body>`.
 - `AcessoVisualizacaoCard.tsx`: Acesso só de visualização (ex.: esposa do dono): cria o login com e-mail e senha e libera o perfil marcado somente_leitura. Ela vê tudo, menos Configurações, e o banco recusa qualquer alteração vinda dela.
 - `AgendamentosDoCliente.tsx`: Uma linha por agendamento do cliente, já com o rótulo de situação resolvido pelo banco. A função agendamentos_do_cliente é quem combina os dois eixos (status da locação e marca de confirmado) num rótulo só, de propósito: se cada tela recombinasse por conta própria, uma hora duas telas mostrariam situações diferentes para o mesmo agendamento. Desde a Leva C3a há um terceiro eixo, o dinheiro, e ele é independente da situação: locação realizada pode estar paga ou não, e é só quando alguém marca o pagamento que o lançamento financeiro nasce.
@@ -538,7 +539,9 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `anotacoes.test.ts`: Testes automatizados (Vitest) das regras de `lib/anotacoes.ts`.
 - `anotacoes.ts`: Origem de cada anotação da cliente (tabela cliente_anotacoes). 'campanha' nasce só das funções do banco registrar_envio_campanha e desfazer_envio_campanha (migration 2026-10-26-campanha-registra-anotacao.sql).
 - `aplicador.test.ts`: Testes automatizados (Vitest) das regras de `lib/aplicador.ts`.
-- `ajuste-saldo.ts`: Ajuste de saldo: `ehAjusteDeSaldo`, `ehForaDoResultado` (empréstimo, devolução e ajuste ficam fora do resultado), `somarSaldo`, `lerSaldoInformado`, `previaAjuste` e `faltaSqlDoAjuste`. Testado em `ajuste-saldo.test.ts`.
+- `conferir-extrato.ts`: Conferir extrato da conta: `lerExtratoOfx`, `contraparte`, `descricaoSugerida`, `sugestaoDe` (caixinha, fatura, retirada, lâminas), `categoriaSugerida`, `compararExtrato`, `quaseIgual`, `agruparFaltas`, `refDoPagamento`, `saldoCaixinha`. Testado em `conferir-extrato.test.ts`.
+- `carregar-conferir-extrato.ts`: Carga da tela Conferir extrato (categorias, cartões, nome do dono, conta PIX padrão, saldo do app, caixinhas, se falta o SQL).
+- `ajuste-saldo.ts`: Ajuste de saldo: `ehAjusteDeSaldo`, `ehCaixinha`, `ehForaDoResultado` (empréstimo, devolução, ajuste e caixinha ficam fora do resultado), `somarSaldo`, `lerSaldoInformado`, `previaAjuste` e `faltaSqlDoAjuste`. Testado em `ajuste-saldo.test.ts`.
 - `aplicador.ts`: Garantia do aplicador do HIPRO (o fabricante garante até um número de disparos): quanto já foi usado. Passar da garantia não para o aplicador, só tira a cobertura.
 - `arte-divulgacao.test.ts`: Testes automatizados (Vitest) das regras de `lib/arte-divulgacao.ts`.
 - `arte-divulgacao.ts`: ARTE PARA A CLIENTE DIVULGAR O DIA DO HIPRO A cliente posta no status do WhatsApp e no Instagram para encher a agenda do dia (mais pacientes = mais disparos = locação maior). Não leva a marca da Harmonize: quem divulga é a clínica. Textos editáveis na tela.
@@ -829,6 +832,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `2026-11-10-cidades-extras.sql`: Coluna `clients.cidades_extras text[] not null default '{}'` (outras cidades onde a cliente atende; Melhores datas deixa escolher, o Encaixe usa a mais perto). Não altera dado.
 - `2026-12-03-enderecos-atendimento.sql`: Colunas `clients.enderecos_extras` (jsonb) e `calendar_events.local_atendimento` (jsonb, onde vai ser a reserva); gatilho `trg_clients_enderecos_extras` (função `clients_enderecos_extras`); `convite_cadastro_abrir`/`convite_cadastro_receber` leem e gravam os endereços. Não altera dado existente.
 - `2026-12-03-profissao-cliente.sql`: Colunas `clients.profissao` e `clients.especialidade`; função `profissao_do_texto`; `convite_cadastro_abrir`/`convite_cadastro_receber` e `confirmar_cadastro_recebido` passam a ler e gravar a profissão; portal: `meu_cadastro()` e `atualizar_meu_cadastro`. Altera dado: preenche a profissão de quem veio do formulário Google e está sem.
+- `2026-12-04-conferir-extrato.sql`: Categorias "Caixinha" (entrada e saída, Harmonize e Pessoal, sistema) e "Lâminas (Laser Dream)" (entrada da Harmonize, comum); tabela `extrato_conferencias` (RLS por espaço, `trg_somente_leitura`); funções `pode_conferir_extrato` (interna), `conferir_extrato`, `desfazer_conferencia_extrato` e `lancar_do_extrato`. Não altera dado existente.
 - `2026-12-03-registro-conversa.sql`: Tabela `conversas_registro` (RLS clientes, `trg_somente_leitura`), origem `conversa` no check de `cliente_anotacoes`, funções `registrar_conversa` (registro, tarefas, anotação e movimentação) e `excluir_registro_conversa`. Não altera dado existente.
 - `2026-10-31-ajuste-de-saldo.sql`: Migration: ajuste de saldo (31/10/2026). Categorias de sistema "Ajuste de saldo" (entrada e saída, Harmonize e Pessoal) e as funções `saldo_do_caixa(p_scope)` (saldo com a regra das telas) e `ajustar_saldo(p_scope, p_saldo_real, p_observacao)`, que lança a diferença como um lançamento de ajuste. Não altera nem apaga dado existente.
 - `2026-11-01-manutencao-equipamento.sql`: Migration: manutenção do HIPRO com lembretes (01/11/2026, e-book do HIPRO, capítulo 26). Tabela `manutencoes_equipamento` (hoje só `troca_agua`, a cada 15 dias; check de tipo extensível), RLS (leitura com `equipamentos`, `agenda` ou `dashboard`), gatilho `trg_somente_leitura`, funções `registrar_manutencao_equipamento`, `excluir_manutencao_equipamento` e `rotulo_manutencao_equipamento`. Idempotente; não altera nem apaga dado existente.
@@ -916,7 +920,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 ## 1.2 Dicionário de dados e tabelas
 
-O banco tem **43 tabelas**, **11 views**, **6 tipos enumerados**, **153 funções** (nomes distintos), **70 gatilhos**, **98 políticas RLS** (tabelas e Storage), **4 pastas no Storage**, **3 segredos no Vault** e **3 rotinas no pg_cron**. Além do banco, o app guarda estado no navegador (localStorage, sessionStorage, Cache Storage) e em objetos de memória, listados no fim desta seção.
+O banco tem **44 tabelas**, **11 views**, **6 tipos enumerados**, **153 funções** (nomes distintos), **70 gatilhos**, **98 políticas RLS** (tabelas e Storage), **4 pastas no Storage**, **3 segredos no Vault** e **3 rotinas no pg_cron**. Além do banco, o app guarda estado no navegador (localStorage, sessionStorage, Cache Storage) e em objetos de memória, listados no fim desta seção.
 
 Convenções gerais:
 
@@ -1743,6 +1747,25 @@ Respostas das perguntas depois da conversa (migration `2026-12-03-registro-conve
 | `created_at` | `timestamptz` | Sim | `now()` | Quando. Índices por cliente e data e por data. |
 
 Segurança: RLS ligada, política `conversas_registro_select` (SELECT, authenticated) por `has_module_permission('clientes')`; gatilho `trg_somente_leitura`.
+
+#### `extrato_conferencias`
+
+Movimentos do extrato da conta (OFX do banco) já decididos na tela Conferir extrato (migration `2026-12-04-conferir-extrato.sql`). Escrita só por `conferir_extrato`, `desfazer_conferencia_extrato` e `lancar_do_extrato` (Harmonize com `financeiro`, Pessoal com `pessoal`; `pode_conferir_extrato`, só service_role). Lida por `components/ConferirExtrato.tsx`.
+
+| Nome do campo | Tipo de dado | Obrigatório | Valor padrão | Descrição / finalidade |
+|---|---|---|---|---|
+| `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador. |
+| `scope` | `scope_type` | Sim | (sem padrão) | `harmonize` ou `pessoal`. |
+| `fitid` | `text` | Sim | (sem padrão) | Código do movimento no banco (FITID do OFX), 1 a 200 caracteres; único por espaço (`scope`, `fitid`). Com sufixo `\|2` prende o segundo lançamento quando um movimento é a soma de dois. |
+| `data` | `date` | Sim | (sem padrão) | Data do movimento no banco. Índice (`scope`, `data`). |
+| `valor` | `numeric(12,2)` | Sim | (sem padrão) | Valor com sinal (entrada positiva). |
+| `memo` | `text` | Não | (sem padrão) | Descrição do banco, até 300 caracteres. |
+| `decisao` | `text` | Sim | (sem padrão) | `lancado` (criado pela conferência), `ja_estava` (era o lançamento existente) ou `ignorado` (check). |
+| `transaction_id` | `uuid` | Não | (sem padrão) | FK para `transactions.id` (`on delete set null`): o lançamento ligado. Índice. |
+| `created_by` | `uuid` | Não | `auth.uid()` | Quem decidiu. |
+| `created_at` | `timestamptz` | Sim | `now()` | Quando. |
+
+Segurança: RLS ligada, política `extrato_conferencias_select` (SELECT, authenticated) por `has_module_permission('financeiro')` na Harmonize e `'pessoal'` no Pessoal; gatilho `trg_somente_leitura`.
 
 #### `contas_pix`
 
@@ -4698,7 +4721,7 @@ Rotas: `/campanhas`, `/campanhas/[id]`, `/campanhas/nova`.
 
 ### Financeiro (lançamentos), Cartões e Empréstimos
 
-Rotas: `/financeiro`, `/financeiro/cartoes`, `/financeiro/emprestimos`.
+Rotas: `/financeiro`, `/financeiro/cartoes`, `/financeiro/emprestimos`, `/financeiro/conferir`.
 
 **O que faz (fluxo do usuário).** Lançamentos do caixa da Harmonize (`transactions` com `scope = 'harmonize'`) com saldo de sempre, entradas, saídas e resultado do período, filtros, gráficos e exportação. "Novo lançamento" (`NovoLancamentoModal`) registra entrada ou saída, compra no cartão (`registrar_compra_cartao`, parcelas), empréstimo para a Laser Dream (`registrar_emprestimo`), despesa por voz (`interpretarDespesa`) e a caixinha "Conta pessoal". `?lancamento=<id>` abre a edição (`EditarLancamentoModal`). Cartões: faturas, movimentos, pagar fatura (`pagar_fatura_cartao`), importar fatura OFX/CSV do Nubank (`importar_compras_cartao`) e desfazer importação (`desfazer_importacao_cartao`). Empréstimos: saldo por devedor, edição (`editar_emprestimo`) e remoção (`remover_emprestimo`); linhas vindas do cartão levam o selo "cartão" e abrem a fatura. Compra no cartão da Harmonize que é da Laser Dream vira empréstimo em Cartões (`marcar_compra_emprestimo`/`desmarcar_compra_emprestimo`), uma linha por parcela no mês do vencimento da fatura.
 
@@ -4708,6 +4731,7 @@ Rotas: `/financeiro`, `/financeiro/cartoes`, `/financeiro/emprestimos`.
 - Saída "Retiradas" no caixa cria sozinha a entrada "Retirada da Harmonize" no Pessoal (gatilho `espelhar_retirada`).
 - Lançamento com `payment_method = 'permuta'` fica fora do saldo do caixa (`foraDoSaldo`) mas conta no resultado.
 - Ajustar saldo (`ajustar_saldo`): lança a diferença entre o saldo do app e o real na categoria de sistema "Ajuste de saldo", que conta no saldo e fica fora de Entradas, Saídas, Resultado, gráficos, relatórios por categoria, "Tudo que saiu da conta" e Pessoal (`ehForaDoResultado`). Não é empréstimo. Não aparece para escolher (`paraEscolha`) e se apaga pelo caminho normal (`delete_record_forever`).
+- Conferir extrato (`/financeiro/conferir`, `/pessoal/conferir`; botão ao lado do Ajustar saldo): o OFX do extrato da conta é comparado com os lançamentos do período (±5 dias; fora compra no cartão, permuta, dinheiro, ajuste de saldo e, na Harmonize, Pix recebido em conta PIX que não é a padrão). Bate = mesmo valor e sentido até 3 dias; parecido = até R$ 1 ou 1%, ou dois lançamentos que somam o movimento; o dono confirma. Sugestões: Aplicação/Resgate RDB = Caixinha; "Pagamento de fatura" = pagar fatura do cartão; na Harmonize, Pix enviado para o nome do dono ou para a Nu Pagamentos = Retiradas (espelha no Pessoal) e Pix recebido de até R$ 10 = "Lâminas (Laser Dream)", lançados juntos num lançamento só. Regras em `lib/conferir-extrato.ts` (testadas). Caixinha mexe no saldo e fica fora do resultado (`ehForaDoResultado`); saldo das caixinhas = base informada (`preferencias.caixinhas`) + guardado - tirado.
 - Lançamento manual de receita esconde as categorias Locação e Mentoria. Categoria arquivada some da escolha (`paraEscolha`).
 - Importar a mesma fatura de novo não duplica (chave `transactions.importacao_chave`, única por cartão); parcela antecipada pelo banco é movida para a fatura anterior.
 - `?importar=1` na tela Cartões (vindo do balão ou do aviso do Dashboard) já abre o Importar fatura do cartão de `?cartao=`, e o parâmetro sai do endereço para não reabrir ao recarregar.

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { ehCategoriaDeEmprestimo } from "@/lib/emprestimos";
-import { ehAjusteDeSaldo, ehForaDoResultado } from "@/lib/ajuste-saldo";
+import { ehAjusteDeSaldo, ehCaixinha, ehForaDoResultado } from "@/lib/ajuste-saldo";
 import AjustarSaldoModal from "@/components/AjustarSaldoModal";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Periodo } from "@/lib/period";
@@ -180,6 +180,8 @@ export default function FinanceiroClient({
         ajustes += (t.type === "entrada" ? 1 : -1) * Number(t.amount);
         continue;
       }
+      // Caixinha do banco: dinheiro guardado ou tirado, não é receita nem despesa.
+      if (ehCaixinha(t.categories?.name)) continue;
       // Empréstimo a terceiros e devolução: caixa, não resultado.
       if (ehCategoriaDeEmprestimo(t.categories?.name)) {
         if (t.type === "entrada") devolvido += Number(t.amount);
@@ -359,13 +361,21 @@ export default function FinanceiroClient({
             <p className="text-[11px] text-neutral-400">Tudo que entrou menos tudo que saiu, desde o primeiro lançamento.</p>
           </div>
           {!somenteLeitura && (
-            <button
-              type="button"
-              onClick={() => setAjustando(true)}
-              className="whitespace-nowrap rounded-xl border border-neutral-300 px-3 py-2 text-xs font-medium text-neutral-700"
-            >
-              Ajustar saldo
-            </button>
+            <div className="flex flex-col gap-2">
+              <Link
+                href="/financeiro/conferir"
+                className="whitespace-nowrap rounded-xl bg-neutral-900 px-3 py-2 text-center text-xs font-medium text-white"
+              >
+                Conferir extrato
+              </Link>
+              <button
+                type="button"
+                onClick={() => setAjustando(true)}
+                className="whitespace-nowrap rounded-xl border border-neutral-300 px-3 py-2 text-xs font-medium text-neutral-700"
+              >
+                Ajustar saldo
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -380,13 +390,21 @@ export default function FinanceiroClient({
             Tudo que entrou menos tudo que saiu, desde o primeiro lançamento. Retiradas da Harmonize entram aqui sozinhas.
           </p>
           {!somenteLeitura && (
-            <button
-              type="button"
-              onClick={() => setAjustando(true)}
-              className="mt-2 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700"
-            >
-              Ajustar saldo
-            </button>
+            <div className="mt-2 flex gap-2">
+              <Link
+                href="/pessoal/conferir"
+                className="rounded-xl bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white"
+              >
+                Conferir extrato
+              </Link>
+              <button
+                type="button"
+                onClick={() => setAjustando(true)}
+                className="rounded-xl border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700"
+              >
+                Ajustar saldo
+              </button>
+            </div>
           )}
           {resumoPessoal.fixas.length > 0 && (
             <div className="mt-3 border-t border-neutral-200/70 pt-2">
