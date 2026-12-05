@@ -104,3 +104,35 @@ describe("encaixe com interesse anotado", () => {
     expect(com.find((o) => o.data === "2026-12-07")?.candidatas[0].pessoa.id).toBe("nalva");
   });
 });
+
+import { readFileSync } from "node:fs";
+import { datasInteresseValidas, gradeDoMes, textoDatasInteresse } from "./datas-interesse";
+
+describe("datas de interesse do formulário", () => {
+  it("valida: depois de hoje, sem domingo, sem repetir, no máximo 6", () => {
+    expect(datasInteresseValidas(["2026-12-07", "2026-12-07", "2026-12-05", "2026-12-13", "2026-02-30", "x", "2026-12-08"], "2026-12-05")).toEqual([
+      "2026-12-07",
+      "2026-12-08",
+    ]);
+    const muitas = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-14"];
+    expect(datasInteresseValidas(muitas, "2026-12-05")).toHaveLength(6);
+    expect(datasInteresseValidas("nada", "2026-12-05")).toEqual([]);
+  });
+  it("o texto da anotação é lido pelo Encaixe com o ano certo", () => {
+    const texto = textoDatasInteresse(["2026-12-07", "2027-01-15"]);
+    expect(texto).toBe("Datas de interesse (pelo formulário): 07/12/2026, 15/01/2027. Se alguma ficar livre, oferecer.");
+    expect(datasCitadas(texto, "2026-12-05")).toEqual(["2026-12-07", "2027-01-15"]);
+  });
+  it("grade do mês: começa no domingo certo e trava domingo e passado", () => {
+    const g = gradeDoMes(2026, 12, "2026-12-05");
+    expect(g.filter((d) => !d.iso)).toHaveLength(2); // 01/12/2026 é terça
+    expect(g.find((d) => d.iso === "2026-12-05")?.bloqueado).toBe(true);
+    expect(g.find((d) => d.iso === "2026-12-06")?.bloqueado).toBe(true); // domingo
+    expect(g.find((d) => d.iso === "2026-12-07")?.bloqueado).toBe(false);
+  });
+  it("a função cadastro-cliente usa o mesmo texto", () => {
+    const fn = readFileSync("supabase/functions/cadastro-cliente/index.ts", "utf8");
+    expect(fn).toContain("Datas de interesse (pelo formulário): ${datas.map(dm).join(\", \")}. Se alguma ficar livre, oferecer.");
+    expect(fn).toContain("const DATAS_INTERESSE_MAX = 6;");
+  });
+});
