@@ -269,14 +269,19 @@ export function planejarImportacao(
   const faturaRef = opcoes.faturaRef ?? refDaFatura(fim, opcoes.diaVencimento);
   const itens: ItemImportacao[] = [];
   const repetidas = new Map<string, number>();
-  const maisRecente = new Map<string, LinhaFatura>(); // por compra parcelada: a parcela de maior número
+  // Por compra parcelada: a parcela de menor número (a do mês) e todas as que vieram no arquivo.
+  // Parcela antecipada aparece junto com a do mês (ex.: 7/12 e 10/12); as que faltam seguem a do mês.
+  const daVez = new Map<string, LinhaFatura>();
+  const noArquivo = new Map<string, Set<number>>();
 
   for (const l of fatura.linhas) {
     if (l.tipo !== "compra" || ehValorPendente(l.memo)) continue;
     if (l.parcela) {
       const grupo = `${l.fitid}|${l.parcela.n}`;
-      const atual = maisRecente.get(grupo);
-      if (!atual || l.parcela.k > atual.parcela!.k) maisRecente.set(grupo, l);
+      const atual = daVez.get(grupo);
+      if (!atual || l.parcela.k < atual.parcela!.k) daVez.set(grupo, l);
+      if (!noArquivo.has(grupo)) noArquivo.set(grupo, new Set());
+      noArquivo.get(grupo)!.add(l.parcela.k);
       if (opcoes.modo === "aberta") {
         itens.push({
           chave: `${l.fitid}|p${l.parcela.k}/${l.parcela.n}`,
@@ -311,18 +316,23 @@ export function planejarImportacao(
     }
   }
 
-  // Parcelas que ainda faltam: da seguinte à última do arquivo, uma por fatura.
-  for (const [grupo, l] of maisRecente) {
+  // Parcelas que ainda faltam: depois da parcela do mês, uma por fatura, pulando as
+  // que já vieram no arquivo (antecipadas).
+  for (const [grupo, l] of daVez) {
     const { k, n } = l.parcela!;
+    const vieram = noArquivo.get(grupo)!;
+    let meses = 0;
     for (let j = k + 1; j <= n; j++) {
+      if (vieram.has(j)) continue;
+      meses++;
       itens.push({
         chave: `${l.fitid}|p${j}/${n}`,
         grupo,
-        data: somarMesesData(l.data, j - k),
+        data: somarMesesData(l.data, meses),
         valor: l.valor,
         descricao: `${l.descricao} (${j}/${n})`,
         nome: l.descricao,
-        fatura_ref: somarMesesRef(faturaRef, j - k),
+        fatura_ref: somarMesesRef(faturaRef, meses),
         parcela_num: j,
         parcelas_total: n,
         origem: "futura",
