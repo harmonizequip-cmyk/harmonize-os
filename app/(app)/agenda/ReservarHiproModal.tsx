@@ -5,6 +5,8 @@ import VinculoCampanha, { vincularCampanha } from "@/components/VinculoCampanha"
 import { createClient } from "@/lib/supabase/client";
 import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
 import EscolherLocalAtendimento from "@/components/EscolherLocalAtendimento";
+import CampoHorario from "@/components/CampoHorario";
+import { horarioParaGravar, problemaHorario } from "@/lib/horario";
 import type { LocalAtendimento } from "@/lib/enderecos-cliente";
 
 import { hojeLocal } from "@/lib/period";
@@ -43,6 +45,8 @@ export default function ReservarHiproModal({
   const [equipmentId, setEquipmentId] = useState(equipments[0]?.id ?? "");
   const [eventDate, setEventDate] = useState(defaultDate ?? (() => hojeLocal())());
   const [dataFim, setDataFim] = useState("");
+  const [horaInicio, setHoraInicio] = useState("");
+  const [horaFim, setHoraFim] = useState("");
   const [notes, setNotes] = useState("");
   const [isMentoria, setIsMentoria] = useState(false);
   const [campanhaId, setCampanhaId] = useState("");
@@ -127,6 +131,11 @@ export default function ReservarHiproModal({
       setError("A data final precisa ser depois da data inicial.");
       return;
     }
+    const erroHorario = problemaHorario(horaInicio, horaFim);
+    if (erroHorario) {
+      setError(erroHorario);
+      return;
+    }
     const ok = await confirmar(
       outroEquipAviso
         ? { titulo: "Reservar mesmo assim?", texto: outroEquipAviso, confirmar: "Reservar" }
@@ -152,6 +161,8 @@ export default function ReservarHiproModal({
       status: "pre_reserva",
       notes: notes || null,
       is_mentoria: isMentoria,
+      // Horário só quando já combinado (vazio = sem horário).
+      ...horarioParaGravar(horaInicio, horaFim),
       // Só vai quando não é o principal (sem o SQL dos endereços, a escolha nem aparece).
       ...(local ? { local_atendimento: local } : {}),
     });
@@ -245,6 +256,15 @@ export default function ReservarHiproModal({
               <p className="mt-1 text-xs text-neutral-500">Uma reserva só, com uma taxa de reserva só.</p>
             )}
           </div>
+
+          <CampoHorario
+            inicio={horaInicio}
+            fim={horaFim}
+            onChange={(i, f) => {
+              setHoraInicio(i);
+              setHoraFim(f);
+            }}
+          />
 
           <EscolherLocalAtendimento key={clientId} clientId={clientId} valor={local} onChange={setLocal} />
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import TrocarHiproBotao from "@/components/TrocarHiproBotao";
 import EscolherLocalAtendimento from "@/components/EscolherLocalAtendimento";
+import HorarioAtendimento from "@/components/HorarioAtendimento";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FileText } from "lucide-react";
@@ -767,6 +768,10 @@ export default function EditarEventoModal({
 
               <TrocarHiproBotao eventId={event.id} eventType={event.event_type} dateStart={event.date_start} dateEnd={event.date_end} onTrocado={onSaved} className="mt-2" />
 
+              <div className="mt-3">
+                <HorarioAtendimento eventoId={event.id} onSalvo={() => router.refresh()} />
+              </div>
+
               {event.client_id && (
                 <div className="mt-3">
                   <EscolherLocalAtendimento clientId={event.client_id} eventoId={event.id} onSalvo={() => router.refresh()} />
@@ -1120,6 +1125,12 @@ export default function EditarEventoModal({
 
           {event.status !== "cancelada" && (
             <TrocarHiproBotao eventId={event.id} eventType={event.event_type} dateStart={event.date_start} dateEnd={event.date_end} onTrocado={onSaved} className="mb-4" />
+          )}
+
+          {event.status !== "cancelada" && (
+            <div className="mb-4">
+              <HorarioAtendimento eventoId={event.id} onSalvo={() => router.refresh()} />
+            </div>
           )}
 
           {event.status !== "cancelada" && event.client_id && (

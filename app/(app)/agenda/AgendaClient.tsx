@@ -25,6 +25,7 @@ import { exportarTabela } from "@/lib/exportar-planilha";
 import { barras, rankingPor, soGraficos } from "@/lib/graficos-exportacao";
 import { diasDoPeriodo, duracaoEmDias, hojeLocal } from "@/lib/period";
 import { taxaVencida } from "@/lib/taxa";
+import { horaCurta, textoHorario } from "@/lib/horario";
 import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
 import { LinkCliente } from "@/components/Atalhos";
 import MenuAtalhosCliente from "@/components/MenuAtalhosCliente";
@@ -65,6 +66,9 @@ interface EventRow {
   date_start: string;
   // Data final quando a reserva ou locação cobre mais de um dia.
   date_end?: string | null;
+  // Horário combinado (opcional).
+  time_start?: string | null;
+  time_end?: string | null;
   status: string;
   confirmed: boolean;
   value: number | null;
@@ -452,7 +456,10 @@ export default function AgendaClient({
     return eachDayOfInterval({ start, end });
   }, [currentMonth]);
 
-  const selectedDayEvents = eventsByDate.get(selectedDate) ?? [];
+  // No dia, quem tem horário vem primeiro, na ordem do horário.
+  const selectedDayEvents = [...(eventsByDate.get(selectedDate) ?? [])].sort(
+    (a, b) => (horaCurta(a.time_start) ?? "99").localeCompare(horaCurta(b.time_start) ?? "99")
+  );
 
   // "Confirmar reserva": SÓ muda o status. Nunca abre WhatsApp, nunca
   // manda mensagem — é a correção do bug descrito no pedido, onde as
@@ -576,6 +583,11 @@ export default function AgendaClient({
               )}
               <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-neutral-500">
                 <span className="font-medium text-neutral-700">{meta.label}</span>
+                {textoHorario(e.time_start, e.time_end) && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-sky-800">
+                    <Clock3 size={11} /> {textoHorario(e.time_start, e.time_end)}
+                  </span>
+                )}
                 {ehPreReserva(e) && (
                   <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
                     Pré-reserva
