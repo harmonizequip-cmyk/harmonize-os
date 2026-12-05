@@ -11,16 +11,21 @@ import { valorParaNumero } from "./valor";
 
 export const CATEGORIA_AJUSTE_SALDO = "Ajuste de saldo";
 
+/** Dinheiro guardado ou tirado da caixinha do banco (Conferir extrato): mexe no saldo, não é despesa nem receita. */
+export function ehCaixinha(nome: string | null | undefined): boolean {
+  return !!nome && nome.trim().toLowerCase() === "caixinha";
+}
+
 export function ehAjusteDeSaldo(nome: string | null | undefined): boolean {
   return !!nome && nome.trim().toLowerCase() === CATEGORIA_AJUSTE_SALDO.toLowerCase();
 }
 
 /**
  * Categoria que mexe no caixa mas não é receita nem despesa: empréstimo,
- * devolução de empréstimo e ajuste de saldo. Use nas somas de resultado.
+ * devolução de empréstimo, ajuste de saldo e caixinha. Use nas somas de resultado.
  */
 export function ehForaDoResultado(nome: string | null | undefined): boolean {
-  return ehCategoriaDeEmprestimo(nome) || ehAjusteDeSaldo(nome);
+  return ehCategoriaDeEmprestimo(nome) || ehAjusteDeSaldo(nome) || ehCaixinha(nome);
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;

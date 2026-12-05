@@ -132,6 +132,11 @@ export interface Preferencias {
   recursos: { liberados: string[] };
   /** Cupons de desconto da calculadora (nome e %), além do de indicação, que é automático. */
   cupons: { lista: Cupom[] };
+  /**
+   * Caixinhas do Nubank (Conferir extrato): quanto já havia guardado antes de o app
+   * começar a contar. Saldo = base + guardado (saída "Caixinha") - tirado (entrada).
+   */
+  caixinhas: { baseHarmonize: number; basePessoal: number };
 }
 
 export interface EstimativaDisparos {
@@ -249,6 +254,7 @@ export const DEFAULT_PREFERENCIAS: Preferencias = {
   mensagens: MODELOS_PADRAO,
   recursos: { liberados: [] },
   cupons: { lista: [{ nome: "BLACK FRIDAY", percentual: 15 }] },
+  caixinhas: { baseHarmonize: 0, basePessoal: 0 },
 };
 
 type Obj = Record<string, unknown>;
@@ -441,6 +447,10 @@ export function lerPreferencias(bruto: unknown): Preferencias {
     // Ausente ou estragado: nada liberado (tudo continua em teste).
     recursos: { liberados: lerLiberados(obj(r.recursos).liberados) },
     cupons: { lista: lerCupons(obj(r.cupons).lista, d.cupons.lista) },
+    caixinhas: {
+      baseHarmonize: Math.round(num(obj(r.caixinhas).baseHarmonize, 0, -100_000_000, 100_000_000, false) * 100) / 100,
+      basePessoal: Math.round(num(obj(r.caixinhas).basePessoal, 0, -100_000_000, 100_000_000, false) * 100) / 100,
+    },
   };
 }
 

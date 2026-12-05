@@ -38,6 +38,10 @@ export const CATEGORIAS_DO_SISTEMA: { scope: string; type: string; name: string 
   { scope: "harmonize", type: "saida", name: "Ajuste de saldo" },
   { scope: "pessoal", type: "entrada", name: "Ajuste de saldo" },
   { scope: "pessoal", type: "saida", name: "Ajuste de saldo" },
+  { scope: "harmonize", type: "entrada", name: "Caixinha" },
+  { scope: "harmonize", type: "saida", name: "Caixinha" },
+  { scope: "pessoal", type: "entrada", name: "Caixinha" },
+  { scope: "pessoal", type: "saida", name: "Caixinha" },
 ];
 
 export function ehDoSistema(c: CategoriaLinha): boolean {
