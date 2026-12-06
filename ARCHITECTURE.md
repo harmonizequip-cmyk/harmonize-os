@@ -362,6 +362,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 #### Recursos em teste (23/11/2026)
 
+- `lib/desconto-locacao.ts` (`descontoMaximo`, `lerDesconto`, `linhaDoDesconto`, `notasComDesconto`; testes em `lib/desconto-locacao.test.ts`): desconto em locação já finalizada com saldo; máximo = o que falta sem o valor ficar abaixo do recebido. Usado por `components/DarDescontoLocacao.tsx`, que grava por `update_rental` (tabelas `rentals`, `calendar_events`; lê `rental_payments`).
 - `lib/nota-fiscal.ts` (`mensagemNotaFiscal`, `faltandoParaNota`, `formatarDocumento`, `telefoneLegivel`; testes em `lib/nota-fiscal.test.ts`): texto do pedido de nota fiscal ao financeiro (dados da cliente de `clients` e o `calculated_value` da locação), usado por `components/PedirNotaFiscal.tsx`. WhatsApp do financeiro em `preferencias.empresa.whatsappFinanceiro`.
 - `lib/enderecos-cliente.ts` (`lerLocal`, `lerEnderecosExtras`, `locaisDaCliente`, `mesmoLocal`, `textoLocal`, `comLocalDaReserva`; testes em `lib/enderecos-cliente.test.ts`): endereços de atendimento.
 - `lib/profissao.ts` (`PROFISSOES`, `rotuloProfissao`, `perguntaEspecialidade`, `textoProfissao`, `profissaoDoTexto`; testes em `lib/profissao.test.ts`): profissão da cliente.
@@ -464,6 +465,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `NovoLancamentoPessoalBotao.tsx`: Botão "+ Novo lançamento" do espaço Pessoal: abre o mesmo formulário do Financeiro já com "Conta pessoal" marcada.
 - `OpportunityRadar.tsx`: Radar de oportunidades do Dashboard (`OpportunityRadar`, tipo `DormantLead`): cruza dias livres com leads parados e abre a imagem de datas. Recebe dados por props.
 - `PeriodFilter.tsx`: Filtro de período (`PeriodFilter`): botões Hoje, 7 dias, Este mês, Mês anterior e Personalizado, guardados nos parâmetros period, from e to da URL.
+- `DarDescontoLocacao.tsx`: "Dar desconto no que falta" na ficha da cliente e em Pendências (fora da visualização): R$ ou % do valor, motivo, "Perdoar tudo que falta"; baixa o valor por `update_rental` e escreve nas observações.
 - `PedirNotaFiscal.tsx`: Botão "Pedir nota fiscal" em cada locação não cancelada da ficha da cliente (fora da visualização): prévia com os dados da cliente e o valor da locação, aviso do que falta no cadastro, "Mandar ao financeiro" (WhatsApp de Configurações > Empresa; sem número, escolhe o contato) e "Copiar". Não grava nada.
 - `RegistroConversaHost.tsx`: Perguntas depois da conversa: guarda a conversa aberta no WhatsApp (`marcarConversaAberta` ou atributos `data-conversa-*`) e, na volta ao app depois de 15 s, abre "Como foi a conversa?" (resultado, travas, etapa, próximo passo, observação) e grava por `registrar_conversa`. Também abre pelo evento `harmonize:registrar-conversa`. No layout de `(app)`, fora da visualização e do Pessoal.
 - `ConversasFicha.tsx`: Cartão "Conversas" da ficha: registros de `conversas_registro` da cliente, "Registrar conversa" e apagar (`excluir_registro_conversa`).
