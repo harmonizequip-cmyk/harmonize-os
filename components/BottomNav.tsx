@@ -28,8 +28,7 @@ import {
   Sparkles,
   Brain,
   ClipboardList,
-  Megaphone,
-} from "lucide-react";
+  Megaphone, ListOrdered } from "lucide-react";
 
 // Os 4 atalhos de uso diário, nessa ordem. O 5º e último botão não é um
 // link, é o gatilho do menu com o restante (ver MORE_ITEMS).
@@ -63,6 +62,7 @@ const MORE_ITEMS: { href: string; label: string; icon: typeof Users; module: str
   { href: "/relacionamento", label: "Relacionamento", icon: HeartHandshake, module: "clientes", grupo: "Atendimento" },
   { href: "/clientes", label: "Clientes", icon: Users, module: "clientes", grupo: "Atendimento" },
   { href: "/agenda/encaixe", label: "Oferecer datas", icon: MapPin, module: "agenda", grupo: "Atendimento" },
+  { href: "/agenda/fila", label: "Fila de datas", icon: ListOrdered, module: "agenda", grupo: "Atendimento" },
   { href: "/tarefas", label: "Tarefas", icon: ListChecks, module: "clientes", grupo: "Atendimento" },
   { href: "/planejador", label: "Planejador", icon: ClipboardList, module: "agenda", grupo: "Atendimento" },
   { href: "/contratos", label: "Contratos", icon: FileText, module: "agenda", grupo: "Atendimento" },

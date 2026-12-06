@@ -90,8 +90,8 @@ export function mensagemPedidoSemVaga(saudacao: string, pedidas: string[]): stri
 /** Texto do status para a cliente, no portal. */
 export function rotuloPedidoParaCliente(p: Pick<PedidoData, "status" | "resposta">): string {
   if (p.status === "cancelado") return "Você cancelou";
-  if (p.status === "aberto") return "Enviado: a Harmonize vai responder no WhatsApp";
-  return "Respondido no WhatsApp";
+  if (p.status === "aberto") return "Interesse enviado (ainda não é reserva): a Harmonize vai responder no WhatsApp";
+  return "Respondido no WhatsApp (veja se a data está em Minhas reservas)";
 }
 
 /** Pedidos em aberto primeiro (os mais antigos antes, para ninguém esperar), depois os outros do mais novo ao mais antigo. */

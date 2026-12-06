@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarHeart, CheckCircle2, Clock3, Loader2, MessageCircle, Send, X } from "lucide-react";
+import { AlertTriangle, CalendarHeart, CheckCircle2, Clock3, Loader2, MessageCircle, Send, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { avisar, confirmar } from "@/components/Dialogos";
 import EscolherDatasInteresse from "@/components/EscolherDatasInteresse";
@@ -92,13 +92,21 @@ export default function PedirDatas({
           </div>
         </div>
 
+        <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <AlertTriangle size={17} className="mt-0.5 flex-shrink-0" />
+          <p>
+            <strong>Isto é um pedido de interesse, não é reserva.</strong> A data só fica sua quando a Harmonize confirmar no WhatsApp e ela aparecer em
+            &ldquo;Minhas reservas&rdquo;. Se mais de uma pessoa pedir a mesma data, a preferência é de quem pediu primeiro.
+          </p>
+        </div>
+
         {enviado ? (
           <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
             <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
               <CheckCircle2 size={17} /> Pedido enviado!
             </p>
             <p className="text-sm text-emerald-900">
-              {demo ? "Na prévia nada é enviado." : "A Harmonize já recebeu e vai te responder no WhatsApp. Se a data estiver ocupada e alguém desistir, você é avisada primeiro."}
+              {demo ? "Na prévia nada é enviado." : "A Harmonize já recebeu e vai te responder no WhatsApp. Lembre: ainda não é reserva. A data só fica garantida quando aparecer em \u201cMinhas reservas\u201d."}
             </p>
             <button onClick={() => setEnviado(false)} className="min-h-10 text-sm font-semibold text-emerald-800 underline">
               Pedir outras datas
@@ -123,14 +131,15 @@ export default function PedirDatas({
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-gradient px-4 text-sm font-bold text-white disabled:opacity-50"
             >
               {enviando ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
-              {datas.length > 1 ? `Enviar pedido (${datas.length} datas)` : "Enviar pedido"}
+              {datas.length > 1 ? `Enviar pedido de interesse (${datas.length} datas)` : "Enviar pedido de interesse"}
             </button>
           </>
         )}
       </section>
 
       <section className="cartao space-y-2 p-4">
-        <h2 className="text-sm font-bold text-neutral-900">Meus pedidos</h2>
+        <h2 className="text-sm font-bold text-neutral-900">Meus pedidos de interesse</h2>
+        <p className="text-xs text-neutral-500">Pedido não é reserva. Suas reservas ficam em &ldquo;Minhas reservas&rdquo;.</p>
         {erro && <p className="text-sm text-rose-700">{erro}</p>}
         {!erro && lista.length === 0 && <p className="text-sm text-neutral-500">Você ainda não pediu nenhuma data por aqui.</p>}
         {lista.map((p) => (

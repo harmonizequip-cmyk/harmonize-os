@@ -4947,6 +4947,10 @@ Rotas: `/cadastro/[token]`, `/portal`, `/portal/[id]`, `/portal/novo`, `/portal/
 
 **Tabelas e views tocadas:** `calendar_events` (R), `clients` (CRU), `convites_cadastro` (CR), `equipments` (R), `mentoring_events` (R), `movimentacoes` (C), `paciente_fotos` (CRUD), `pacientes` (CRUD), `planejamentos` (CRUD), `profiles` (CRU), `rentals` (R), `settings` (RU), `tasks` (R), `transactions` (R).
 
+### Fila de datas
+
+`/agenda/fila` (`app/(app)/agenda/fila/`): para cada data pedida, quem pediu por ordem de chegada (a primeira tem a preferência), lido de `cliente_anotacoes` (180 dias) e cruzado com `calendar_events` (reservas de HIPRO tiram a cliente das filas) e `bloqueios_equipamento`. Regras em `lib/fila-datas.ts`. Ao criar reserva (Reservar HIPRO, `create_rental` pela calculadora), o evento `harmonize:reserva-criada` abre o `ManterNaFilaHost`, que pergunta se alguma outra data pedida fica na fila; a escolha vira a anotação "Manter na fila de espera: ..." (`salvar_anotacao_cliente`). Sem tabela nova.
+
 ### Data de acerto nas Pendências
 
 Pendências > cliente > "Anotar data de acerto" (`components/DataAcertoPagamento.tsx`): data, tudo ou uma parte, observação. Grava em `promessas_pagamento` e cria a tarefa do dia. A situação (aguardando, hoje, passou, já pagou parte, cumpriu) vem dos pagamentos lançados depois de anotar (`situacaoPromessa`). "Lembrar do combinado" abre o WhatsApp. Ordem "Data de acerto" na lista.

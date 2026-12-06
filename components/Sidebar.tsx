@@ -33,8 +33,7 @@ import {
   Sparkles,
   Brain,
   ClipboardList,
-  Megaphone,
-} from "lucide-react";
+  Megaphone, ListOrdered } from "lucide-react";
 
 // Menu do espaço Pessoal (chave Harmonize | Pessoal no topo).
 const PESSOAL_ITEMS = [
@@ -56,6 +55,7 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Users; module: stri
   { href: "/relacionamento", label: "Relacionamento", icon: HeartHandshake, module: "clientes", grupo: "Atendimento" },
   { href: "/clientes", label: "Clientes", icon: Users, module: "clientes", grupo: "Atendimento" },
   { href: "/agenda/encaixe", label: "Oferecer datas", icon: MapPin, module: "agenda", grupo: "Atendimento" },
+  { href: "/agenda/fila", label: "Fila de datas", icon: ListOrdered, module: "agenda", grupo: "Atendimento" },
   { href: "/tarefas", label: "Tarefas", icon: ListChecks, module: "clientes", grupo: "Atendimento" },
   { href: "/planejador", label: "Planejador", icon: ClipboardList, module: "agenda", grupo: "Atendimento" },
   { href: "/contratos", label: "Contratos", icon: FileText, module: "agenda", grupo: "Atendimento" },

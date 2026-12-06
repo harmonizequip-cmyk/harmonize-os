@@ -1,5 +1,6 @@
 "use client";
 
+import { avisarReservaCriada } from "@/lib/fila-datas";
 import { useEffect, useState } from "react";
 import VinculoCampanha, { vincularCampanha } from "@/components/VinculoCampanha";
 import { createClient } from "@/lib/supabase/client";
@@ -184,6 +185,8 @@ export default function ReservarHiproModal({
       if (erroCampanha) await avisar(`Reserva criada, mas não consegui ligar à campanha: ${erroCampanha} Marque "Agendou" na aba Resultado da campanha.`, "erro");
     }
 
+    // Fila de datas: ela sai das outras datas que pediu; o host pergunta se alguma fica.
+    avisarReservaCriada({ clientId, nome: clientName, data: eventDate, ate: dataFim || eventDate });
     onCreated();
   }
 

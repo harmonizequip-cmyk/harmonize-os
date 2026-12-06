@@ -28,6 +28,7 @@
 // rental_payments, do jeito que já era (definir_taxa_agendamento).
 // ============================================================
 
+import { avisarReservaCriada } from "@/lib/fila-datas";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import VinculoCampanha, { vincularCampanha } from "@/components/VinculoCampanha";
@@ -1389,6 +1390,8 @@ export default function CalculadoraLocacaoModal({
         return;
       }
       rentalId = data as string;
+      // Fila de datas: ela sai das outras datas que pediu; o host pergunta se alguma fica.
+      if (activeClientId) avisarReservaCriada({ clientId: activeClientId, nome: activeClientName ?? "", data: eventDate, ate: isPeriodo ? eventDateEnd : null });
     } else {
       const { data, error: rpcError } = await supabase.rpc("finalize_rental_reservation", {
         p_calendar_event_id: mode.reservation.id,
