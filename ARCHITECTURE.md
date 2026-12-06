@@ -924,7 +924,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 ## 1.2 Dicionário de dados e tabelas
 
-O banco tem **45 tabelas**, **11 views**, **6 tipos enumerados**, **153 funções** (nomes distintos), **70 gatilhos**, **98 políticas RLS** (tabelas e Storage), **4 pastas no Storage**, **3 segredos no Vault** e **3 rotinas no pg_cron**. Além do banco, o app guarda estado no navegador (localStorage, sessionStorage, Cache Storage) e em objetos de memória, listados no fim desta seção.
+O banco tem **46 tabelas**, **11 views**, **6 tipos enumerados**, **153 funções** (nomes distintos), **70 gatilhos**, **98 políticas RLS** (tabelas e Storage), **4 pastas no Storage**, **3 segredos no Vault** e **3 rotinas no pg_cron**. Além do banco, o app guarda estado no navegador (localStorage, sessionStorage, Cache Storage) e em objetos de memória, listados no fim desta seção.
 
 Convenções gerais:
 
@@ -1790,6 +1790,24 @@ Pedidos de data feitos pela cliente no portal ("Quero alugar", migration `2026-1
 | `respondido_por` | `uuid` | Não | (sem padrão) | Quem respondeu. |
 
 Segurança: RLS ligada, política `pedidos_data_select` (SELECT, authenticated) por `has_module_permission('clientes') or client_id = cliente_do_usuario()`; gatilho `trg_somente_leitura`.
+
+#### `promessas_pagamento`
+
+Data em que a cliente que está devendo disse que vai acertar (tudo ou uma parte), migration `2026-12-06-promessa-de-pagamento.sql`. Uma por cliente. Escrita só por `definir_promessa_pagamento(p_client_id, p_data, p_valor, p_observacao)` (cria a tarefa do dia, a anotação da cliente e a movimentação; recusa data antes de hoje, cliente sem saldo e valor acima do que deve) e `excluir_promessa_pagamento(p_client_id)` (apaga a tarefa ainda aberta), módulo `financeiro`. Lida por `carregarPromessas` (`lib/promessa-pagamento.ts`) na tela Pendências.
+
+| Nome do campo | Tipo de dado | Obrigatório | Valor padrão | Descrição / finalidade |
+|---|---|---|---|---|
+| `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador. |
+| `client_id` | `uuid` | Sim | (sem padrão) | FK para `clients.id` (`on delete cascade`), único. |
+| `data` | `date` | Sim | (sem padrão) | Dia em que ela disse que paga. |
+| `valor` | `numeric(12,2)` | Não | (sem padrão) | Quanto vai pagar; nulo = tudo. |
+| `saldo_na_hora` | `numeric(12,2)` | Sim | (sem padrão) | Quanto ela devia ao anotar (mesmo critério das Pendências). |
+| `observacao` | `text` | Não | (sem padrão) | Até 300 caracteres. |
+| `task_id` | `uuid` | Não | (sem padrão) | FK para `tasks.id` (`on delete set null`): a tarefa "Conferir pagamento prometido". |
+| `created_by` | `uuid` | Não | (sem padrão) | Quem anotou. |
+| `created_at` | `timestamptz` | Sim | `now()` | Quando anotou (pagamentos depois disso contam para o combinado). |
+
+Segurança: RLS ligada, política `promessas_pagamento_select` (SELECT, authenticated) por `has_module_permission('financeiro')`; gatilho `trg_somente_leitura`.
 
 #### `contas_pix`
 
@@ -4928,6 +4946,10 @@ Rotas: `/cadastro/[token]`, `/portal`, `/portal/[id]`, `/portal/novo`, `/portal/
 **Storage:** `PASTA_FOTOS`.
 
 **Tabelas e views tocadas:** `calendar_events` (R), `clients` (CRU), `convites_cadastro` (CR), `equipments` (R), `mentoring_events` (R), `movimentacoes` (C), `paciente_fotos` (CRUD), `pacientes` (CRUD), `planejamentos` (CRUD), `profiles` (CRU), `rentals` (R), `settings` (RU), `tasks` (R), `transactions` (R).
+
+### Data de acerto nas Pendências
+
+Pendências > cliente > "Anotar data de acerto" (`components/DataAcertoPagamento.tsx`): data, tudo ou uma parte, observação. Grava em `promessas_pagamento` e cria a tarefa do dia. A situação (aguardando, hoje, passou, já pagou parte, cumpriu) vem dos pagamentos lançados depois de anotar (`situacaoPromessa`). "Lembrar do combinado" abre o WhatsApp. Ordem "Data de acerto" na lista.
 
 ### Pedidos de data, Minhas reservas e taxa pelo portal
 
