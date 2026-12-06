@@ -18,6 +18,7 @@ import EditarLocacaoModal from "./EditarLocacaoModal";
 import ReservarHiproModal from "../../agenda/ReservarHiproModal";
 import ReceberPagamentoBotao from "@/components/ReceberPagamentoBotao";
 import PedirNotaFiscal from "@/components/PedirNotaFiscal";
+import DarDescontoLocacao from "@/components/DarDescontoLocacao";
 import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
 import { confirmar, avisar } from "@/components/Dialogos";
 import { createClient } from "@/lib/supabase/client";
@@ -655,6 +656,7 @@ export default function ClienteDetailClient({
                   Falta {formatCurrency(Number(r.saldo))}.
                 </p>
                 <ReceberPagamentoBotao rentalId={r.id} saldo={Number(r.saldo)} />
+                <DarDescontoLocacao rentalId={r.id} saldo={Number(r.saldo)} />
               </div>
             )}
             {r.status !== "cancelada" && (
@@ -738,7 +740,12 @@ export default function ClienteDetailClient({
                   </span>
                 </td>
                 <td className="min-w-[10rem] px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                  {temSaldo(r) && <ReceberPagamentoBotao rentalId={r.id} saldo={Number(r.saldo)} />}
+                  {temSaldo(r) && (
+                    <>
+                      <ReceberPagamentoBotao rentalId={r.id} saldo={Number(r.saldo)} />
+                      <DarDescontoLocacao rentalId={r.id} saldo={Number(r.saldo)} />
+                    </>
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">
                   {r.status !== "cancelada" && (

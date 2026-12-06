@@ -14,6 +14,7 @@ import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
 import { Atalho, Atalhos, LinkCliente } from "@/components/Atalhos";
 import { linkCliente, linkEvento, linkLocacao } from "@/lib/atalhos";
 import DataAcertoPagamento from "@/components/DataAcertoPagamento";
+import DarDescontoLocacao from "@/components/DarDescontoLocacao";
 import { situacaoPromessa, type PromessaPagamento } from "@/lib/promessa-pagamento";
 import type { Pendencias, PendenciaLocacao, TaxaVencida, ReservaSemDisparos } from "@/lib/pendencias";
 
@@ -336,6 +337,7 @@ export default function PendenciasClient({
                         saldo={l.saldo}
                         rotulo={`Registrar pagamento de ${formatDate(l.eventDate)}`}
                       />
+                      <DarDescontoLocacao rentalId={l.rentalId} saldo={l.saldo} />
                       </div>
                     ))}
                     <div className="flex gap-2 pt-1">
