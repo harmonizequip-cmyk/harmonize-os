@@ -58,13 +58,13 @@ export default function PortalTopo({
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 md:px-8">
         <div className="flex min-w-0 items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/harmonize-logo-full.png" alt="Harmonize" className="h-7 w-auto" />
-          <span className="truncate text-xs text-neutral-500">Planejador · {nome}</span>
+          <img src="/harmonize-logo-full.png" alt="Harmonize" className="h-7 w-auto shrink-0 object-contain" />
+          <span className="hidden truncate text-xs text-neutral-500 min-[420px]:inline">Planejador · {nome}</span>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-3 text-neutral-500">
+        <div className="flex flex-shrink-0 items-center gap-2.5 text-neutral-500 sm:gap-3">
           {comoUsar && (
           <Link href={ENDERECO_TOUR} aria-label="Como usar o Planejador" title="Como usar" className="inline-flex items-center gap-1 text-xs font-semibold hover:text-brand-teal-dark">
-            <Compass size={17} /> <span>Como usar</span>
+            <Compass size={17} /> <span className="hidden sm:inline">Como usar</span>
           </Link>
           )}
           {pedirDatas && (
