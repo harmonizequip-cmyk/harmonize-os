@@ -4560,7 +4560,7 @@ Rotas: `/planejador/<id>` (Resumo, Assinaturas), ficha do paciente, `/portal/<id
 
 Rotas: `/clientes/<id>` (cartão acima das locações).
 
-**O que faz.** Lista as locações da cliente com saldo (`rentals_situacao_pagamento.saldo` > 0), deixa marcar quais entram e gera uma imagem só com a conta de cada uma e a soma (`montarDadosExtrato` em `lib/extrato-locacoes.ts`, desenho `drawCalculoImage` em modo "extrato"). A conta da faixa ou do custo negociado só aparece quando bate com `rentals.calculated_value`; senão sai "Valor combinado". Não grava nada.
+**O que faz.** Lista as locações da cliente com saldo (`rentals_situacao_pagamento.saldo` > 0), deixa marcar quais entram e gera uma imagem só com a conta de cada uma e a soma (`montarDadosExtrato` em `lib/extrato-locacoes.ts`, desenho `drawCalculoImage` em modo "extrato"). A conta sai completa (faixa, custo negociado ou pacote do disparo livre por hora lido de `rentals.notes` por `lerNotaPorHora`); a diferença para `rentals.calculated_value` vira "Desconto (N%)" ou "Acréscimo combinado". "Valor combinado" só sem disparos. Não grava nada.
 
 **Arquivos:** `components/ContaEmAbertoCard.tsx`, `components/CalculoImagemBotao.tsx`, `lib/extrato-locacoes.ts`, `lib/calculo-image.ts`, `app/(app)/clientes/[id]/page.tsx`, `app/(app)/clientes/[id]/ClienteDetailClient.tsx`.
 

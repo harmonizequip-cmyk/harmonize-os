@@ -3,12 +3,14 @@
 // faixa, deslocamento, o que já foi pago, o que falta) e a soma no topo. Usa o
 // mesmo desenho da imagem do cálculo (lib/calculo-image.ts, modo "extrato").
 //
-// A locação salva não guarda desconto nem itens da calculadora: a conta da
-// faixa só aparece quando o valor pela tabela (ou pelo custo negociado) bate
-// com o valor gravado; senão sai "Valor combinado", sem inventar a conta.
+// A locação salva não guarda desconto nem itens da calculadora. A conta sai
+// pela tabela (ou pelo custo negociado, ou pelo pacote de horas lido das
+// observações) e, quando o valor gravado fica abaixo, a diferença aparece como
+// desconto (acima, como acréscimo), para a cliente ver o cálculo completo
+// (pedido do dono, 06/12/2026). Sem disparos ou sem tabela, "Valor combinado".
 
 import { descreverFaixa, reais, separarLinhaFaixa, type DadosImagemCalculo, type LinhaRecibo } from "./calculo-image";
-import { calcularLocacao, type PricingConfig } from "./rental-pricing";
+import { calcularLocacao, calcularPorHora, pacoteHora, type PricingConfig, type RentalPricingBreakdown } from "./rental-pricing";
 
 export interface LocacaoExtrato {
   id: string;
@@ -24,6 +26,8 @@ export interface LocacaoExtrato {
   /** true: o deslocamento já está dentro do valor (feito na calculadora). */
   deslocamentoIncluso?: boolean | null;
   custoManual?: number | null;
+  /** rentals.notes: de lá sai o pacote do disparo livre por hora. */
+  notas?: string | null;
   /** Taxa de reserva paga (rentals_situacao_pagamento.credito_taxa). */
   creditoTaxa?: number;
   totalPago?: number;
@@ -44,21 +48,52 @@ export function periodoExtrato(l: Pick<LocacaoExtrato, "data" | "dataFim">): str
   return dataBr(l.data);
 }
 
-/** Conta da faixa que explica o valor gravado, ou null quando não bate (desconto, itens, valor digitado). */
+/** Lê das observações o "Disparo livre por hora: pacote de 10 h, das 08:30 às 00:58, 6,5 h excedente(s), 2 membrana(s) furada(s)". */
+export function lerNotaPorHora(notas: string | null | undefined): { pacoteHoras: number; horasExcedentes: number; membranas: number; inicio?: string; fim?: string } | null {
+  const linha = (notas ?? "").split("\n").find((l) => l.includes("Disparo livre por hora"));
+  if (!linha) return null;
+  const num = (t: string) => Number(t.replace(",", "."));
+  const pac = /pacote de ([\d,.]+) h/.exec(linha);
+  if (!pac || !pacoteHora(num(pac[1]))) return null;
+  const exc = /([\d,.]+) h excedente/.exec(linha);
+  const mem = /(\d+) membrana/.exec(linha);
+  const hor = /das (\d{2}:\d{2}) às (\d{2}:\d{2})/.exec(linha);
+  return {
+    pacoteHoras: num(pac[1]),
+    horasExcedentes: exc ? num(exc[1]) : 0,
+    membranas: mem ? Number(mem[1]) : 0,
+    ...(hor ? { inicio: hor[1], fim: hor[2] } : {}),
+  };
+}
+
+/**
+ * Conta que explica o valor gravado. Se o valor gravado ficou abaixo da conta,
+ * a última linha é o desconto ("Desconto (7%): R$ 6.125,00 - R$ 5.700,00 = R$ 425,00");
+ * acima, um acréscimo. Null quando não dá para montar a conta.
+ */
 export function contaDaFaixa(l: LocacaoExtrato, cfg: PricingConfig, tabelaAntiga: boolean): string[] | null {
   if (!(l.disparos > 0)) return null;
   const base = r2(l.valor - (l.deslocamentoIncluso ? Number(l.valorDeslocamento ?? 0) : 0));
-  let pricing;
+  const hora = lerNotaPorHora(l.notas);
+  let pricing: RentalPricingBreakdown;
   try {
-    pricing = calcularLocacao(l.disparos, cfg, tabelaAntiga && l.custoManual == null);
+    pricing = hora ? calcularPorHora(l.disparos, hora, cfg) : calcularLocacao(l.disparos, cfg, tabelaAntiga && l.custoManual == null);
   } catch {
     return null;
   }
-  const faixa = descreverFaixa(pricing, l.custoManual ?? null, l.disparos);
-  const aluguel = l.custoManual == null ? pricing.antiga?.aluguel ?? 0 : 0;
-  if (Math.abs(r2(faixa.valorDisparos + aluguel) - base) > 0.01) return null;
+  const faixa = descreverFaixa(pricing, hora ? null : l.custoManual ?? null, l.disparos);
+  const aluguel = !hora && l.custoManual == null ? pricing.antiga?.aluguel ?? 0 : 0;
   const linhas = [...faixa.faixaLinhas];
   if (aluguel > 0) linhas.push(`Aluguel do equipamento: ${reais(aluguel)}`);
+  const conta = r2(faixa.valorDisparos + aluguel);
+  if (!(conta > 0)) return null;
+  const dif = r2(conta - base);
+  if (dif > 0.01) {
+    const pct = Math.round((dif / conta) * 100);
+    linhas.push(`Desconto${pct > 0 ? ` (${pct}%)` : ""}: ${reais(conta)} - ${reais(base)} = -${reais(dif)}`);
+  } else if (dif < -0.01) {
+    linhas.push(`Acréscimo combinado: ${reais(-dif)}`);
+  }
   return linhas;
 }
 
@@ -71,8 +106,8 @@ export function linhasDaLocacao(l: LocacaoExtrato, cfg: PricingConfig, tabelaAnt
   if (conta) {
     for (const t of conta) {
       const { rotulo, valor } = separarLinhaFaixa(t);
-      const desconto = /^(Desconto \(\d+%\)): (.+)$/.exec(rotulo);
-      if (desconto) out.push({ tipo: "linha", rotulo: desconto[1], detalhe: desconto[2], valor });
+      const desconto = /^(Desconto(?: \(\d+%\))?): (.+)$/.exec(rotulo);
+      if (desconto) out.push({ tipo: "linha", rotulo: desconto[1], detalhe: desconto[2], valor, tom: valor?.startsWith("-") ? "menos" : undefined });
       else out.push({ tipo: "linha", rotulo, valor });
     }
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { linhasRecibo } from "./calculo-image";
-import { contaDaFaixa, montarDadosExtrato, type LocacaoExtrato } from "./extrato-locacoes";
+import { contaDaFaixa, lerNotaPorHora, montarDadosExtrato, type LocacaoExtrato } from "./extrato-locacoes";
 import { DEFAULT_PRICING } from "./rental-pricing";
 
 const out: LocacaoExtrato = { id: "a", data: "2026-10-15", disparos: 36142, valor: 2349.23, custoManual: 0.065, totalPago: 1000, saldo: 1349.23, equipamento: "HIPRO 1" };
@@ -22,10 +22,31 @@ describe("conta em aberto", () => {
     expect(contaDaFaixa(out, DEFAULT_PRICING, false)?.[0]).toContain("36.142 disparos x");
   });
 
-  it("não inventa a conta quando o valor não bate (desconto, itens)", () => {
-    expect(contaDaFaixa({ ...out, valor: 2000 }, DEFAULT_PRICING, false)).toBeNull();
+  it("valor abaixo da conta vira desconto; acima, acréscimo", () => {
+    const conta = contaDaFaixa({ ...out, valor: 2000 }, DEFAULT_PRICING, false)!;
+    expect(conta.at(-1)).toBe("Desconto (15%): R$ 2.349,23 - R$ 2.000,00 = -R$ 349,23");
     const d = montarDadosExtrato({ cliente: null, locacoes: [{ ...out, valor: 2000, saldo: 1000 }], pricing: DEFAULT_PRICING, hoje: "2026-11-28" });
+    const linhas = linhasRecibo(d);
+    expect(linhas.some((l) => l.rotulo === "Valor da locação" && l.valor === "R$ 2.000,00")).toBe(true);
+    expect(linhas.some((l) => l.rotulo === "Desconto (15%)" && l.valor === "-R$ 349,23")).toBe(true);
+    expect(contaDaFaixa({ ...out, valor: 2500 }, DEFAULT_PRICING, false)?.at(-1)).toBe("Acréscimo combinado: R$ 150,77");
+  });
+
+  it("sem disparos, valor combinado", () => {
+    const d = montarDadosExtrato({ cliente: null, locacoes: [{ ...out, disparos: 0, saldo: 1000 }], pricing: DEFAULT_PRICING, hoje: "2026-11-28" });
     expect(linhasRecibo(d).some((l) => l.rotulo === "Valor combinado da locação")).toBe(true);
+  });
+
+  it("disparo livre por hora: conta pelo pacote das observações, com o desconto dado", () => {
+    const notas = "Disparo livre por hora: pacote de 10 h, das 08:30 às 00:58, 6,5 h excedente(s)";
+    expect(lerNotaPorHora(notas)).toEqual({ pacoteHoras: 10, horasExcedentes: 6.5, membranas: 0, inicio: "08:30", fim: "00:58" });
+    expect(lerNotaPorHora("x, 2 membrana(s) furada(s)")).toBeNull();
+    const conta = contaDaFaixa({ ...out, custoManual: null, disparos: 357137, valor: 5700, notas }, DEFAULT_PRICING, false)!;
+    expect(conta).toContain("Pacote de 10 h: R$ 4.500,00");
+    expect(conta).toContain("Hora excedente: 6,5 h x R$ 250,00 = R$ 1.625,00");
+    expect(conta.at(-1)).toBe("Desconto (7%): R$ 6.125,00 - R$ 5.700,00 = -R$ 425,00");
+    const m = lerNotaPorHora("Disparo livre por hora: pacote de 4 h, 2 membrana(s) furada(s)");
+    expect(m).toEqual({ pacoteHoras: 4, horasExcedentes: 0, membranas: 2 });
   });
 
   it("deslocamento à parte entra; incluso não repete", () => {
