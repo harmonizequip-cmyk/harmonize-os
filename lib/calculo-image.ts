@@ -2,7 +2,7 @@ import { roundedRectPath } from "./availability-image";
 import type { ItemAjuste, ResumoLocacao } from "./rental-calculator";
 import { rotuloCupomImagem } from "./cupons";
 import type { MentoriaPricingBreakdown, RentalPricingBreakdown } from "./rental-pricing";
-import { TABELA_ANTIGA, TABELA_HORA, horasEntre, textoHoras } from "./rental-pricing";
+import { TABELA_ANTIGA, TABELA_HORA, calculateRentalValue, horasEntre, textoHoras } from "./rental-pricing";
 
 // ============================================================
 // IMAGEM DO CÁLCULO DOS DISPAROS
@@ -97,6 +97,16 @@ type CamposFaixa =
   | "tabelaLinhas"
   | "tabelaValor";
 
+/** Conta dos disparos pela tabela normal (Configurações), para comparar com o disparo livre por hora. */
+export function tabelaNormal(disparos: number, pricing: RentalPricingBreakdown): Pick<DadosImagemCalculo, CamposFaixa> | null {
+  if (!(disparos > 0)) return null;
+  try {
+    return descreverFaixa(calculateRentalValue(disparos, pricing.config), null, disparos);
+  } catch {
+    return null;
+  }
+}
+
 /** Texto da faixa de preço aplicada e a conta que levou ao valor dos disparos. */
 export function descreverFaixa(
   pricing: RentalPricingBreakdown,
@@ -138,13 +148,26 @@ export function descreverFaixa(
     if (h.horasExcedentes > 0) linhasH.push(`Hora excedente: ${textoHoras(h.horasExcedentes)} x ${reais(TABELA_HORA.horaExcedente)} = ${reais(h.valorExcedente)}`);
     if (h.membranas > 0) linhasH.push(`Membrana furada: ${inteiro(h.membranas)} x ${reais(TABELA_HORA.membrana)} = ${reais(h.valorMembranas)}`);
     linhasH.push(`${inteiro(h.disparos)} disparos livres (não cobrados)`);
-    return {
+    const porHora: Pick<DadosImagemCalculo, CamposFaixa> = {
       faixaTitulo: "DISPARO LIVRE POR HORA",
       faixaSubtitulo: `Pacote de ${textoHoras(h.pacoteHoras)} combinado`,
       faixaChip: reais(h.valorPacote),
       faixaLinhas: linhasH,
       valorDisparos: pricing.totalValue,
     };
+    // Quanto sairia pela tabela normal (pedido do dono, 06/12/2026: a cliente
+    // vê o desconto real do disparo livre).
+    const normal = tabelaNormal(h.disparos, pricing);
+    if (normal && normal.valorDisparos > pricing.totalValue) {
+      const desconto = Math.round((normal.valorDisparos - pricing.totalValue) * 100) / 100;
+      const pct = Math.round((desconto / normal.valorDisparos) * 100);
+      linhasH.push(`Desconto (${pct}%): ${reais(normal.valorDisparos)} - ${reais(pricing.totalValue)} = ${reais(desconto)}`);
+      porHora.tabelaTitulo = normal.faixaTitulo;
+      porHora.tabelaChip = normal.faixaChip;
+      porHora.tabelaLinhas = normal.faixaLinhas;
+      porHora.tabelaValor = normal.valorDisparos;
+    }
+    return porHora;
   }
 
   const a = pricing.antiga;

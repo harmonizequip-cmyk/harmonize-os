@@ -15,7 +15,7 @@ import type {
   RentalPricingBreakdown,
   MentoriaPricingBreakdown,
 } from "./rental-pricing";
-import { RESERVATION_FEE, TABELA_ANTIGA, TABELA_HORA, horasEntre, textoHoras } from "./rental-pricing";
+import { RESERVATION_FEE, TABELA_ANTIGA, TABELA_HORA, calculateRentalValue, horasEntre, textoHoras } from "./rental-pricing";
 import { DEFAULT_PREFERENCIAS, type Preferencias } from "./preferencias";
 import { CONTAS_PIX_PADRAO, contaPorCodigo, type ContaPix } from "./contas-pix";
 
@@ -308,6 +308,18 @@ function linhasDaTabela(pricing: RentalPricingBreakdown): string[] {
   const h = pricing.porHora;
   if (h) {
     out.push(...linhasPorHora(h));
+    // Comparação com a tabela normal: a cliente vê o desconto real.
+    let normal = 0;
+    try {
+      normal = h.disparos > 0 ? calculateRentalValue(h.disparos, config).totalValue : 0;
+    } catch {
+      normal = 0;
+    }
+    if (normal > pricing.totalValue) {
+      const desconto = Math.round((normal - pricing.totalValue) * 100) / 100;
+      out.push(`  Pela tabela normal (${fmtInt(h.disparos)} disparos): ${fmtMoney(normal)}`);
+      out.push(`  Desconto sobre a tabela (${Math.round((desconto / normal) * 100)}%): ${fmtMoney(desconto)}`);
+    }
     return out;
   }
   const a = pricing.antiga;

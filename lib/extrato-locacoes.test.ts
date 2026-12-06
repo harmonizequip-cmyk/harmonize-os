@@ -45,6 +45,10 @@ describe("conta em aberto", () => {
     expect(conta).toContain("Pacote de 10 h: R$ 4.500,00");
     expect(conta).toContain("Hora excedente: 6,5 h x R$ 250,00 = R$ 1.625,00");
     expect(conta.at(-1)).toBe("Desconto (7%): R$ 6.125,00 - R$ 5.700,00 = -R$ 425,00");
+    const d = montarDadosExtrato({ cliente: null, locacoes: [{ ...out, custoManual: null, disparos: 357137, valor: 5700, totalPago: 2000, saldo: 3700, notas }], pricing: DEFAULT_PRICING, hoje: "2026-12-06" });
+    const linhas = linhasRecibo(d);
+    expect(linhas.some((l) => l.rotulo === "Valor pela tabela normal" && l.valor === "R$ 24.999,59")).toBe(true);
+    expect(linhas.some((l) => l.rotulo === "Desconto real sobre a tabela (77%)" && l.valor === "-R$ 19.299,59")).toBe(true);
     const m = lerNotaPorHora("Disparo livre por hora: pacote de 4 h, 2 membrana(s) furada(s)");
     expect(m).toEqual({ pacoteHoras: 4, horasExcedentes: 0, membranas: 2 });
   });
