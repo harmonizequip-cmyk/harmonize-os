@@ -13,20 +13,30 @@ import ReceberPagamentoBotao from "@/components/ReceberPagamentoBotao";
 import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
 import { Atalho, Atalhos, LinkCliente } from "@/components/Atalhos";
 import { linkCliente, linkEvento, linkLocacao } from "@/lib/atalhos";
+import DataAcertoPagamento from "@/components/DataAcertoPagamento";
+import { situacaoPromessa, type PromessaPagamento } from "@/lib/promessa-pagamento";
 import type { Pendencias, PendenciaLocacao, TaxaVencida, ReservaSemDisparos } from "@/lib/pendencias";
 
-type Ordem = "valor" | "atraso";
+type Ordem = "valor" | "atraso" | "acerto";
 
 export default function PendenciasClient({
   pendencias,
   taxas,
   semDisparos,
   diasCobrancaTaxa,
+  promessas = {},
+  faltaSqlPromessa = false,
+  erroPromessa = null,
+  hoje,
 }: {
   pendencias: Pendencias;
   taxas: TaxaVencida[];
   semDisparos: ReservaSemDisparos[];
   diasCobrancaTaxa: number;
+  promessas?: Record<string, PromessaPagamento & { pagoDesde: number }>;
+  faltaSqlPromessa?: boolean;
+  erroPromessa?: string | null;
+  hoje: string;
 }) {
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("valor");
@@ -35,8 +45,16 @@ export default function PendenciasClient({
   const clientes = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     const lista = pendencias.clientes.filter((c) => !termo || c.cliente.toLowerCase().includes(termo));
+    if (ordem === "acerto") {
+      // Quem tem data de acerto primeiro, pela data; depois os outros pelo valor.
+      return [...lista].sort((a, b) => {
+        const pa = promessas[a.clientId]?.data ?? "9999";
+        const pb = promessas[b.clientId]?.data ?? "9999";
+        return pa === pb ? b.total - a.total : pa.localeCompare(pb);
+      });
+    }
     return [...lista].sort((a, b) => (ordem === "valor" ? b.total - a.total : b.maiorAtraso - a.maiorAtraso));
-  }, [pendencias.clientes, busca, ordem]);
+  }, [pendencias.clientes, busca, ordem, promessas]);
 
   function alternar(id: string) {
     setAbertos((prev) => {
@@ -214,6 +232,8 @@ export default function PendenciasClient({
         </div>
       )}
 
+      {erroPromessa && <p className="text-xs text-rose-700">{erroPromessa}</p>}
+
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={busca}
@@ -228,6 +248,7 @@ export default function PendenciasClient({
         >
           <option value="valor">Maior valor primeiro</option>
           <option value="atraso">Mais antigo primeiro</option>
+          <option value="acerto">Data de acerto</option>
         </select>
       </div>
 
@@ -258,6 +279,18 @@ export default function PendenciasClient({
                       {c.locacoes.length} {c.locacoes.length === 1 ? "locação" : "locações"} · mais antiga há{" "}
                       {c.maiorAtraso} {c.maiorAtraso === 1 ? "dia" : "dias"}
                     </p>
+                    {promessas[c.clientId] && (() => {
+                      const p = promessas[c.clientId];
+                      const s = situacaoPromessa(p, p.pagoDesde, c.total, hoje);
+                      const cor = s.tipo === "atrasada" ? "text-rose-600" : s.tipo === "hoje" || s.tipo === "parte" ? "text-amber-700" : s.tipo === "cumprida" ? "text-emerald-700" : "text-sky-700";
+                      return (
+                        <p className={`text-xs font-semibold ${cor}`}>
+                          Acerto {s.tipo === "hoje" ? "hoje" : formatDate(p.data)}
+                          {p.valor != null ? ` · ${formatCurrency(p.valor)}` : " · tudo"}
+                          {s.tipo === "atrasada" ? " · passou" : s.tipo === "cumprida" ? " · cumpriu" : ""}
+                        </p>
+                      );
+                    })()}
                   </div>
                   <p className="text-sm font-semibold text-amber-600">{formatCurrency(c.total)}</p>
                   <span className="text-xs text-neutral-400">{aberto ? "▲" : "▼"}</span>
@@ -267,6 +300,17 @@ export default function PendenciasClient({
 
                 {aberto && (
                   <div className="mt-3 space-y-2 border-t border-neutral-200 pt-3">
+                    <DataAcertoPagamento
+                      clienteId={c.clientId}
+                      nome={c.cliente}
+                      treatment={c.treatment}
+                      displayName={c.displayName}
+                      whatsapp={c.whatsapp}
+                      deve={c.total}
+                      promessa={promessas[c.clientId] ?? null}
+                      faltaSql={faltaSqlPromessa}
+                      hoje={hoje}
+                    />
                     {c.locacoes.map((l) => (
                       <div key={l.rentalId} className="space-y-1.5">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">

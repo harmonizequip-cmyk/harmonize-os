@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hojeLocal } from "@/lib/period";
 import { fetchSettings } from "@/lib/settings";
 import { buscarPendencias, buscarTaxasAReceber, buscarReservasSemDisparos } from "@/lib/pendencias";
+import { carregarPromessas } from "@/lib/promessa-pagamento";
 import PendenciasClient from "./PendenciasClient";
 
 // Controle de pendências de pagamento: quem está devendo, quanto e há
@@ -17,5 +18,18 @@ export default async function PendenciasPage() {
     buscarTaxasAReceber(supabase, hoje, diasCobrancaTaxa),
     buscarReservasSemDisparos(supabase, hoje),
   ]);
-  return <PendenciasClient pendencias={pendencias} taxas={taxas} semDisparos={semDisparos} diasCobrancaTaxa={diasCobrancaTaxa} />;
+  // Data de acerto de quem está devendo (sem o SQL, a tela segue sem ela).
+  const { promessas, faltaSql, erro } = await carregarPromessas(supabase, pendencias.clientes.map((c) => c.clientId));
+  return (
+    <PendenciasClient
+      pendencias={pendencias}
+      taxas={taxas}
+      semDisparos={semDisparos}
+      diasCobrancaTaxa={diasCobrancaTaxa}
+      promessas={Object.fromEntries(promessas)}
+      faltaSqlPromessa={faltaSql}
+      erroPromessa={erro}
+      hoje={hoje}
+    />
+  );
 }
