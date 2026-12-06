@@ -9,7 +9,7 @@
 // desconto (acima, como acréscimo), para a cliente ver o cálculo completo
 // (pedido do dono, 06/12/2026). Sem disparos ou sem tabela, "Valor combinado".
 
-import { descreverFaixa, reais, separarLinhaFaixa, type DadosImagemCalculo, type LinhaRecibo } from "./calculo-image";
+import { descreverFaixa, reais, separarLinhaFaixa, tabelaNormal, type DadosImagemCalculo, type LinhaRecibo } from "./calculo-image";
 import { calcularLocacao, calcularPorHora, pacoteHora, type PricingConfig, type RentalPricingBreakdown } from "./rental-pricing";
 
 export interface LocacaoExtrato {
@@ -83,7 +83,8 @@ export function contaDaFaixa(l: LocacaoExtrato, cfg: PricingConfig, tabelaAntiga
   }
   const faixa = descreverFaixa(pricing, hora ? null : l.custoManual ?? null, l.disparos);
   const aluguel = !hora && l.custoManual == null ? pricing.antiga?.aluguel ?? 0 : 0;
-  const linhas = [...faixa.faixaLinhas];
+  // No disparo livre, a comparação com a tabela normal sai à parte (linhasDaLocacao).
+  const linhas = hora ? faixa.faixaLinhas.filter((t) => !t.startsWith("Desconto (")) : [...faixa.faixaLinhas];
   if (aluguel > 0) linhas.push(`Aluguel do equipamento: ${reais(aluguel)}`);
   const conta = r2(faixa.valorDisparos + aluguel);
   if (!(conta > 0)) return null;
@@ -103,6 +104,19 @@ export function linhasDaLocacao(l: LocacaoExtrato, cfg: PricingConfig, tabelaAnt
   out.push({ tipo: "secao", rotulo: `Locação de ${periodoExtrato(l)}${l.equipamento ? ` · ${l.equipamento}` : ""}` });
   out.push({ tipo: "linha", rotulo: "Disparos realizados", valor: inteiro(l.disparos) });
   const conta = contaDaFaixa(l, cfg, tabelaAntiga);
+  // Disparo livre por hora: primeiro quanto sairia pela tabela normal.
+  const normal = lerNotaPorHora(l.notas) && conta ? tabelaNormal(l.disparos, calcularLocacao(l.disparos, cfg)) : null;
+  const base = r2(l.valor - (l.deslocamentoIncluso ? Number(l.valorDeslocamento ?? 0) : 0));
+  const mostrarNormal = normal != null && normal.valorDisparos > base + 0.01;
+  if (normal && mostrarNormal) {
+    out.push({ tipo: "secao", rotulo: `Pela tabela normal · ${normal.faixaChip}` });
+    for (const t of normal.faixaLinhas) {
+      const { rotulo, valor } = separarLinhaFaixa(t);
+      out.push({ tipo: "linha", rotulo, valor });
+    }
+    out.push({ tipo: "subtotal", rotulo: "Valor pela tabela normal", valor: reais(normal.valorDisparos) });
+    out.push({ tipo: "secao", rotulo: "Disparo livre por hora (o que ela paga)" });
+  }
   if (conta) {
     for (const t of conta) {
       const { rotulo, valor } = separarLinhaFaixa(t);
@@ -112,6 +126,16 @@ export function linhasDaLocacao(l: LocacaoExtrato, cfg: PricingConfig, tabelaAnt
     }
   }
   out.push({ tipo: "subtotal", rotulo: conta ? "Valor da locação" : "Valor combinado da locação", valor: reais(l.valor) });
+  if (normal && mostrarNormal) {
+    const desc = r2(normal.valorDisparos - base);
+    out.push({
+      tipo: "linha",
+      rotulo: `Desconto real sobre a tabela (${Math.round((desc / normal.valorDisparos) * 100)}%)`,
+      detalhe: `${reais(normal.valorDisparos)} - ${reais(base)}`,
+      valor: `-${reais(desc)}`,
+      tom: "credito",
+    });
+  }
   const desloc = Number(l.valorDeslocamento ?? 0);
   if (desloc > 0 && !l.deslocamentoIncluso) {
     out.push({

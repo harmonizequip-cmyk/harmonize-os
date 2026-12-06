@@ -68,7 +68,10 @@ describe("disparo livre por hora nas telas", () => {
     const f = descreverFaixa(b, null, 42000);
     expect(f.faixaTitulo).toBe("DISPARO LIVRE POR HORA");
     expect(f.valorDisparos).toBe(3000 + 250 + 280);
-    expect(f.faixaLinhas.at(-1)).toBe("42.000 disparos livres (não cobrados)");
+    expect(f.faixaLinhas).toContain("42.000 disparos livres (não cobrados)");
+    // Comparação com a tabela normal (desconto real).
+    expect(f.faixaLinhas.at(-1)).toBe("Desconto (25%): R$ 4.700,00 - R$ 3.530,00 = R$ 1.170,00");
+    expect(f.tabelaValor).toBe(4700);
   });
   it("desconto em % não incide sobre a membrana", () => {
     expect(valorDosDisparos({ isMentoria: false, shots: 42000, pricing: b, mentoriaPricing: null, custoManualPorDisparo: null })).toBe(3250);
