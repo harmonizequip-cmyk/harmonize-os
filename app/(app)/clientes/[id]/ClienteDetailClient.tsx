@@ -607,6 +607,7 @@ export default function ClienteDetailClient({
             kmIda: r.km_ida != null ? Number(r.km_ida) : null,
             deslocamentoIncluso: r.deslocamento_incluso_no_valor ?? null,
             custoManual: r.custo_disparo_manual != null ? Number(r.custo_disparo_manual) : null,
+            notas: r.notes ?? null,
             creditoTaxa: Number(r.creditoTaxa ?? 0),
             totalPago: Number(r.totalPago ?? 0),
             saldo: Number(r.saldo ?? 0),
