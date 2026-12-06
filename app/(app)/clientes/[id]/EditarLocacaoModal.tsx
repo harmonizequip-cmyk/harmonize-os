@@ -1,9 +1,10 @@
 "use client";
 
+import { lerFormaCobranca, valorPelaFormaCobranca, type FormaCobranca } from "@/lib/forma-cobranca";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { paraEscolha } from "@/lib/categorias";
-import { calcularLocacao, valorTotalDaTabela, type PricingConfig } from "@/lib/rental-pricing";
+import { DEFAULT_PRICING, type PricingConfig } from "@/lib/rental-pricing";
 import { formatCurrency } from "@/lib/format";
 import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
 import { valorParaNumero } from "@/lib/valor";
@@ -435,19 +436,32 @@ export default function EditarLocacaoModal({
     setContagens(nova);
   }
 
-  // Cliente com a tabela antiga (clients.tabela_antiga): o sugerido sai por ela, com o aluguel.
-  const [tabelaAntiga, setTabelaAntiga] = useState(false);
+  // Forma de cobrança combinada da cliente (clients.cobranca; sem o SQL, só a
+  // tabela antiga): o sugerido sai por ela, com desconto, aluguel e adicionais.
+  const [forma, setForma] = useState<FormaCobranca | null>(null);
   useEffect(() => {
     let vivo = true;
-    setTabelaAntiga(false);
+    setForma(null);
     if (!clientId) return;
     supabase
       .from("clients")
-      .select("tabela_antiga")
+      .select("tabela_antiga, cobranca")
       .eq("id", clientId)
       .maybeSingle()
       .then(({ data, error }) => {
-        if (vivo && !error && data) setTabelaAntiga(!!(data as { tabela_antiga?: boolean }).tabela_antiga);
+        if (!vivo) return;
+        if (!error) {
+          const d = data as { tabela_antiga?: boolean; cobranca?: unknown } | null;
+          return setForma(d ? lerFormaCobranca(d.cobranca, !!d.tabela_antiga) : null);
+        }
+        supabase
+          .from("clients")
+          .select("tabela_antiga")
+          .eq("id", clientId)
+          .maybeSingle()
+          .then(({ data: d2, error: e2 }) => {
+            if (vivo && !e2 && d2) setForma(lerFormaCobranca(null, !!(d2 as { tabela_antiga?: boolean }).tabela_antiga));
+          });
       });
     return () => {
       vivo = false;
@@ -458,11 +472,11 @@ export default function EditarLocacaoModal({
   const suggestedValue = useMemo(() => {
     if (!shotsCobrados || shotsCobrados <= 0) return null;
     try {
-      return valorTotalDaTabela(calcularLocacao(shotsCobrados, pricingConfig, tabelaAntiga));
+      return valorPelaFormaCobranca(shotsCobrados, pricingConfig ?? DEFAULT_PRICING, forma)?.total ?? null;
     } catch {
       return null;
     }
-  }, [shotsCobrados, pricingConfig, tabelaAntiga]);
+  }, [shotsCobrados, pricingConfig, forma]);
 
   function usarValorSugerido() {
     if (suggestedValue !== null) setValor(String(suggestedValue));
@@ -800,7 +814,7 @@ export default function EditarLocacaoModal({
                   onClick={usarValorSugerido}
                   className="text-xs text-brand-teal underline underline-offset-2"
                 >
-                  Usar sugerido{tabelaAntiga ? " (tabela antiga, com aluguel)" : ""}: {formatCurrency(suggestedValue)}
+                  Usar sugerido{forma ? " (combinado)" : ""}: {formatCurrency(suggestedValue)}
                 </button>
               )}
             </div>

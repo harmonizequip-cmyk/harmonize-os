@@ -1,5 +1,6 @@
 "use client";
 
+import { lerFormaCobranca, resumoFormaCobranca } from "@/lib/forma-cobranca";
 import IndicacaoFicha from "@/components/IndicacaoFicha";
 import RelacaoFicha from "@/components/RelacaoFicha";
 import type { PessoaClassificada } from "@/lib/relacionamento";
@@ -486,9 +487,11 @@ export default function ClienteDetailClient({
             Isenta de taxa de reserva
           </span>
         )}
-        {(client as { tabela_antiga?: boolean }).tabela_antiga && (
-          <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800">Tabela antiga de preço</span>
-        )}
+        {(() => {
+          // Forma de cobrança combinada (06/12/2026): mostra o resumo do combinado.
+          const f = lerFormaCobranca((client as { cobranca?: unknown }).cobranca, !!(client as { tabela_antiga?: boolean }).tabela_antiga);
+          return f ? <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800">Cobrança: {resumoFormaCobranca(f)}</span> : null;
+        })()}
         {textoProfissao(client.profissao, client.especialidade) && (
           <span className="rounded-full bg-neutral-100 px-3 py-1 font-medium text-neutral-700">{textoProfissao(client.profissao, client.especialidade)}</span>
         )}
@@ -596,6 +599,7 @@ export default function ClienteDetailClient({
           whatsapp={client.whatsapp}
           pricing={pricingConfig}
           tabelaAntiga={!!(client as { tabela_antiga?: boolean }).tabela_antiga}
+          forma={lerFormaCobranca((client as { cobranca?: unknown }).cobranca, !!(client as { tabela_antiga?: boolean }).tabela_antiga)}
           locacoes={rentals.filter(temSaldo).map((r) => ({
             id: r.id,
             data: r.event_date,

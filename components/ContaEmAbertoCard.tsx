@@ -5,6 +5,7 @@ import { ReceiptText } from "lucide-react";
 import CalculoImagemBotao from "@/components/CalculoImagemBotao";
 import { montarDadosExtrato, periodoExtrato, type LocacaoExtrato } from "@/lib/extrato-locacoes";
 import { DEFAULT_PRICING, type PricingConfig } from "@/lib/rental-pricing";
+import type { FormaCobranca } from "@/lib/forma-cobranca";
 import { formatCurrency } from "@/lib/format";
 import { hojeLocal } from "@/lib/period";
 
@@ -19,12 +20,14 @@ export default function ContaEmAbertoCard({
   locacoes,
   pricing,
   tabelaAntiga,
+  forma,
 }: {
   cliente: string | null;
   whatsapp?: string | null;
   locacoes: LocacaoExtrato[];
   pricing?: PricingConfig;
   tabelaAntiga?: boolean;
+  forma?: FormaCobranca | null;
 }) {
   const ordenadas = useMemo(() => [...locacoes].sort((a, b) => a.data.localeCompare(b.data)), [locacoes]);
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(locacoes.map((l) => l.id)));
@@ -33,9 +36,9 @@ export default function ContaEmAbertoCard({
   const dados = useMemo(
     () =>
       escolhidas.length
-        ? montarDadosExtrato({ cliente, locacoes: escolhidas, pricing: pricing ?? DEFAULT_PRICING, tabelaAntiga, hoje: hojeLocal() })
+        ? montarDadosExtrato({ cliente, locacoes: escolhidas, pricing: pricing ?? DEFAULT_PRICING, tabelaAntiga, forma, hoje: hojeLocal() })
         : null,
-    [cliente, escolhidas, pricing, tabelaAntiga]
+    [cliente, escolhidas, pricing, tabelaAntiga, forma]
   );
 
   if (ordenadas.length === 0) return null;
