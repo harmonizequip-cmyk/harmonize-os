@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { linhasRecibo } from "./calculo-image";
+import { lerFormaCobranca } from "./forma-cobranca";
 import { contaDaFaixa, lerNotaPorHora, montarDadosExtrato, type LocacaoExtrato } from "./extrato-locacoes";
 import { DEFAULT_PRICING } from "./rental-pricing";
 
@@ -63,5 +64,15 @@ describe("conta em aberto", () => {
   it("locação sem saldo fica de fora", () => {
     const d = montarDadosExtrato({ cliente: null, locacoes: [out, { ...nov, saldo: 0 }], pricing: DEFAULT_PRICING, hoje: "2026-11-28" });
     expect(d.total).toBe(1349.23);
+  });
+});
+
+describe("conta em aberto com a forma combinada", () => {
+  it("Dr. Eduardo: tabela antiga, 15% nos disparos e 1 aluguel acima de 80.000", () => {
+    const forma = lerFormaCobranca({ tabela: "antiga", descontoPct: 15, aluguel: "sempre" });
+    // 100.000 x 0,08 = 8.000; -1.200; + 497 = 7.297
+    const l: LocacaoExtrato = { id: "e", data: "2026-12-01", disparos: 100000, valor: 7297, saldo: 7297 };
+    const conta = contaDaFaixa(l, DEFAULT_PRICING, true, forma)!;
+    expect(conta).toEqual(["100.000 disparos x R$ 0,08 = R$ 8.000,00", "Desconto (15%): sobre R$ 8.000,00 = -R$ 1.200,00", "Aluguel do equipamento: R$ 497,00"]);
   });
 });

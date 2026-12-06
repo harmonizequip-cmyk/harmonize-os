@@ -10,6 +10,7 @@
 // (pedido do dono, 06/12/2026). Sem disparos ou sem tabela, "Valor combinado".
 
 import { descreverFaixa, reais, separarLinhaFaixa, tabelaNormal, type DadosImagemCalculo, type LinhaRecibo } from "./calculo-image";
+import { aluguelCombinado, type FormaCobranca } from "./forma-cobranca";
 import { calcularLocacao, calcularPorHora, pacoteHora, type PricingConfig, type RentalPricingBreakdown } from "./rental-pricing";
 
 export interface LocacaoExtrato {
@@ -71,7 +72,7 @@ export function lerNotaPorHora(notas: string | null | undefined): { pacoteHoras:
  * a última linha é o desconto ("Desconto (7%): R$ 6.125,00 - R$ 5.700,00 = R$ 425,00");
  * acima, um acréscimo. Null quando não dá para montar a conta.
  */
-export function contaDaFaixa(l: LocacaoExtrato, cfg: PricingConfig, tabelaAntiga: boolean): string[] | null {
+export function contaDaFaixa(l: LocacaoExtrato, cfg: PricingConfig, tabelaAntiga: boolean, forma: FormaCobranca | null = null): string[] | null {
   if (!(l.disparos > 0)) return null;
   const base = r2(l.valor - (l.deslocamentoIncluso ? Number(l.valorDeslocamento ?? 0) : 0));
   const hora = lerNotaPorHora(l.notas);
@@ -82,11 +83,28 @@ export function contaDaFaixa(l: LocacaoExtrato, cfg: PricingConfig, tabelaAntiga
     return null;
   }
   const faixa = descreverFaixa(pricing, hora ? null : l.custoManual ?? null, l.disparos);
-  const aluguel = !hora && l.custoManual == null ? pricing.antiga?.aluguel ?? 0 : 0;
+  const aluguel = !hora && l.custoManual == null && pricing.antiga ? aluguelCombinado(pricing.antiga.aluguel, forma?.aluguel) : 0;
   // No disparo livre, a comparação com a tabela normal sai à parte (linhasDaLocacao).
   const linhas = hora ? faixa.faixaLinhas.filter((t) => !t.startsWith("Desconto (")) : [...faixa.faixaLinhas];
+  // Desconto combinado no cadastro (só nos disparos), quando a conta com ele bate.
+  let combinado = 0;
+  if (!hora && forma?.descontoPct) {
+    const d = r2(faixa.valorDisparos * (forma.descontoPct / 100));
+    const adic = r2((forma.adicionais ?? []).reduce((s, a) => s + a.valor, 0));
+    if (Math.abs(r2(faixa.valorDisparos - d + aluguel + adic) - base) <= 0.01) {
+      combinado = d;
+      linhas.push(`Desconto (${String(forma.descontoPct).replace(".", ",")}%): sobre ${reais(faixa.valorDisparos)} = -${reais(d)}`);
+    }
+  }
   if (aluguel > 0) linhas.push(`Aluguel do equipamento: ${reais(aluguel)}`);
-  const conta = r2(faixa.valorDisparos + aluguel);
+  let adicionais = 0;
+  if (!hora) {
+    for (const a of forma?.adicionais ?? []) {
+      linhas.push(`${a.nome}: ${reais(a.valor)}`);
+      adicionais = r2(adicionais + a.valor);
+    }
+  }
+  const conta = r2(faixa.valorDisparos - combinado + aluguel + adicionais);
   if (!(conta > 0)) return null;
   const dif = r2(conta - base);
   if (dif > 0.01) {
@@ -99,11 +117,11 @@ export function contaDaFaixa(l: LocacaoExtrato, cfg: PricingConfig, tabelaAntiga
 }
 
 /** Linhas do recibo de uma locação, na ordem da imagem. */
-export function linhasDaLocacao(l: LocacaoExtrato, cfg: PricingConfig, tabelaAntiga: boolean): LinhaRecibo[] {
+export function linhasDaLocacao(l: LocacaoExtrato, cfg: PricingConfig, tabelaAntiga: boolean, forma: FormaCobranca | null = null): LinhaRecibo[] {
   const out: LinhaRecibo[] = [];
   out.push({ tipo: "secao", rotulo: `Locação de ${periodoExtrato(l)}${l.equipamento ? ` · ${l.equipamento}` : ""}` });
   out.push({ tipo: "linha", rotulo: "Disparos realizados", valor: inteiro(l.disparos) });
-  const conta = contaDaFaixa(l, cfg, tabelaAntiga);
+  const conta = contaDaFaixa(l, cfg, tabelaAntiga, forma);
   // Disparo livre por hora: primeiro quanto sairia pela tabela normal.
   const normal = lerNotaPorHora(l.notas) && conta ? tabelaNormal(l.disparos, calcularLocacao(l.disparos, cfg)) : null;
   const base = r2(l.valor - (l.deslocamentoIncluso ? Number(l.valorDeslocamento ?? 0) : 0));
@@ -157,6 +175,8 @@ export function montarDadosExtrato(params: {
   locacoes: LocacaoExtrato[];
   pricing: PricingConfig;
   tabelaAntiga?: boolean;
+  /** Forma de cobrança combinada da cliente (clients.cobranca). */
+  forma?: FormaCobranca | null;
   hoje: string;
 }): DadosImagemCalculo {
   const lista = [...params.locacoes].filter((l) => l.saldo > 0.009).sort((a, b) => a.data.localeCompare(b.data));
@@ -177,6 +197,6 @@ export function montarDadosExtrato(params: {
     ajustes: [],
     total,
     observacaoTotal: lista.length > 1 ? "Soma do que falta pagar de cada locação" : null,
-    extrato: lista.map((l) => linhasDaLocacao(l, params.pricing, !!params.tabelaAntiga)),
+    extrato: lista.map((l) => linhasDaLocacao(l, params.pricing, !!params.tabelaAntiga, params.forma ?? null)),
   };
 }

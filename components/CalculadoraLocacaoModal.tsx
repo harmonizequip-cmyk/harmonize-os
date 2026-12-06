@@ -28,6 +28,7 @@
 // rental_payments, do jeito que já era (definir_taxa_agendamento).
 // ============================================================
 
+import { aluguelCombinado, lerFormaCobranca, resumoFormaCobranca, type AluguelCobranca, type FormaCobranca } from "@/lib/forma-cobranca";
 import { avisarReservaCriada } from "@/lib/fila-datas";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -623,21 +624,53 @@ export default function CalculadoraLocacaoModal({
   // clients.tabela_antiga e pode ser trocada só nesta locação. Sem o SQL, nasce desmarcada.
   const [tabelaAntiga, setTabelaAntiga] = useState(false);
   const [tabelaAntigaDaCliente, setTabelaAntigaDaCliente] = useState(false);
+  // Forma de cobrança combinada no cadastro (clients.cobranca, 06/12/2026): a
+  // calculadora abre nela (tabela, desconto, aluguel, adicionais); tudo pode ser
+  // trocado só nesta locação. Sem o SQL, lê só a tabela antiga como antes.
+  const [formaCliente, setFormaCliente] = useState<FormaCobranca | null>(null);
+  const [formaCarregada, setFormaCarregada] = useState(false);
+  // Aluguel da tabela antiga combinado: pela regra, sempre 1 vez ou nenhum.
+  const [aluguelModo, setAluguelModo] = useState<AluguelCobranca>("tabela");
   useEffect(() => {
     let vivo = true;
     setTabelaAntigaDaCliente(false);
     setTabelaAntiga(false);
+    setFormaCliente(null);
+    setFormaCarregada(false);
+    setAluguelModo("tabela");
     if (!activeClientId || isMentoria) return;
+    const aplicar = (data: { tabela_antiga?: boolean; cobranca?: unknown } | null) => {
+      if (!vivo) return;
+      const marcada = !!data?.tabela_antiga;
+      const forma = data ? lerFormaCobranca(data.cobranca, marcada) : null;
+      setTabelaAntigaDaCliente(forma?.tabela === "antiga");
+      setFormaCliente(forma);
+      if (forma?.tabela === "antiga") {
+        setTabelaAntiga(true);
+        setAluguelModo(forma.aluguel ?? "tabela");
+      } else if (forma?.tabela === "hora") {
+        setPorHora(true);
+        if (forma.pacoteHoras) setPacoteHoras(forma.pacoteHoras);
+      } else if (forma?.tabela === "negociado" && forma.custoDisparo) {
+        setUsarCustoManual(true);
+        setCustoManualInput(String(forma.custoDisparo).replace(".", ","));
+      }
+      setFormaCarregada(true);
+    };
     supabase
       .from("clients")
-      .select("tabela_antiga")
+      .select("tabela_antiga, cobranca")
       .eq("id", activeClientId)
       .maybeSingle()
       .then(({ data, error }) => {
-        if (!vivo || error || !data) return;
-        const marcada = !!(data as { tabela_antiga?: boolean }).tabela_antiga;
-        setTabelaAntigaDaCliente(marcada);
-        setTabelaAntiga(marcada);
+        if (!error) return aplicar(data as { tabela_antiga?: boolean; cobranca?: unknown } | null);
+        // Sem o SQL da forma de cobrança: só a tabela antiga.
+        supabase
+          .from("clients")
+          .select("tabela_antiga")
+          .eq("id", activeClientId)
+          .maybeSingle()
+          .then(({ data: d2, error: e2 }) => aplicar(e2 ? null : (d2 as { tabela_antiga?: boolean } | null)));
       });
     return () => {
       vivo = false;
@@ -813,7 +846,7 @@ export default function CalculadoraLocacaoModal({
     custoManualPorDisparo,
   });
   // Na tabela antiga o aluguel é o da tabela (R$ 497, ou isento acima de 80.000).
-  const aluguelNumero = tabelaAntiga && pricing?.antiga ? pricing.antiga.aluguel : parseDecimal(aluguelValor);
+  const aluguelNumero = tabelaAntiga && pricing?.antiga ? aluguelCombinado(pricing.antiga.aluguel, aluguelModo) : parseDecimal(aluguelValor);
   const descontoRawNumero = parseDecimal(descontoValor);
   const descontoNumero =
     descontoTipo === "percentual" ? Math.round(subtotalParaDesconto * (descontoRawNumero / 100) * 100) / 100 : descontoRawNumero;
@@ -834,14 +867,24 @@ export default function CalculadoraLocacaoModal({
   // com parceiro. Tudo pode ser mudado ou tirado na tela.
   const automaticosDe = useRef<string | null>(null);
   useEffect(() => {
-    if (!activeClientId || isMentoria || !indicacaoCarregada || !parceiroCarregado) return;
+    if (!activeClientId || isMentoria || !indicacaoCarregada || !parceiroCarregado || !formaCarregada) return;
     if (automaticosDe.current === activeClientId) return;
     automaticosDe.current = activeClientId;
+    // Adicionais fixos combinados entram como itens (R$), removíveis.
+    const adicionais = formaCliente?.adicionais ?? [];
+    if (adicionais.length) {
+      setItensPersonalizados((prev) => [
+        ...prev,
+        ...adicionais.map((a) => ({ id: newId("item"), desc: a.nome, valor: a.valor, tipo: "mais" as const })),
+      ]);
+    }
     if (descontoValor.trim()) return; // o dono já digitou um desconto
-    if (descontoParceiroCliente) {
+    // Desconto combinado no cadastro vale antes do de parceiro.
+    const descontoFixo = formaCliente?.descontoPct ?? descontoParceiroCliente;
+    if (descontoFixo) {
       setDescontoTipo("percentual");
-      setDescontoValor(String(descontoParceiroCliente).replace(".", ","));
-      setCupomNome("PARCEIRO");
+      setDescontoValor(String(descontoFixo).replace(".", ","));
+      setCupomNome(formaCliente?.descontoPct ? "" : "PARCEIRO");
       if (descontoIndicacao) {
         setIndicacaoTirada(true);
         setItensPersonalizados((prev) =>
@@ -865,7 +908,7 @@ export default function CalculadoraLocacaoModal({
       setDescontoValor(String(Number(descontoIndicacao.percentual)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeClientId, isMentoria, indicacaoCarregada, parceiroCarregado]);
+  }, [activeClientId, isMentoria, indicacaoCarregada, parceiroCarregado, formaCarregada]);
 
   const itensLivres: ItemAjuste[] = useMemo(
     () =>
@@ -2233,6 +2276,12 @@ export default function CalculadoraLocacaoModal({
                       <p className="mt-1 text-xs text-neutral-500">Todos os disparos foram cobertos pelo crédito da cliente.</p>
                     </div>
                   )}
+                {formaCliente && (
+                  <p className="mb-2 rounded-xl border border-brand-teal/30 bg-brand-teal/5 p-2.5 text-xs text-neutral-700">
+                    <span className="block font-semibold text-brand-teal-dark">Combinado com esta cliente</span>
+                    {resumoFormaCobranca(formaCliente)}. Já aplicado abaixo; pode mudar só nesta locação.
+                  </p>
+                )}
                 {!tudoNoCredito && (
                   <label className="mb-2 flex items-start gap-2 rounded-xl border border-neutral-200 bg-white p-2.5 text-xs text-neutral-600">
                     <input
@@ -2370,7 +2419,7 @@ export default function CalculadoraLocacaoModal({
                       <span className="block text-sm font-medium text-neutral-800">Usar a tabela antiga</span>
                       Aluguel {formatCurrency(TABELA_ANTIGA.aluguel)} + R$ 0,12 / 0,10 / 0,08 por disparo, mínimo{" "}
                       {TABELA_ANTIGA.minimo.toLocaleString("pt-BR")}.
-                      {tabelaAntigaDaCliente && <span className="block text-neutral-400">Esta cliente está marcada com a tabela antiga no cadastro.</span>}
+                      {tabelaAntigaDaCliente && <span className="block text-neutral-400">Combinado no cadastro desta cliente.</span>}
                     </span>
                   </label>
                 )}
@@ -2483,12 +2532,28 @@ export default function CalculadoraLocacaoModal({
                 <div>
                   <label className="mb-1 block text-xs font-medium text-amber-600">+ Aluguel</label>
                   {tabelaAntiga && pricing?.antiga ? (
-                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                      {pricing.antiga.aluguel > 0 ? formatCurrency(pricing.antiga.aluguel) : "Isento"}
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                      {aluguelNumero > 0 ? formatCurrency(aluguelNumero) : "Isento"}
                       <span className="block text-[11px] text-amber-700">
-                        {pricing.antiga.aluguel > 0 ? "Tabela antiga, à parte" : `Acima de ${TABELA_ANTIGA.faixa2Ate.toLocaleString("pt-BR")}`}
+                        {aluguelModo === "sempre"
+                          ? "Combinado: sempre 1 aluguel"
+                          : aluguelModo === "nenhum"
+                            ? "Combinado: sem aluguel"
+                            : pricing.antiga.aluguel > 0
+                              ? "Tabela antiga, à parte"
+                              : `Acima de ${TABELA_ANTIGA.faixa2Ate.toLocaleString("pt-BR")}`}
                       </span>
-                    </p>
+                      <select
+                        value={aluguelModo}
+                        onChange={(e) => setAluguelModo(e.target.value as AluguelCobranca)}
+                        className="mt-1 w-full rounded border border-amber-200 bg-white px-1 py-1 text-[11px] text-amber-800"
+                        aria-label="Aluguel"
+                      >
+                        <option value="tabela">Pela regra da tabela</option>
+                        <option value="sempre">Sempre 1 aluguel</option>
+                        <option value="nenhum">Sem aluguel</option>
+                      </select>
+                    </div>
                   ) : (
                     <input
                       inputMode="decimal"

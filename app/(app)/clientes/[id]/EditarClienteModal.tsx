@@ -1,5 +1,7 @@
 "use client";
 
+import FormaCobrancaCampos from "@/components/FormaCobrancaCampos";
+import { formaDoRascunho, lerFormaCobranca, paraGravar, rascunhoDe, type RascunhoCobranca } from "@/lib/forma-cobranca";
 import { nomeDeExibicaoPadrao } from "@/lib/saudacao";
 import CaixaIsencaoTaxa from "@/components/CaixaIsencaoTaxa";
 import { useState } from "react";
@@ -30,6 +32,7 @@ interface Client {
   isento_taxa?: boolean;
   // Tabela de preço antiga (aluguel R$ 497 + disparo), migration 2026-11-07-tabela-antiga.
   tabela_antiga?: boolean;
+  cobranca?: unknown;
   desconto_parceiro?: number | null;
   // Profissão (código de lib/profissao.ts) e especialidade, migration 2026-12-03-profissao-cliente.
   profissao?: string | null;
@@ -105,7 +108,9 @@ export default function EditarClienteModal({
   const [notes, setNotes] = useState(client.notes ?? "");
   const [parceiro, setParceiro] = useState(client.parceiro ?? false);
   const [isentoTaxa, setIsentoTaxa] = useState(client.isento_taxa ?? false);
-  const [tabelaAntiga, setTabelaAntiga] = useState(client.tabela_antiga ?? false);
+  // Forma de cobrança combinada (06/12/2026): tabela, desconto, aluguel e adicionais.
+  const cobrancaOriginal = paraGravar(lerFormaCobranca(client.cobranca, client.tabela_antiga ?? false) ?? { tabela: "normal" });
+  const [cobranca, setCobranca] = useState<RascunhoCobranca>(() => rascunhoDe(lerFormaCobranca(client.cobranca, client.tabela_antiga ?? false)));
   // Desconto de parceiro em % (vazio = só parceira, sem desconto).
   const descontoParceiroOriginal = client.desconto_parceiro != null ? Number(client.desconto_parceiro) : null;
   const [descontoParceiro, setDescontoParceiro] = useState(descontoParceiroOriginal != null ? String(descontoParceiroOriginal).replace(".", ",") : "");
@@ -137,6 +142,14 @@ export default function EditarClienteModal({
       setError("O desconto de parceiro precisa ficar entre 0 e 100%.");
       return;
     }
+    const conv = formaDoRascunho(cobranca);
+    if (!conv.forma) {
+      setError(conv.erro);
+      return;
+    }
+    const cobrancaNova = paraGravar(conv.forma);
+    const tabelaAntiga = conv.forma.tabela === "antiga";
+    const mudouCobranca = JSON.stringify(cobrancaNova) !== JSON.stringify(cobrancaOriginal);
     const profissaoNova = profissao || null;
     const especialidadeNova = profissao && perguntaEspecialidade(profissao) ? especialidade.trim().slice(0, ESPECIALIDADE_MAX) || null : null;
     const descontoParceiroNovo = parceiro && descontoDigitado != null ? Math.round(descontoDigitado * 100) / 100 : null;
@@ -172,6 +185,8 @@ export default function EditarClienteModal({
         ...(descontoParceiroNovo !== descontoParceiroOriginal ? { desconto_parceiro: descontoParceiroNovo } : {}),
         // Só manda quando mudou: sem o SQL da tabela antiga, a coluna não existe.
         ...(tabelaAntiga !== (client.tabela_antiga ?? false) ? { tabela_antiga: tabelaAntiga } : {}),
+        // Forma de cobrança: só manda quando mudou (sem o SQL de 06/12, a coluna não existe).
+        ...(mudouCobranca ? { cobranca: cobrancaNova } : {}),
         // Profissão: só manda quando mudou (sem o SQL de 03/12, as colunas não existem).
         ...(profissaoNova !== (client.profissao ?? null) || especialidadeNova !== (client.especialidade ?? null)
           ? { profissao: profissaoNova, especialidade: especialidadeNova }
@@ -185,7 +200,11 @@ export default function EditarClienteModal({
     }
     setSaving(false);
     if (error) {
-      setError("Não foi possível salvar. Tente novamente.");
+      setError(
+        mudouCobranca && /cobranca/.test(error.message)
+          ? "Falta rodar o SQL da forma de cobrança."
+          : "Não foi possível salvar. Tente novamente."
+      );
       return;
     }
     onSaved();
@@ -472,19 +491,7 @@ export default function EditarClienteModal({
             </div>
           )}
           <CaixaIsencaoTaxa checked={isentoTaxa} onChange={setIsentoTaxa} parceiro={parceiro} />
-          <label className="flex items-start gap-2.5 rounded-lg border border-neutral-300 p-3">
-            <input
-              type="checkbox"
-              checked={tabelaAntiga}
-              onChange={(e) => setTabelaAntiga(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-brand-teal"
-            />
-            <span className="text-xs text-neutral-600">
-              <span className="block text-sm font-medium text-neutral-800">Tabela antiga de preço</span>
-              Aluguel R$ 497,00 + R$ 0,12 até 40.000, R$ 0,10 até 80.000 e R$ 0,08 acima (isento do aluguel); mínimo de 15.000
-              disparos. A calculadora já abre nela para esta cliente, com opção de trocar na hora.
-            </span>
-          </label>
+          <FormaCobrancaCampos valor={cobranca} onChange={setCobranca} />
         </div>
 
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
