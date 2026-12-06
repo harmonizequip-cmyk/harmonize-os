@@ -4949,7 +4949,7 @@ Rotas: `/cadastro/[token]`, `/portal`, `/portal/[id]`, `/portal/novo`, `/portal/
 
 ### Fila de datas
 
-`/agenda/fila` (`app/(app)/agenda/fila/`): para cada data pedida, quem pediu por ordem de chegada (a primeira tem a preferência), lido de `cliente_anotacoes` (180 dias) e cruzado com `calendar_events` (reservas de HIPRO tiram a cliente das filas) e `bloqueios_equipamento`. Regras em `lib/fila-datas.ts`. Ao criar reserva (Reservar HIPRO, `create_rental` pela calculadora), o evento `harmonize:reserva-criada` abre o `ManterNaFilaHost`, que pergunta se alguma outra data pedida fica na fila; a escolha vira a anotação "Manter na fila de espera: ..." (`salvar_anotacao_cliente`). Sem tabela nova.
+`/agenda/fila` (`app/(app)/agenda/fila/`): para cada data pedida, quem pediu por ordem de chegada (a primeira tem a preferência), lido de `cliente_anotacoes` (180 dias) e cruzado com `calendar_events` (reservas de HIPRO tiram a cliente das filas) e `bloqueios_equipamento`. Regras em `lib/fila-datas.ts`. Ao criar reserva (Reservar HIPRO, `create_rental` pela calculadora), o evento `harmonize:reserva-criada` abre o `ManterNaFilaHost`, que pergunta se alguma outra data pedida fica na fila; a escolha vira a anotação "Manter na fila de espera: ..." (`salvar_anotacao_cliente`). Sem tabela nova. Prazo de 24 horas para decidir a data (oferta pela fila, resposta "está livre" de `pedidos_data` ou pré-reserva com taxa pendente), prorrogável por +24 h ou combinado (anotações), em `lib/fila-datas.ts`; `lib/carregar-prazos.ts` alimenta o bloco "Prazo acabando sem pagamento" da fila e o aviso `prazos-datas` do Dashboard.
 
 ### Data de acerto nas Pendências
 

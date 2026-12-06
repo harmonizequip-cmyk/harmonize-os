@@ -3,6 +3,7 @@
 // WhatsApp. Banco: pedidos_data, pedir_datas, cancelar_pedido_data, responder_pedido_data.
 
 import { hiproLivreNoDia, type OcupacaoPorHipro } from "./encaixe";
+import { fimDoPrazo, frasePrazo, PRAZO_HORAS } from "./fila-datas";
 
 /** Na tela do portal dá para marcar até 6 meses à frente (o mês atual conta como 0). */
 export const MESES_PEDIDO_PORTAL = 6;
@@ -70,9 +71,16 @@ function listaDatas(datas: string[]): string {
 }
 
 /** Resposta "está livre": as datas pedidas que estão livres. */
-export function mensagemPedidoLivre(saudacao: string, livres: string[]): string {
+export function mensagemPedidoLivre(saudacao: string, livres: string[], agora: string = new Date().toISOString()): string {
   const uma = livres.length === 1;
-  return `${saudacao} Recebi seu pedido pelo Planejador. ${uma ? `O dia ${listaDatas(livres)} está livre` : `Os dias ${listaDatas(livres)} estão livres`}. Quer que eu já reserve o HIPRO para você?`;
+  return `${saudacao} Recebi seu pedido pelo Planejador. ${uma ? `O dia ${listaDatas(livres)} está livre` : `Os dias ${listaDatas(livres)} estão livres`}. ${frasePrazo(agora)} Quer que eu já reserve o HIPRO para você?`;
+}
+
+/** Para a cliente, no portal: pedido respondido "está livre" e o prazo de 24 horas (prorrogação feita pelo dono vai pelo WhatsApp). */
+export function prazoDoPedidoLivre(p: Pick<PedidoData, "status" | "resposta" | "respondido_em">, agora: string): { ate: string; vencido: boolean } | null {
+  if (p.status !== "respondido" || p.resposta !== "disponivel" || !p.respondido_em) return null;
+  const ate = fimDoPrazo(p.respondido_em);
+  return { ate, vencido: new Date(agora) > new Date(ate) };
 }
 
 /** Resposta "não deu": as datas pedidas estão ocupadas; convida para ver outras. */
@@ -130,7 +138,10 @@ export function lerMinhasReservas(bruto: unknown): MinhaReserva[] {
 export function rotuloReserva(r: Pick<MinhaReserva, "situacao" | "taxa_valor">): { titulo: string; detalhe: string } {
   if (r.situacao === "reservado") return { titulo: "Reservado", detalhe: "Sua data está garantida." };
   const valor = r.taxa_valor ? ` de ${reais(Number(r.taxa_valor))}` : "";
-  return { titulo: "Pré-reserva", detalhe: `A data fica garantida quando a taxa de reserva${valor} for paga e confirmada pela Harmonize.` };
+  return {
+    titulo: "Pré-reserva",
+    detalhe: `A data fica garantida quando a taxa de reserva${valor} for paga e confirmada pela Harmonize. Pague em até ${PRAZO_HORAS} horas: sem o pagamento, a data pode passar para a próxima pessoa da fila.`,
+  };
 }
 
 /** Texto que acompanha o comprovante no WhatsApp. */

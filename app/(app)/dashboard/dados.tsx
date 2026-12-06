@@ -33,6 +33,8 @@ import { montarPlanoMeta } from "@/lib/plano-meta";
 import PlanoDaMeta from "@/components/dashboard/PlanoDaMeta";
 import { filtrarAvisosOcultos } from "@/lib/avisos-dashboard";
 import { carregarLembretesFatura } from "@/lib/carregar-lembrete-fatura";
+import { carregarPrazos, type PrazoComCliente } from "@/lib/carregar-prazos";
+import { textoHoras } from "@/lib/fila-datas";
 import { diaMes, linkImportarFatura, type LembreteFatura } from "@/lib/lembrete-fatura";
 
 function formatWeekdayDate(dateStr: string) {
@@ -459,6 +461,15 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
     .order("created_at", { ascending: true })
     .limit(20);
 
+  // Prazo de 24 horas para decidir a data acabando ou vencido sem pagamento (06/12/2026).
+  // Falha aqui não derruba o Dashboard: só não mostra o aviso.
+  let prazosAcabando: PrazoComCliente[] = [];
+  try {
+    prazosAcabando = await carregarPrazos(supabase, todayStr);
+  } catch {
+    prazosAcabando = [];
+  }
+
   // Taxa de reserva que a cliente disse ter pago pelo portal, esperando o dono conferir.
   const { data: taxasAvisadas } = await supabase
     .from("calendar_events")
@@ -834,6 +845,19 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       detalhe: "Conferir o comprovante no WhatsApp e confirmar a taxa",
       href: n === 1 ? `/agenda?evento=${t.id}` : "/pendencias",
       nivel: "atencao",
+    });
+  }
+  if (prazosAcabando.length > 0) {
+    const n = prazosAcabando.length;
+    const p = prazosAcabando[0];
+    const nome = p.cliente?.display_name || p.cliente?.name || "Uma cliente";
+    avisos.push({
+      id: "prazos-datas",
+      icone: "agenda",
+      texto: n === 1 ? `${nome} ainda não pagou a taxa do dia ${p.data.slice(8, 10)}/${p.data.slice(5, 7)}` : `${n} clientes com prazo da data acabando sem pagar`,
+      detalhe: n === 1 ? `Prazo ${textoHoras(p.horas)}: chamar para saber se ela fica com a data` : "Chamar cada uma para saber se fica com a data",
+      href: "/agenda/fila#prazos",
+      nivel: prazosAcabando.some((x) => x.vencido) ? "urgente" : "atencao",
     });
   }
   if (pedidosAbertos && pedidosAbertos.length > 0) {

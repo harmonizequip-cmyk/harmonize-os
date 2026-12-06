@@ -4,8 +4,9 @@ import { hojeLocal, somarDias } from "@/lib/period";
 import { buscarTodas } from "@/lib/buscar-todas";
 import { agendaDoEncaixe } from "@/lib/encaixe";
 import { situacaoDaData, type SituacaoData } from "@/lib/pedidos-data";
-import { filaCompleta, type AnotacaoFila, type ReservaFila } from "@/lib/fila-datas";
+import { aplicarPrazos, filaCompleta, ofertasDasAnotacoes, type AnotacaoFila, type Oferta, type ReservaFila } from "@/lib/fila-datas";
 import HeroTela from "@/components/ui/HeroTela";
+import { carregarPrazos, type PrazoComCliente } from "@/lib/carregar-prazos";
 import FilaDatasClient, { type DataNaFila } from "./FilaDatasClient";
 
 // Fila de datas (06/12/2026, pedido do dono): cada data pedida pelas clientes,
@@ -28,6 +29,7 @@ export default async function FilaDatasPage() {
   let erro: string | null = null;
   let datas: DataNaFila[] = [];
   let equipamentos: { id: string; code: string; name: string }[] = [];
+  let prazos: PrazoComCliente[] = [];
 
   try {
     const [anotacoes, reservasRes] = await Promise.all([
@@ -52,6 +54,18 @@ export default async function FilaDatasPage() {
         .limit(3000),
     ]);
     if (reservasRes.error) throw new Error(`Não consegui ler as reservas: ${reservasRes.error.message}`);
+    // Ofertas ("data livre") feitas pela fila (anotação) ou pela resposta "está livre" dos pedidos do portal.
+    const ofertas: Oferta[] = ofertasDasAnotacoes(anotacoes);
+    const pedidosLivres = await supabase
+      .from("pedidos_data")
+      .select("client_id, datas, respondido_em")
+      .eq("status", "respondido")
+      .eq("resposta", "disponivel")
+      .gte("respondido_em", desde);
+    for (const p of (pedidosLivres.data ?? []) as { client_id: string; datas: string[]; respondido_em: string }[]) {
+      for (const d of p.datas) ofertas.push({ client_id: p.client_id, data: d, em: p.respondido_em, tipo: "oferta" });
+    }
+    const agora = new Date().toISOString();
     const { filas, sairamPorReserva } = filaCompleta(anotacoes, hoje, (reservasRes.data ?? []) as ReservaFila[]);
 
     const ids = [...new Set([...filas.values(), ...sairamPorReserva.values()].flat().map((p) => p.clientId))];
@@ -90,14 +104,18 @@ export default async function FilaDatasPage() {
         data: d,
         situacao: situacaoDaData(d, hoje, porHipro) as SituacaoData,
         ocupantes: ocupantes.get(d) ?? [],
-        fila: (filas.get(d) ?? [])
-          .filter((p) => clientes.has(p.clientId) && !clientes.get(p.clientId)!.is_test)
-          .map((p) => ({ ...p, cliente: clientes.get(p.clientId)! })),
+        fila: aplicarPrazos(
+          d,
+          (filas.get(d) ?? []).filter((p) => clientes.has(p.clientId) && !clientes.get(p.clientId)!.is_test),
+          ofertas,
+          agora
+        ).map((p) => ({ ...p, cliente: clientes.get(p.clientId)! })),
         sairam: (sairamPorReserva.get(d) ?? [])
           .filter((p) => clientes.has(p.clientId) && !clientes.get(p.clientId)!.is_test)
           .map((p) => ({ ...p, cliente: clientes.get(p.clientId)! })),
       })).filter((d) => d.fila.length > 0 || d.sairam.length > 0);
     }
+    prazos = await carregarPrazos(supabase, hoje);
   } catch (e) {
     erro = e instanceof Error ? e.message : String(e);
   }
@@ -112,14 +130,14 @@ export default async function FilaDatasPage() {
         etiqueta="Agenda"
         rotulo="Fila de datas"
         valor={comFila.length === 0 ? "Nenhuma data pedida" : `${comFila.length} ${comFila.length === 1 ? "data pedida" : "datas pedidas"}`}
-        apoio="Quem pediu primeiro tem a preferência. Quem já marcou uma reserva sai das outras datas que tinha pedido."
+        apoio="Quem pediu primeiro tem a preferência. Avisada que a data está livre, tem 24 horas para pagar a taxa (você pode prorrogar ou combinar outro prazo); se não pagar, a vez passa para a próxima. Quem reservou sai das outras datas."
         tom={comFila.length > 0 ? "alerta" : "ok"}
         chips={[
           { texto: `${pessoas} ${pessoas === 1 ? "pessoa" : "pessoas"} esperando`, icone: ListOrdered },
           ...(disputadas > 0 ? [{ texto: `${disputadas} com mais de uma pessoa`, icone: ListOrdered }] : []),
         ]}
       />
-      <FilaDatasClient datas={datas} equipamentos={equipamentos} erro={erro} hoje={hoje} />
+      <FilaDatasClient prazos={prazos} datas={datas} equipamentos={equipamentos} erro={erro} hoje={hoje} />
     </div>
   );
 }

@@ -13,7 +13,8 @@ import { createClient } from "@/lib/supabase/client";
 import { avisar, confirmar } from "@/components/Dialogos";
 import EscolherDatasInteresse from "@/components/EscolherDatasInteresse";
 import { rotuloDataCurta } from "@/lib/datas-interesse";
-import { MESES_PEDIDO_PORTAL, ordenarPedidos, rotuloPedidoParaCliente, type PedidoData } from "@/lib/pedidos-data";
+import { MESES_PEDIDO_PORTAL, ordenarPedidos, prazoDoPedidoLivre, rotuloPedidoParaCliente, type PedidoData } from "@/lib/pedidos-data";
+import { PRAZO_HORAS, textoDataHora } from "@/lib/fila-datas";
 
 const MSG_FALTA_SQL = "Ainda não dá para mandar pedidos por aqui. Fale com a Harmonize no WhatsApp.";
 
@@ -39,6 +40,7 @@ export default function PedirDatas({
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
   const [cancelando, setCancelando] = useState<string | null>(null);
+  const [agora] = useState(() => new Date().toISOString());
   const lista = ordenarPedidos(pedidos);
 
   async function enviar() {
@@ -96,7 +98,8 @@ export default function PedirDatas({
           <AlertTriangle size={17} className="mt-0.5 flex-shrink-0" />
           <p>
             <strong>Isto é um pedido de interesse, não é reserva.</strong> A data só fica sua quando a Harmonize confirmar no WhatsApp e ela aparecer em
-            &ldquo;Minhas reservas&rdquo;. Se mais de uma pessoa pedir a mesma data, a preferência é de quem pediu primeiro.
+            &ldquo;Minhas reservas&rdquo;. Se mais de uma pessoa pedir a mesma data, a preferência é de quem pediu primeiro.{" "}
+            <strong>Quando a Harmonize avisar que a data está livre, você tem {PRAZO_HORAS} horas para pagar a taxa de reserva.</strong> Sem o pagamento nesse prazo, a data passa para a próxima pessoa da fila.
           </p>
         </div>
 
@@ -152,6 +155,20 @@ export default function PedirDatas({
               ))}
             </div>
             {p.observacao && <p className="mt-1.5 text-xs text-neutral-600">&ldquo;{p.observacao}&rdquo;</p>}
+            {(() => {
+              const prazo = prazoDoPedidoLivre(p, agora);
+              if (!prazo) return null;
+              return prazo.vencido ? (
+                <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-2 text-xs font-semibold text-rose-700">
+                  O prazo de {PRAZO_HORAS} horas acabou em {textoDataHora(prazo.ate)} e a data pode ter passado para outra pessoa. Se a Harmonize combinou outro prazo com você, vale o combinado. Se ainda quiser, fale com ela no WhatsApp.
+                </p>
+              ) : (
+                <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900">
+                  <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+                  Data livre para você! Pague a taxa de reserva até {textoDataHora(prazo.ate)} para garantir. Depois disso, a data passa para a próxima pessoa da fila.
+                </p>
+              );
+            })()}
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 text-xs text-neutral-600">
                 {p.status === "aberto" ? <Clock3 size={14} className="text-brand-teal-dark" /> : p.status === "respondido" ? <MessageCircle size={14} className="text-emerald-600" /> : <X size={14} />}
