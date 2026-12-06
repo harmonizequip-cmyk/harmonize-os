@@ -6,21 +6,24 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Clock3, MessageCircle, RotateCcw, Star } from "lucide-react";
+import { AlarmClock, CalendarPlus, Clock3, MessageCircle, RotateCcw, Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { avisar } from "@/components/Dialogos";
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
 import { LinkCliente } from "@/components/Atalhos";
 import MenuAtalhosCliente from "@/components/MenuAtalhosCliente";
+import AcoesPrazo from "@/components/AcoesPrazo";
+import type { PrazoComCliente } from "@/lib/carregar-prazos";
+import { textoHoras } from "@/lib/fila-datas";
 import ReservarHiproModal from "../ReservarHiproModal";
 import { buildWhatsAppLink } from "@/lib/format";
 import { saudacaoCurta } from "@/lib/saudacao";
 import { rotuloDataCurta } from "@/lib/datas-interesse";
 import { dataAtendivel, rotuloSituacao, type SituacaoData } from "@/lib/pedidos-data";
-import { anotacaoManterNaFila, mensagemDataNaFila, posicao, rotuloOrigemPedido, type PosicaoFila } from "@/lib/fila-datas";
+import { anotacaoManterNaFila, anotacaoOferta, mensagemDataNaFila, posicao, PRAZO_HORAS, rotuloOrigemPedido, textoDataHora, type PosicaoFila } from "@/lib/fila-datas";
 
 type Cli = { id: string; name: string | null; display_name: string | null; treatment: string | null; whatsapp: string | null; city: string | null };
-type Pessoa = PosicaoFila & { cliente: Cli };
+type Pessoa = PosicaoFila & { cliente: Cli; ofertaEm?: string | null; prazoAte?: string | null; prazoVencido?: boolean };
 
 export interface DataNaFila {
   data: string;
@@ -51,7 +54,9 @@ export default function FilaDatasClient({
   datas,
   equipamentos,
   erro,
+  prazos = [],
 }: {
+  prazos?: PrazoComCliente[];
   datas: DataNaFila[];
   equipamentos: { id: string; code: string; name: string }[];
   erro: string | null;
@@ -71,13 +76,55 @@ export default function FilaDatasClient({
     router.refresh();
   }
 
+  // Avisou que a data está livre: grava a oferta (começa o prazo de 48 horas). O link do WhatsApp abre normalmente.
+  async function registrarOferta(p: Pessoa, data: string) {
+    const { error } = await createClient().rpc("salvar_anotacao_cliente", { p_client_id: p.clientId, p_texto: anotacaoOferta(data), p_origem: "digitada" });
+    if (error) return avisar(`Não consegui marcar o prazo: ${error.message}`, "erro");
+    router.refresh();
+  }
+
   function equipOrdenados(hipro: string | null) {
     return hipro ? [...equipamentos].sort((a, b) => (a.code === hipro ? -1 : b.code === hipro ? 1 : 0)) : equipamentos;
   }
 
   if (erro) return <p className="cartao p-4 text-sm text-rose-700">{erro}</p>;
+
+  const blocoPrazos = prazos.length > 0 && (
+    <section id="prazos" className="scroll-mt-4 space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-amber-900">
+        <AlarmClock size={16} /> Prazo acabando sem pagamento ({prazos.length})
+      </h2>
+      <p className="text-xs text-amber-900/80">Chame a cliente para saber se ela fica com a data. Se não ficar, passe para a próxima da fila.</p>
+      {prazos.map((p) => (
+        <div key={`${p.clientId}|${p.data}|${p.origem}`} className="rounded-xl bg-white p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-neutral-900">
+                <LinkCliente id={p.clientId}>{p.cliente?.display_name || p.cliente?.name || "Cliente"}</LinkCliente>
+              </p>
+              <p className="text-xs capitalize text-neutral-600">
+                {rotuloDataCurta(p.data)} · {p.origem === "pre_reserva" ? "pré-reserva, taxa não paga" : "data oferecida pela fila"}
+              </p>
+              <p className={`mt-1 text-xs font-semibold ${p.vencido ? "text-rose-700" : "text-amber-800"}`}>
+                Prazo até {textoDataHora(p.prazoAte)} · {textoHoras(p.horas)}
+              </p>
+            </div>
+            {p.eventId && (
+              <a href={`/agenda?evento=${p.eventId}`} className="flex-shrink-0 text-xs font-semibold text-brand-teal-dark">
+                Abrir na agenda
+              </a>
+            )}
+          </div>
+          <AcoesPrazo clienteId={p.clientId} cliente={p.cliente} data={p.data} prazoAte={p.prazoAte} vencido={p.vencido} />
+        </div>
+      ))}
+    </section>
+  );
+
   if (datas.length === 0)
-    return (
+    return prazos.length > 0 ? (
+      <div className="space-y-3">{blocoPrazos}</div>
+    ) : (
       <p className="cartao p-6 text-center text-sm text-neutral-500">
         Ninguém pediu data ainda. Entram aqui os pedidos do portal, as datas do formulário e as anotações de interesse com data (ex.: &quot;interesse no dia 10/12&quot;).
       </p>
@@ -85,6 +132,7 @@ export default function FilaDatasClient({
 
   return (
     <div className="space-y-3">
+      {blocoPrazos}
       {datas.map((d) => {
         const atende = dataAtendivel(d.situacao);
         const hiproLivre = d.situacao.tipo === "um" ? d.situacao.hipro : null;
@@ -99,7 +147,7 @@ export default function FilaDatasClient({
             {d.fila.length > 0 ? (
               <ol className="space-y-2">
                 {d.fila.map((p, i) => {
-                  const vez = i === 0;
+                  const vez = i === 0 && !p.prazoVencido;
                   const wa = atende ? buildWhatsAppLink(p.cliente.whatsapp, mensagemDataNaFila(saudacaoCurta({ name: p.cliente.name, treatment: p.cliente.treatment, displayName: p.cliente.display_name }), d.data)) : null;
                   return (
                     <li key={p.clientId} className={`rounded-xl border p-3 ${vez ? "border-brand-teal bg-teal-50/60" : "border-neutral-200 bg-white"}`}>
@@ -122,6 +170,15 @@ export default function FilaDatasClient({
                             {p.cliente.city && <span className="capitalize">{p.cliente.city.toLowerCase()}</span>}
                           </p>
                           <p className="mt-1 line-clamp-2 text-xs text-neutral-600">{p.texto}</p>
+                          {p.prazoAte && (
+                            <p className={`mt-1.5 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ${p.prazoVencido ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>
+                              <AlarmClock size={13} />
+                              {p.prazoVencido
+                                ? `Prazo de ${PRAZO_HORAS} h vencido em ${textoDataHora(p.prazoAte)}: a vez passou para a próxima`
+                                : `Avisada em ${textoDataHora(p.ofertaEm!)} · prazo até ${textoDataHora(p.prazoAte)}`}
+                            </p>
+                          )}
+                          {p.prazoAte && <AcoesPrazo clienteId={p.clientId} cliente={p.cliente} data={d.data} prazoAte={p.prazoAte} vencido={!!p.prazoVencido} />}
                         </div>
                         <MenuAtalhosCliente clienteId={p.clientId} nome={nomeDe(p.cliente)} whatsapp={p.cliente.whatsapp} className="-mr-2 flex-shrink-0" />
                       </div>
@@ -134,17 +191,18 @@ export default function FilaDatasClient({
                           >
                             <CalendarPlus size={14} /> Reservar
                           </button>
-                          {wa && (
+                          {wa && !p.ofertaEm && (
                             <a
                               href={wa}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={() => registrarOferta(p, d.data)}
                               data-conversa-cliente={p.clientId}
                               data-conversa-nome={nomeDe(p.cliente)}
                               data-conversa-origem="agenda"
                               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-brand-teal py-2 text-xs font-semibold text-brand-teal"
                             >
-                              <MessageCircle size={14} /> Avisar que está livre
+                              <MessageCircle size={14} /> Avisar que está livre ({PRAZO_HORAS} h)
                             </a>
                           )}
                         </div>

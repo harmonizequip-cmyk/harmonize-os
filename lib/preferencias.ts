@@ -169,6 +169,7 @@ export const AVISOS_DASHBOARD: { id: string; rotulo: string; dica: string }[] = 
   { id: "cadastros", rotulo: "Cadastros novos do formulário", dica: "Conferir e liberar na Academy." },
   { id: "indicacoes", rotulo: "Indicações para ligar", dica: "Nome de quem indicou que não bateu com um cadastro só." },
   { id: "taxa-comprovante", rotulo: "Cliente disse que pagou a taxa", dica: "Avisou pelo portal e mandou o comprovante no WhatsApp: conferir e confirmar." },
+  { id: "prazos-datas", rotulo: "Prazo da data acabando sem pagamento", dica: "Data oferecida ou pré-reserva com a taxa não paga e o prazo de 24 horas acabando ou vencido." },
   { id: "pedidos-data", rotulo: "Pedidos de data das clientes", dica: "Cliente pediu uma data pelo portal (Quero alugar) e ainda não foi respondida." },
   { id: "importar-fatura", rotulo: "Importar fatura do cartão", dica: "Depois do fechamento, até importar o OFX." },
   { id: "descontos-vencendo", rotulo: "Descontos de indicação vencendo", dica: "Faltam 3 dias ou menos." },
