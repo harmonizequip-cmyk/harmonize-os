@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CalendarHeart } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { hojeLocal, somarDias } from "@/lib/period";
@@ -88,7 +89,11 @@ export default async function PedidosDataPage(props: { searchParams: Promise<{ p
         apoio="A cliente marca as datas no portal (Quero alugar). Veja se está livre, reserve e responda no WhatsApp."
         tom={abertos > 0 ? "alerta" : "ok"}
         chips={[{ texto: "Ela não vê a agenda", icone: CalendarHeart }]}
-      />
+      >
+        <Link href="/agenda/fila" className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white">
+          Ver a fila por data
+        </Link>
+      </HeroTela>
       <PedidosDataClient pedidos={pedidos} equipamentos={equipamentos} erro={erro} destaque={sp.pedido ?? null} />
     </div>
   );

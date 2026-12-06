@@ -63,6 +63,11 @@ const INTERESSE = /interess|quer alugar|quero alugar|querendo alugar|pensa em al
 
 const DESISTIU = /\bdesisti(u|ram|ndo)?\b/;
 
+/** A anotação diz que ela desistiu (tira as datas citadas). */
+export function falaDeDesistencia(texto: string): boolean {
+  return DESISTIU.test(semAcento(texto));
+}
+
 /** A anotação fala de interesse em alugar ou de esperar uma vaga. */
 export function falaDeInteresse(texto: string): boolean {
   return INTERESSE.test(semAcento(texto));
