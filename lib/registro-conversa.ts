@@ -26,7 +26,8 @@ export type OrigemConversa =
   | "saude"
   | "tarefas"
   | "funil"
-  | "assistente";
+  | "assistente"
+  | "whatsapp";
 
 export const RESULTADOS: { id: Resultado; rotulo: string }[] = [
   { id: "agendou", rotulo: "Agendou" },

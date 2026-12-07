@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   agruparPorDia,
+  esperandoResposta,
   filtrarConversas,
   formatarTelefone,
   horaNaLista,
@@ -363,6 +364,33 @@ describe("tela", () => {
     expect(filtrarConversas(lista, "arquivadas", "", nome).map((c) => c.id)).toEqual(["c"]);
     expect(filtrarConversas(lista, "todas", "brúna", nome).map((c) => c.id)).toEqual(["b"]);
     expect(filtrarConversas(lista, "todas", "98765", nome).map((c) => c.id)).toEqual(["a", "b"]);
+  });
+
+  it("esperando resposta: só quando a última é dela, âmbar depois de 1 h, vermelho depois de 24 h", () => {
+    const agora = new Date("2026-12-07T12:00:00Z");
+    const em = (min: number) => new Date(agora.getTime() - min * 60000).toISOString();
+    expect(esperandoResposta({ ultima_direcao: "saida", ultima_em: em(30) }, agora)).toBeNull();
+    expect(esperandoResposta({ ultima_direcao: "entrada", ultima_em: null }, agora)).toBeNull();
+    expect(esperandoResposta({ ultima_direcao: "entrada", ultima_em: em(0) }, agora)).toEqual({ minutos: 0, texto: "sem resposta agora", nivel: "normal" });
+    expect(esperandoResposta({ ultima_direcao: "entrada", ultima_em: em(16) }, agora)).toEqual({ minutos: 16, texto: "sem resposta há 16 min", nivel: "normal" });
+    expect(esperandoResposta({ ultima_direcao: "entrada", ultima_em: em(60) }, agora)?.nivel).toBe("ambar");
+    expect(esperandoResposta({ ultima_direcao: "entrada", ultima_em: em(3 * 60 + 20) }, agora)).toMatchObject({ texto: "sem resposta há 3 h", nivel: "ambar" });
+    expect(esperandoResposta({ ultima_direcao: "entrada", ultima_em: em(24 * 60) }, agora)).toMatchObject({ texto: "sem resposta há 1 dia", nivel: "vermelho" });
+    expect(esperandoResposta({ ultima_direcao: "entrada", ultima_em: em(2 * 24 * 60 + 5) }, agora)?.texto).toBe("sem resposta há 2 dias");
+  });
+
+  it("filtros Esperando você e temperatura", () => {
+    const lista: ConversaWa[] = [
+      { ...base, id: "a", ultima_direcao: "entrada", ia_temperatura: "quente" },
+      { ...base, id: "b", ultima_direcao: "saida", ia_temperatura: "morno" },
+      { ...base, id: "c", ultima_direcao: "entrada", ia_temperatura: "frio" },
+      { ...base, id: "d", ultima_direcao: "entrada", arquivada: true, ia_temperatura: "quente" },
+    ];
+    const nome = (c: ConversaWa) => c.nome_perfil ?? "";
+    expect(filtrarConversas(lista, "esperando", "", nome).map((c) => c.id)).toEqual(["a", "c"]);
+    expect(filtrarConversas(lista, "quentes", "", nome).map((c) => c.id)).toEqual(["a"]);
+    expect(filtrarConversas(lista, "mornos", "", nome).map((c) => c.id)).toEqual(["b"]);
+    expect(filtrarConversas(lista, "frios", "", nome).map((c) => c.id)).toEqual(["c"]);
   });
 
   it("dias e horas de Brasília", () => {

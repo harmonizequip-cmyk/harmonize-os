@@ -3,9 +3,11 @@
 // desfazer_envio_campanha (migration 2026-10-26-campanha-registra-anotacao.sql);
 // 'formulario' nasce de convite_cadastro_receber (como conheceu a Harmonize);
 // 'indicacao' nasce dos gatilhos do programa de indicação (desconto ganho);
-// 'conversa' nasce de registrar_conversa (perguntas depois da conversa).
+// 'conversa' nasce de registrar_conversa (perguntas depois da conversa);
+// 'portal' nasce dos pedidos de data do portal;
+// 'whatsapp' nasce da IA que lê as conversas do WhatsApp (wa_ia_aplicar_acao).
 
-export type OrigemAnotacao = "digitada" | "voz" | "assistente" | "campanha" | "formulario" | "indicacao" | "conversa";
+export type OrigemAnotacao = "digitada" | "voz" | "assistente" | "campanha" | "formulario" | "indicacao" | "conversa" | "portal" | "whatsapp";
 
 export const ROTULO_ORIGEM_ANOTACAO: Record<OrigemAnotacao, string> = {
   digitada: "digitada",
@@ -15,6 +17,8 @@ export const ROTULO_ORIGEM_ANOTACAO: Record<OrigemAnotacao, string> = {
   formulario: "Formulário",
   indicacao: "Indicação",
   conversa: "Conversa",
+  portal: "Portal",
+  whatsapp: "IA do WhatsApp",
 };
 
 /** Origem conhecida; qualquer valor estranho ou vazio conta como digitada. */

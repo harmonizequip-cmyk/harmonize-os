@@ -5,6 +5,8 @@
 // WhatsApp Business do aparelho), mídia por link assinado da pasta whatsapp,
 // campo para responder (só dentro das 24 h) pela Edge Function whatsapp-enviar.
 // Ao abrir, marca como lida. Atualiza a cada 15 s enquanto está à vista.
+// Etapa 2: cartão "O que a IA viu" (AnaliseIa) com a resposta sugerida, que
+// "Usar" põe no campo de responder.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -31,7 +33,9 @@ import { createClient } from "@/lib/supabase/client";
 import { buscarTodas } from "@/lib/buscar-todas";
 import { buildWhatsAppLink } from "@/lib/format";
 import { linkCliente } from "@/lib/atalhos";
-import { COLUNAS_CONVERSA, COLUNAS_MENSAGEM, MENSAGENS_POR_VEZ } from "@/lib/carregar-conversas";
+import { COLUNAS_ACAO_IA, COLUNAS_CONVERSA, COLUNAS_CONVERSA_IA, COLUNAS_MENSAGEM, MENSAGENS_POR_VEZ } from "@/lib/carregar-conversas";
+import type { AcaoIa } from "@/lib/whatsapp-ia";
+import AnaliseIa from "./AnaliseIa";
 import {
   MSG_FORA_DA_JANELA,
   PASTA_WHATSAPP,
@@ -72,12 +76,16 @@ export default function ConversaClient({
   mensagensIniciais,
   temMaisInicial,
   hoje,
+  acoesIaIniciais = [],
+  temIa = false,
 }: {
   conversaInicial: ConversaWa;
   cliente: ClienteDaConversa | null;
   mensagensIniciais: MensagemWa[];
   temMaisInicial: boolean;
   hoje: string;
+  acoesIaIniciais?: AcaoIa[];
+  temIa?: boolean;
 }) {
   const somenteLeitura = useSomenteLeitura();
   const supabase = useMemo(() => createClient(), []);
@@ -95,7 +103,9 @@ export default function ConversaClient({
   const [listaClientes, setListaClientes] = useState<ClientOption[] | null>(null);
   const [escolhido, setEscolhido] = useState("");
   const [agora, setAgora] = useState(() => new Date());
+  const [acoesIa, setAcoesIa] = useState(acoesIaIniciais);
   const fimRef = useRef<HTMLDivElement>(null);
+  const campoRef = useRef<HTMLTextAreaElement>(null);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const primeiraRolagem = useRef(true);
 
@@ -136,13 +146,26 @@ export default function ConversaClient({
 
   const atualizar = useCallback(async () => {
     setAgora(new Date());
-    const [c, m] = await Promise.all([
-      supabase.from("wa_conversas").select(COLUNAS_CONVERSA).eq("id", conversa.id).maybeSingle(),
+    const desde = new Date(Date.now() - 30 * 86400000).toISOString();
+    const [c, m, a] = await Promise.all([
+      supabase.from("wa_conversas").select(temIa ? COLUNAS_CONVERSA_IA : COLUNAS_CONVERSA).eq("id", conversa.id).maybeSingle(),
       supabase.from("wa_mensagens").select(COLUNAS_MENSAGEM).eq("conversa_id", conversa.id).order("enviada_em", { ascending: false }).limit(MENSAGENS_POR_VEZ),
+      temIa
+        ? supabase.from("wa_ia_acoes").select(COLUNAS_ACAO_IA).eq("conversa_id", conversa.id).gte("created_at", desde).order("created_at", { ascending: false }).limit(200)
+        : Promise.resolve({ data: null }),
     ]);
-    if (c.data) setConversa(c.data as ConversaWa);
+    if (c.data) setConversa((atual) => ({ ...atual, ...(c.data as unknown as ConversaWa) }));
     if (m.data) setMensagens((atuais) => juntar(atuais, m.data as MensagemWa[]));
-  }, [conversa.id, supabase]);
+    if (a.data) setAcoesIa(a.data as unknown as AcaoIa[]);
+  }, [conversa.id, supabase, temIa]);
+
+  function usarResposta(t: string) {
+    setTexto(t);
+    requestAnimationFrame(() => {
+      campoRef.current?.focus();
+      campoRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }
   useRepetirVisivel(atualizar);
 
   async function verAntigas() {
@@ -393,6 +416,19 @@ export default function ConversaClient({
         )}
       </section>
 
+      {temIa && (
+        <AnaliseIa
+          conversa={conversa}
+          acoes={acoesIa}
+          onAcaoMudou={(nova) => {
+            setAcoesIa((l) => l.map((x) => (x.id === nova.id ? nova : x)));
+            if (nova.tipo === "lead_novo" && nova.status === "aplicada") atualizar();
+          }}
+          onUsar={aberta && !somenteLeitura ? usarResposta : null}
+          somenteLeitura={somenteLeitura}
+        />
+      )}
+
       <section className="cartao p-3">
         {temMais && (
           <button
@@ -455,6 +491,7 @@ export default function ConversaClient({
               }}
             />
             <textarea
+              ref={campoRef}
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               rows={Math.min(5, Math.max(1, texto.split("\n").length))}

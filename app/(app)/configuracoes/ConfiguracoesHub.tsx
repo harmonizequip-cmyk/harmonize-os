@@ -36,6 +36,7 @@ import {
   Tags as TagsIcon,
   Wallet,
   Zap,
+  Sparkles,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { OndaMarca } from "@/components/ui/Visual";
@@ -62,6 +63,7 @@ import PrefsEmpresa from "./secoes/PrefsEmpresa";
 import PrefsContrato from "./secoes/PrefsContrato";
 import PrefsTabelaPrecos from "./secoes/PrefsTabelaPrecos";
 import PrefsMensagens from "./secoes/PrefsMensagens";
+import PrefsWhatsappIa from "./secoes/PrefsWhatsappIa";
 import Categorias from "./secoes/Categorias";
 import ContasPix from "./secoes/ContasPix";
 import Cidades from "./secoes/Cidades";
@@ -265,6 +267,7 @@ export default function ConfiguracoesHub({ secao, dados }: { secao: SecaoId | nu
         )}
         {secao === "relacionamento" && <PrefsRelacionamento preferencias={settings.preferencias} />}
         {secao === "mensagens" && <PrefsMensagens preferencias={settings.preferencias} />}
+        {secao === "whatsappIa" && <PrefsWhatsappIa preferencias={settings.preferencias} />}
         {secao === "agenda" && <PrefsAgenda preferencias={settings.preferencias} />}
         {secao === "listas" && <PrefsListas preferencias={settings.preferencias} />}
         {secao === "dashboard" && <PrefsDashboard preferencias={settings.preferencias} />}
@@ -392,6 +395,17 @@ export default function ConfiguracoesHub({ secao, dados }: { secao: SecaoId | nu
           resumo: mensagensMudadas > 0 ? `${mensagensMudadas} personalizada${mensagensMudadas > 1 ? "s" : ""}` : "Textos de sempre",
           icone: MessageSquareText,
           cor: "bg-green-50 text-green-700",
+        },
+        {
+          id: "whatsappIa",
+          titulo: "IA do WhatsApp",
+          resumo: !settings.preferencias.whatsappIa.ativa
+            ? "Desligada"
+            : settings.preferencias.whatsappIa.modo === "sugerir"
+              ? "Só sugere"
+              : "Faz e mostra",
+          icone: Sparkles,
+          cor: "bg-emerald-50 text-emerald-700",
         },
         {
           id: "agenda",

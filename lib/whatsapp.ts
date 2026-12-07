@@ -33,6 +33,11 @@ export interface ConversaWa {
   janela_ate: string | null;
   arquivada: boolean;
   created_at: string;
+  /** Etapa 2 (IA): temperatura da última análise. Ausente antes do SQL da etapa 2. */
+  ia_temperatura?: "quente" | "morno" | "frio" | null;
+  ia_temperatura_motivo?: string | null;
+  ia_analisada_em?: string | null;
+  ia_analise?: Record<string, unknown> | null;
 }
 
 export interface MensagemWa {
@@ -62,7 +67,7 @@ export interface ClienteDaConversa {
   address: string | null;
 }
 
-export type FiltroConversas = "todas" | "nao_lidas" | "sem_cliente" | "arquivadas";
+export type FiltroConversas = "todas" | "nao_lidas" | "sem_cliente" | "arquivadas" | "esperando" | "quentes" | "mornos" | "frios";
 
 const ROTULO_TIPO: Record<TipoWa, string> = {
   texto: "Mensagem",
@@ -135,12 +140,51 @@ export function filtrarConversas<T extends ConversaWa>(
     if (filtro === "arquivadas" ? !c.arquivada : c.arquivada) return false;
     if (filtro === "nao_lidas" && c.nao_lidas <= 0) return false;
     if (filtro === "sem_cliente" && c.client_id) return false;
+    if (filtro === "esperando" && !esperandoResposta(c)) return false;
+    if (filtro === "quentes" && c.ia_temperatura !== "quente") return false;
+    if (filtro === "mornos" && c.ia_temperatura !== "morno") return false;
+    if (filtro === "frios" && c.ia_temperatura !== "frio") return false;
     if (!q) return true;
     if (semAcento(nomeDe(c)).includes(q)) return true;
     if (c.nome_perfil && semAcento(c.nome_perfil).includes(q)) return true;
     if (qDig.length >= 3 && (c.telefone ?? c.contato).replace(/\D/g, "").includes(qDig)) return true;
     return !!c.ultima_mensagem && semAcento(c.ultima_mensagem).includes(q);
   });
+}
+
+export interface Esperando {
+  minutos: number;
+  /** "sem resposta há 16 min", "há 3 h", "há 2 dias". */
+  texto: string;
+  /** Âmbar depois de 1 hora, vermelho depois de 24 horas. */
+  nivel: "normal" | "ambar" | "vermelho";
+}
+
+/**
+ * A última mensagem é da pessoa e ninguém respondeu (pelo app ou pelo
+ * celular, que chega como eco): há quanto tempo ela espera.
+ */
+export function esperandoResposta(
+  c: Pick<ConversaWa, "ultima_direcao" | "ultima_em">,
+  agora: Date = new Date()
+): Esperando | null {
+  if (c.ultima_direcao !== "entrada" || !c.ultima_em) return null;
+  const t = Date.parse(c.ultima_em);
+  if (Number.isNaN(t)) return null;
+  const minutos = Math.max(0, Math.floor((agora.getTime() - t) / 60000));
+  let quanto: string;
+  if (minutos < 1) quanto = "agora";
+  else if (minutos < 60) quanto = `há ${minutos} min`;
+  else if (minutos < 24 * 60) quanto = `há ${Math.floor(minutos / 60)} h`;
+  else {
+    const dias = Math.floor(minutos / (24 * 60));
+    quanto = `há ${dias} ${dias === 1 ? "dia" : "dias"}`;
+  }
+  return {
+    minutos,
+    texto: minutos < 1 ? "sem resposta agora" : `sem resposta ${quanto}`,
+    nivel: minutos >= 24 * 60 ? "vermelho" : minutos >= 60 ? "ambar" : "normal",
+  };
 }
 
 /** Dia de Brasília (AAAA-MM-DD) de um instante. */
