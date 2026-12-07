@@ -208,6 +208,18 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `ContratosClient.tsx`: Lista de contratos emitidos (`ContratosClient`) em /contratos: mostra cada contrato com atalho para a locação ou reserva de origem e permite baixar o PDF de novo (carrega `lib/contrato-pdf` sob demanda). Recebe os dados por props e não acessa o banco.
 - `page.tsx` (rota `/contratos`): Controle dos contratos emitidos (leva X). O PDF em si não fica salvo, só o retrato (snapshot) usado em cada geração, guardado em contratos_emitidos.dados. Esta tela é o "onde eu vejo o que já foi gerado", com a opção de baixar de novo o mesmo PDF a partir do retrato.
 
+#### `app/(app)/conversas/`
+
+- `page.tsx` (rota `/conversas`): Conversas do WhatsApp da Harmonize (Telnyx, coexistência), etapa 1. `?cliente=<id>` abre a conversa da cliente (redireciona) ou avisa que ainda não há. Sem o SQL: "Falta rodar o SQL das conversas".
+- `ConversasClient.tsx`: Lista com busca, filtros Todas, Não lidas, Sem cliente e Arquivadas (não lidas primeiro, depois a mais recente), selos "Sem cliente ligada" e "Fora das 24 h". Atualiza a cada 15 s com a tela à vista (`router.refresh`).
+- `comum.tsx`: `FaltaSqlConversas`.
+- `usar-repetir-visivel.ts`: `useRepetirVisivel`, repete uma função a cada 15 s enquanto a tela está à vista (o app não usa realtime).
+
+#### `app/(app)/conversas/[id]/`
+
+- `page.tsx` (rota `/conversas/[id]`): Uma conversa (últimas 200 mensagens; "Ver mensagens mais antigas" busca o resto).
+- `ConversaClient.tsx`: Balões por dia (a pessoa à esquerda, o dono à direita, "pelo celular" no eco), situação (enviada, entregue, lida, não entregue), mídia por link assinado da pasta `whatsapp` (`<img>`, `<audio controls>`, `<video controls>`, documento), campo de resposta com anexo que chama a Edge Function `whatsapp-enviar` (só dentro da janela de 24 h; fora dela explica e oferece abrir no WhatsApp do celular), "Ligar a uma cliente" (`ClientPicker`, sugere quem tem o mesmo WhatsApp), "Desligar da cliente", "Arquivar", menu ⋮ da cliente. Marca como lida ao abrir. Visualização só lê.
+
 #### `app/(app)/dashboard/`
 
 - `page.tsx` (rota `/dashboard`): Página /dashboard (`DashboardPage`, servidor): painel do mês com destaque, avisos "Precisa de você", plano da meta, previsão de caixa, radar e números do período. Lê `rentals`, `rentals_contabilizaveis`, `rentals_lucro`, `rentals_situacao_pagamento`, `transactions_contabilizaveis`, `calendar_events`, `clients`, `equipments`, `tasks`, `profiles`, `faturas_cartao`, `aplicadores_uso`, `cadastros_recebidos`, `convites_cadastro` e chama as RPCs `gerar_tarefas_agenda` e `gerar_tarefas_recontato`.
@@ -472,6 +484,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `PedirNotaFiscal.tsx`: Botão "Pedir nota fiscal" em cada locação não cancelada da ficha da cliente (fora da visualização): prévia com os dados da cliente e o valor da locação, aviso do que falta no cadastro, "Mandar ao financeiro" (WhatsApp de Configurações > Empresa; sem número, escolhe o contato) e "Copiar". Não grava nada.
 - `CerebroAoAbrir.tsx`: "O que ficou para trás": na primeira abertura do dia (6 h em diante), as clientes dos insights abertos que ninguém chamou, com "Chamar agora" (`/insights?fila=<id>`) e "Por que não chamei?" (anotação por `salvar_anotacao_cliente`). No layout de `(app)`, fora da visualização.
 - `RegistroConversaHost.tsx`: Perguntas depois da conversa: guarda as conversas abertas no WhatsApp (`marcarConversaAberta` ou atributos `data-conversa-*`) e, no dia seguinte a partir das 6 h, abre uma por vez "Como foi a conversa?" (resultado, travas, etapa, próximo passo, observação) e grava por `registrar_conversa`. Também abre pelo evento `harmonize:registrar-conversa`. No layout de `(app)`, fora da visualização e do Pessoal.
+- `ConversaWhatsappFicha.tsx`: Ficha da cliente: atalho "Conversa no WhatsApp" para a conversa dela em `/conversas/<id>` (última mensagem, não lidas). Só aparece quando há conversa ligada a ela.
 - `ConversasFicha.tsx`: Cartão "Conversas" da ficha: registros de `conversas_registro` da cliente, "Registrar conversa" e apagar (`excluir_registro_conversa`).
 - `PrevisaoCaixaCard.tsx`: Previsão de caixa dos próximos 30 ou 60 dias (conta em lib/previsao.ts). Valores das reservas são estimativas: a locação só tem valor quando é finalizada com os disparos.
 - `QuickActionsButton.tsx`: Os modais do "+" só carregam quando abrem: o botão está em todas as telas, e importá-los direto mandava umas 5 mil linhas (a calculadora sozinha tem 2 mil) para cada página.
@@ -574,6 +587,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `campanha-arte.ts`: Arte das campanhas no navegador: reduz a imagem no próprio aparelho, sobe para a pasta privada "campanhas" do Storage e prepara o arquivo para o Compartilhar. Só código de navegador (canvas, fetch, File).
 - `campanhas.test.ts`: Testes automatizados (Vitest) das regras de `lib/campanhas.ts`.
 - `campanhas.ts`: CAMPANHAS: regras puras (público, mensagem, limite diário). Uma campanha tem uma arte fixa e uma mensagem e é enviada UM A UM pelo WhatsApp: nada sai sozinho, o dono toca em cada contato. Tabelas campanhas e campanha_envios (migrations/2026-10-25-campanhas.sql). Público: parte da carteira do Relacionamento (lib/relacionamento.ts, que já tira teste e desqualificado) e aplica os filtros guardados em campanhas.filtros. Sempre fora: sem WhatsApp, quem já está nesta campanha (qualquer situação) e quem marcou "não quer receber" em qualquer campanha.
+- `carregar-conversas.ts`: Carga das Conversas do WhatsApp (`carregarConversas` com `buscarTodas`, `carregarConversa` com as 200 mensagens mais recentes, `conversaDaCliente`). Sem o SQL, `faltaSql`.
 - `carregar-campanhas.ts`: Carga das campanhas (tabelas campanhas e campanha_envios). Se o SQL das campanhas ainda não rodou no banco, as telas mostram um aviso em vez de quebrar.
 - `carregar-cidades.ts`: Carga e contas das cidades: `CidadeLinha`, `buscarCidades` (de `cidades_coordenadas`), `mapaDasCidades`, `carregarMapaCidades` (com a lista fixa `CIDADES_PADRAO` como reserva) e `cidadesSemPosicao`.
 - `carregar-lembrete-fatura.ts`: Carga do lembrete de importar fatura: cartões ativos (`cartoes`) e, de cada um, a hora da última linha importada (`transactions` com `importacao_chave`). Usada no Dashboard (servidor) e no balão (navegador).
@@ -715,6 +729,9 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `usar-preferencias.ts`: Preferências de Configurações para componentes do navegador. Começa com os padrões (a tela nunca espera) e troca pelos valores salvos quando chegam. Uma busca só por carregamento da página, compartilhada entre componentes.
 - `valor.test.ts`: Testes automatizados (Vitest) das regras de `lib/valor.ts`.
 - `valor.ts`: Converte o texto de um campo de valor em reais para número. Aceita "1.500,50", "1500,50", "1500.50", "1.500" (milhar) e "150". Devolve NaN quando não dá para ler.
+- `whatsapp-telnyx.ts`: Regras puras do WhatsApp pela Telnyx, copiadas idênticas em `supabase/functions/whatsapp-webhook/telnyx.ts` e `supabase/functions/whatsapp-enviar/telnyx.ts` (o teste confere): `normalizarEvento` (message.received, message.echo, message.sent/finalized/read, edição, mensagem apagada, whatsapp.account.update), `verificarAssinatura` (Ed25519 de `timestamp|corpo`, 5 minutos), `chaveTelefone` (DDD + 8 últimos dígitos, igual a `wa_chave_telefone`), `telefoneE164`, `fimDaJanela`/`janelaAberta` (24 h), `corpoEnvio` (POST /messages/whatsapp), `caminhoMidiaRecebida`, `ehUrlTelnyx`.
+- `whatsapp.ts`: Regras puras das telas de Conversas: prévia sem emoji (`previaMensagem`), `nomeDaConversa`, `ordenarConversas` (não lidas primeiro), `filtrarConversas`, `agruparPorDia`/`rotuloDia`/`horaNaLista` (Brasília), `tempoDaJanela`, `rotuloStatus`, `mesmoTelefone`, `ehFaltaDeTabelaWa`.
+- `whatsapp.test.ts`: Testes automatizados (Vitest) de `lib/whatsapp.ts` e `lib/whatsapp-telnyx.ts`, com exemplos no formato da especificação da Telnyx, assinatura com chave gerada no teste e a igualdade das cópias das Edge Functions.
 - `voz.test.ts`: Testes automatizados (Vitest) das regras de `lib/voz.ts`.
 - `voz.ts`: "Anotar por voz": transforma uma frase falada numa tarefa. Exemplo: "tarefa cobrar a Ylka amanhã" vira título "Cobrar a Ylka", data de amanhã e cliente Ylka. A pessoa sempre confere antes de salvar, então aqui vale acertar o caso comum e, na dúvida, deixar em branco em vez de chutar.
 
@@ -851,6 +868,8 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `2026-10-31-pessoal-emprestimos-e-categorias.sql`: Migration: empréstimos também no Pessoal e categorias do importador no Pessoal (31/10/2026). Coluna `emprestimos.scope` ('harmonize' padrão ou 'pessoal', check, índice `emprestimos_scope_devedor_idx`), política `emprestimos_select` por espaço, categorias do Pessoal "Empréstimo concedido" e "Devolução de empréstimo" (sistema), "Juros e encargos do cartão" e "Hospedagem"; `registrar_emprestimo` ganha `p_scope` (padrão 'harmonize'); `editar_emprestimo`, `remover_emprestimo`, `marcar_compra_emprestimo` e `desmarcar_compra_emprestimo` (mesma assinatura) e os gatilhos do empréstimo no cartão passam a valer nos dois espaços; internas novas `pode_mexer_emprestimo`, `categoria_de_emprestimo`, `saldo_emprestimo_devedor`; `categoria_emprestimo_concedido` passa a receber o espaço. Linhas que já existem ficam 'harmonize'; não altera nem apaga dado existente.
 - `2026-10-31-importar-fatura-melhorias.sql`: Migration: Importar fatura do cartão, melhorias (31/10/2026). Mesma assinatura de importar_compras_cartao. Linha marcada "real" (está no arquivo) que já existe na mesma fatura recebe o valor, a descrição e o dia da compra do arquivo (categoria não muda; parcela futura gerada nunca sobrescreve; chamada sem a marca funciona como antes). Pagamento importado não entra se o cartão já tem pagamento com a mesma data e valor (importado ou do "Pagar fatura"), nem a parte dividida de um pagamento já lançado inteiro. Devolve também atualizados e pagamentos_repetidos. Não altera nem apaga dado existente.
 
+- `2026-12-07-conversas-whatsapp.sql`: Migration: Conversas do WhatsApp, etapa 1 (07/12/2026). Tabelas `wa_conversas` e `wa_mensagens` (RLS por `has_module_permission('clientes')`, gatilho `trg_somente_leitura`), funções do webhook só para service_role (`wa_receber_mensagem`, `wa_midia_baixada`, `wa_atualizar_status`, `wa_mudar_mensagem`, `wa_achar_cliente`, `wa_resumir_conversa`), da tela (`wa_preparar_envio`, `wa_registrar_envio`, `wa_marcar_lida`, `wa_ligar_cliente`, `wa_arquivar`), auxiliares `wa_chave_telefone` e `wa_previa`, e a pasta privada `whatsapp` do Storage (20 MB por arquivo). Aditiva, pode rodar de novo.
+
 #### `public/`
 
 - `harmonize-borboleta.png`: Imagem estática do app (logotipo ou ícone do app instalável).
@@ -924,6 +943,16 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 #### `supabase/functions/cadastro-formulario/`
 
 - `index.ts`: Função "cadastro-formulario" (Supabase Edge Function): recebe as respostas do formulário de cadastro (Google Forms "CADASTRO CONTOURLINE ACADEMY"). Quem chama: o Apps Script da planilha de respostas, a cada envio, com { "segredo": "", "linhas": [{ "Carimbo de data/hora": "", "NOME COMPLETO": "",  }], "avisar": true } (ou de uma vez só as respostas antigas, com "avisar": false). Guarda em cadastros_recebidos (a mesma resposta duas vezes é ignorada) e, quando é cadastro novo, avisa no celular.
+
+#### `supabase/functions/whatsapp-enviar/`
+
+- `index.ts`: Função "whatsapp-enviar" (com login, verify_jwt = true): manda texto, foto, áudio ou documento pela Telnyx (`POST https://api.telnyx.com/v2/messages/whatsapp`) a partir de `/conversas/<id>`. Confere permissão e janela por `wa_preparar_envio` com o login de quem manda; fora das 24 h responde 409 `fora_da_janela`; mídia vai por link assinado de 1 hora da pasta `whatsapp`; grava por `wa_registrar_envio`. Segredos `TELNYX_API_KEY` e `TELNYX_NUMERO`.
+- `telnyx.ts`: cópia idêntica de `lib/whatsapp-telnyx.ts`.
+
+#### `supabase/functions/whatsapp-webhook/`
+
+- `index.ts`: Função "whatsapp-webhook" (sem login, verify_jwt = false): recebe os webhooks da Telnyx, confere a assinatura Ed25519 (`TELNYX_PUBLIC_KEY`, carimbo de até 5 minutos), grava mensagens recebidas e ecos do celular (`wa_receber_mensagem`, idempotente), a situação do que o app mandou (`wa_atualizar_status`), edições e mensagens apagadas (`wa_mudar_mensagem`), avisa em `notificacoes` quando o número sai ou volta (whatsapp.account.update) e baixa a mídia para `recebidas/<conversa>/<mensagem>.<ext>` depois de responder (`wa_midia_baixada`; falha não perde o texto).
+- `telnyx.ts`: cópia idêntica de `lib/whatsapp-telnyx.ts`.
 
 #### `tests/`
 
@@ -3006,6 +3035,61 @@ Funções que gravam nesta tabela: `ajustar_saldo`, `create_rental`, `creditos_a
 
 Arquivos que acessam direto (`.from`): `app/(app)/clientes/[id]/EditarLocacaoModal.tsx`, `app/(app)/clientes/[id]/HistoricoClienteSection.tsx`, `app/(app)/configuracoes/dados-teste/DadosTesteClient.tsx`, `app/(app)/configuracoes/dados-teste/page.tsx`, `app/(app)/financeiro/EditarLancamentoModal.tsx`, `app/(app)/financeiro/FinanceiroClient.tsx`, `app/(app)/financeiro/NovoLancamentoModal.tsx`, `app/(app)/financeiro/cartoes/CartoesClient.tsx`, `app/(app)/pessoal/lancamentos/page.tsx`, `app/(app)/pessoal/page.tsx`, `components/DesfazerImportacaoModal.tsx`, `components/DespesasDaReserva.tsx`, `components/ImportarFaturaModal.tsx`.
 
+#### `wa_conversas`
+
+Conversas do WhatsApp da Harmonize (Telnyx, coexistência), migration `2026-12-07-conversas-whatsapp.sql`: uma por contato. Escrita só pelas funções `wa_*`: o webhook (service_role) por `wa_receber_mensagem`; a tela (módulo `clientes`) por `wa_marcar_lida`, `wa_ligar_cliente`, `wa_arquivar` e `wa_registrar_envio`. Lida por `lib/carregar-conversas.ts`, `app/(app)/conversas/[id]/ConversaClient.tsx` e `components/ConversaWhatsappFicha.tsx`.
+
+| Nome do campo | Tipo de dado | Obrigatório | Valor padrão | Descrição / finalidade |
+|---|---|---|---|---|
+| `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador. |
+| `contato` | `text` | Sim | (sem padrão) | Para onde responder: +E.164 ou o identificador do WhatsApp (BSUID) de quem esconde o número. Único. |
+| `telefone` | `text` | Não | (sem padrão) | Só dígitos (8 a 15); nulo quando a pessoa esconde o número. |
+| `chave_telefone` | `text` | Não | (sem padrão) | `wa_chave_telefone(telefone)`: DDD + 8 últimos dígitos (com ou sem o 9 é a mesma conversa). Índice. |
+| `client_id` | `uuid` | Não | (sem padrão) | FK para `clients.id` (`on delete set null`). Ligada sozinha quando o WhatsApp bate com um cadastro (`wa_achar_cliente`); senão o dono liga na tela. Não cria lead sozinho. Índice. |
+| `nome_perfil` | `text` | Não | (sem padrão) | Nome do perfil do WhatsApp, até 120 caracteres. |
+| `ultima_mensagem` | `text` | Não | (sem padrão) | Prévia da última mensagem (`wa_previa`: texto, ou "Foto", "Áudio", "Documento"... com a legenda), até 300. |
+| `ultima_tipo` | `text` | Não | (sem padrão) | Tipo da última mensagem. |
+| `ultima_direcao` | `text` | Não | (sem padrão) | `entrada` ou `saida` (check). |
+| `ultima_em` | `timestamptz` | Não | (sem padrão) | Hora da última mensagem. Índice (`arquivada`, `ultima_em desc`). |
+| `ultima_entrada_em` | `timestamptz` | Não | (sem padrão) | Hora da última mensagem da pessoa. |
+| `nao_lidas` | `integer` | Sim | `0` | Mensagens da pessoa ainda não vistas; zera ao abrir a conversa ou quando o dono responde pelo celular. |
+| `janela_ate` | `timestamptz` | Não | (sem padrão) | Fim da janela de 24 h (última mensagem da pessoa + 24 h). Fora dela só modelo aprovado. O eco do celular não abre nem estende. |
+| `arquivada` | `boolean` | Sim | `false` | Sai da lista; mensagem nova da pessoa desarquiva. |
+| `created_at` | `timestamptz` | Sim | `now()` | Quando a conversa apareceu. |
+| `updated_at` | `timestamptz` | Sim | `now()` | Última mudança. |
+
+Segurança: RLS ligada, política `wa_conversas_select` (SELECT, authenticated) por `has_module_permission('clientes')`; sem acesso para `anon`; gatilho `trg_somente_leitura`.
+
+#### `wa_mensagens`
+
+Mensagens do WhatsApp da Harmonize, migration `2026-12-07-conversas-whatsapp.sql`. Escrita só por `wa_receber_mensagem`, `wa_midia_baixada`, `wa_atualizar_status`, `wa_mudar_mensagem` (webhook, service_role) e `wa_registrar_envio` (Edge Function `whatsapp-enviar` com o login de quem manda). Mídia na pasta privada `whatsapp` do Storage.
+
+| Nome do campo | Tipo de dado | Obrigatório | Valor padrão | Descrição / finalidade |
+|---|---|---|---|---|
+| `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador. |
+| `conversa_id` | `uuid` | Sim | (sem padrão) | FK para `wa_conversas.id` (`on delete cascade`). Índice (`conversa_id`, `enviada_em desc`). |
+| `telnyx_id` | `text` | Não | (sem padrão) | Id da mensagem na Telnyx. Único (repetir o webhook não duplica). |
+| `wamid` | `text` | Não | (sem padrão) | Id da mensagem no WhatsApp (`foreign_id`). Único. |
+| `direcao` | `text` | Sim | (sem padrão) | `entrada` ou `saida` (check). |
+| `origem` | `text` | Sim | (sem padrão) | `cliente` (a pessoa mandou), `app` (o dono mandou por aqui), `celular` (eco do WhatsApp Business do celular) ou `historico` (importada; ainda sem uso). |
+| `tipo` | `text` | Sim | (sem padrão) | `texto`, `imagem`, `audio`, `documento`, `video`, `figurinha`, `localizacao`, `modelo` ou `outro` (check). |
+| `texto` | `text` | Não | (sem padrão) | Texto, legenda ou descrição (botão, localização, reação), até 8000. |
+| `midia_path` | `text` | Não | (sem padrão) | Caminho na pasta `whatsapp`: `recebidas/<conversa>/<mensagem>.<ext>` ou `enviadas/<conversa>/<uuid>.<ext>`. |
+| `midia_mime` | `text` | Não | (sem padrão) | Tipo do arquivo. |
+| `midia_nome` | `text` | Não | (sem padrão) | Nome do documento. |
+| `midia_tamanho` | `integer` | Não | (sem padrão) | Bytes. |
+| `midia_erro` | `text` | Não | (sem padrão) | Por que a mídia não foi guardada (link vencido, acima de 20 MB...). |
+| `status` | `text` | Sim | `'enviada'` | `recebida` (entrada), `enviada`, `entregue`, `lida` ou `falhou` (check). Só anda para frente. |
+| `erro` | `text` | Não | (sem padrão) | Motivo do "não foi entregue", até 500. |
+| `editada_em` | `timestamptz` | Não | (sem padrão) | A pessoa editou no WhatsApp. |
+| `apagada_em` | `timestamptz` | Não | (sem padrão) | A pessoa apagou no WhatsApp (o texto fica, mostrado apagado). |
+| `enviada_em` | `timestamptz` | Sim | `now()` | Hora da mensagem (carimbo da Meta). |
+| `created_at` | `timestamptz` | Sim | `now()` | Quando chegou ao banco. |
+| `ia_processada_em` | `timestamptz` | Não | (sem padrão) | Etapa 2: a IA lê as mensagens em que é nula (índice parcial `wa_mensagens_ia_idx`). |
+| `created_by` | `uuid` | Não | (sem padrão) | Quem mandou pelo app. FK para `profiles.id`. |
+
+Segurança: RLS ligada, política `wa_mensagens_select` (SELECT, authenticated) por `has_module_permission('clientes')`; sem acesso para `anon`; gatilho `trg_somente_leitura`.
+
 #### `webauthn_credentials`
 
 Tabela antiga de chaves de biometria (passkey) por aparelho, criada na leva O para liberar edição de lançamento sem senha. Sem uso encontrado no código atual: o login com digital passou a usar a passkey nativa do Supabase Auth (`lib/digital.ts`), e o `CLAUDE.md` registra que esta tabela não é usada. O backup (`app/api/backup/route.ts`) a deixa de fora. Guardaria só a chave pública, nunca a biometria.
@@ -4087,6 +4171,47 @@ erDiagram
     text importacao_chave
     date data_compra
   }
+  wa_conversas {
+    uuid id PK
+    text contato
+    text telefone
+    text chave_telefone
+    uuid client_id FK
+    text nome_perfil
+    text ultima_mensagem
+    text ultima_tipo
+    text ultima_direcao
+    timestamptz ultima_em
+    timestamptz ultima_entrada_em
+    integer nao_lidas
+    timestamptz janela_ate
+    boolean arquivada
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  wa_mensagens {
+    uuid id PK
+    uuid conversa_id FK
+    text telnyx_id
+    text wamid
+    text direcao
+    text origem
+    text tipo
+    text texto
+    text midia_path
+    text midia_mime
+    text midia_nome
+    integer midia_tamanho
+    text midia_erro
+    text status
+    text erro
+    timestamptz editada_em
+    timestamptz apagada_em
+    timestamptz enviada_em
+    timestamptz created_at
+    timestamptz ia_processada_em
+    uuid created_by FK
+  }
   webauthn_credentials {
     uuid id PK
     uuid user_id FK
@@ -4188,6 +4313,9 @@ erDiagram
   planejamentos ||--o{ assinaturas_sessao : "planejamento_id"
   profissionais ||--o{ assinaturas_sessao : "profissional_id"
   planejamentos ||--o{ paciente_fotos : "planejamento_id"
+  clients ||--o{ wa_conversas : "client_id"
+  wa_conversas ||--o{ wa_mensagens : "conversa_id"
+  profiles ||--o{ wa_mensagens : "created_by"
 ```
 
 Relacionamentos com tabelas fora do esquema `public` (não desenhados): nenhum. `profiles.id` é o mesmo id de `auth.users` (criado pelo gatilho de cadastro do Auth).
@@ -4369,6 +4497,19 @@ Para cada função: argumentos, retorno, se roda como dono (`security definer`),
 | `validar_bloqueio_equipamento` | (nenhum) | `trigger` | Sim | postgres | `bloqueios_equipamento` R, `equipments` R | Função de gatilho. Reserva de HIPRO dentro de um período bloqueado é recusada. Só confere quando a reserva nasce, muda de data ou de equipamento, ou volta de cancelada: o que já existia no período continua como está. |
 | `validar_equipamento_coerente` | (nenhum) | `trigger` | Sim | postgres,service_role | `bloqueios_equipamento` R, `equipments` RU, `movimentacoes` C | Função de gatilho. event_type e equipment_id não podem discordar entre si (leva R): hipro_1/hipro_2 sempre com o equipamento correspondente, qualquer outro tipo sempre sem equipamento. Feito como trigger (não como check simples) porque precisa consultar equipments.code. |
 | `valor_taxa_atual` | (nenhum) | `numeric` | Sim | authenticated,postgres,service_role | `settings` R | Valor da taxa configurado (settings.reservation_fee, com fallback). |
+| `wa_achar_cliente` | `p_telefone text` | `uuid` | Sim | postgres,service_role | `clients` R | Cliente pelo telefone: mesma `wa_chave_telefone`; senão os 8 últimos dígitos se só uma bater. Fora teste. |
+| `wa_arquivar` | `p_conversa uuid, p_arquivada boolean` | `void` | Sim | authenticated,postgres,service_role | `wa_conversas` RU, `movimentacoes` C | Arquiva ou desarquiva a conversa (módulo clientes). Chamada em: `app/(app)/conversas/[id]/ConversaClient.tsx`. |
+| `wa_atualizar_status` | `p_telnyx_id text, p_status text, p_erro text` | `boolean` | Sim | postgres,service_role | `wa_mensagens` RU | Situação do que o app mandou; só anda para frente, `falhou` vale sempre. Chamada em: `supabase/functions/whatsapp-webhook/index.ts`. |
+| `wa_chave_telefone` | `p_telefone text` | `text` | Não | authenticated,postgres,service_role | (nenhuma) | DDD + 8 últimos dígitos (Brasil, com ou sem 55 e 9); fora do Brasil, os dígitos. Igual a `chaveTelefone`. |
+| `wa_ligar_cliente` | `p_conversa uuid, p_client_id uuid` | `void` | Sim | authenticated,postgres,service_role | `clients` R, `wa_conversas` RU, `movimentacoes` C | Liga (ou desliga, com nulo) a conversa a uma cliente. Chamada em: `app/(app)/conversas/[id]/ConversaClient.tsx`. |
+| `wa_marcar_lida` | `p_conversa uuid` | `void` | Sim | authenticated,postgres,service_role | `wa_conversas` U | Zera as não lidas ao abrir (sem movimentação). Chamada em: `app/(app)/conversas/[id]/ConversaClient.tsx`. |
+| `wa_midia_baixada` | `p_mensagem uuid, p_path text, p_mime text, p_tamanho integer, p_erro text` | `void` | Sim | postgres,service_role | `wa_mensagens` U | Grava o caminho da mídia baixada ou o motivo da falha. Chamada em: `supabase/functions/whatsapp-webhook/index.ts`. |
+| `wa_mudar_mensagem` | `p_original text, p_acao text, p_texto text` | `boolean` | Sim | postgres,service_role | `wa_mensagens` RU, `wa_conversas` U | Edição (`editar`) ou mensagem apagada (`apagar`) pelo id da Telnyx ou wamid. Chamada em: `supabase/functions/whatsapp-webhook/index.ts`. |
+| `wa_preparar_envio` | `p_conversa uuid` | `jsonb` | Sim | authenticated,postgres,service_role | `wa_conversas` R | Antes de mandar: `{contato, janela_ate, aberta}`; recusa sem o módulo clientes ou só de visualização. Chamada em: `supabase/functions/whatsapp-enviar/index.ts`. |
+| `wa_previa` | `p_tipo text, p_texto text` | `text` | Não | authenticated,postgres,service_role | (nenhuma) | Prévia de uma linha, igual a `previaMensagem`. |
+| `wa_receber_mensagem` | `p jsonb` | `jsonb` | Sim | postgres,service_role | `clients` R, `wa_conversas` CRU, `wa_mensagens` CR | Grava mensagem recebida ou eco do celular; idempotente por `telnyx_id`/`wamid`; acha ou cria a conversa (pelo contato ou pela chave do telefone), liga a cliente se o WhatsApp bater, soma não lidas e abre a janela de 24 h (só entrada). Devolve `{id, conversa_id, nova}`. Chamada em: `supabase/functions/whatsapp-webhook/index.ts`. |
+| `wa_registrar_envio` | `p_conversa uuid, p_telnyx_id text, p_tipo text, p_texto text, p_midia_path text, p_midia_mime text, p_midia_nome text` | `uuid` | Sim | authenticated,postgres,service_role | `clients` R, `wa_conversas` RU, `wa_mensagens` CU, `movimentacoes` C | Grava a mensagem que a Telnyx aceitou (origem `app`). Chamada em: `supabase/functions/whatsapp-enviar/index.ts`. |
+| `wa_resumir_conversa` | `p_conversa uuid` | `void` | Sim | postgres,service_role | `wa_mensagens` R, `wa_conversas` U | Atualiza a prévia, o tipo, a direção e a hora da última mensagem. |
 
 ### Storage (arquivos)
 
@@ -4379,6 +4520,7 @@ Para cada função: argumentos, retorno, se roda como dono (`security definer`),
 | `campanhas` | Não | 5 MB | `image/jpeg`, `image/png`, `image/webp` | Arte das campanhas (`campanhas.arte_path`), reduzida a 1600 px em JPEG por `lib/campanha-arte.ts`. |
 | `fotos-pacientes` | Não | 5 MB | `image/jpeg`, `image/webp` | Fotos dos pacientes do Planejador (piloto só do dono), `p/<paciente>/<etapa>/<id>.jpg` e `_mini.jpg`, reduzidas no aparelho por `lib/fotos-paciente-envio.ts`; só `pode_ver_fotos_paciente()`. Sem backup. |
 | `assinaturas` | Não | 500 KB | `image/png` | Assinaturas da sessão do Planejador (só o dono), `s/<planejamento>/<sessao>/<papel>-<id>.png`, recortadas e reduzidas no aparelho por `components/planejador/CanvasAssinatura.tsx`; só `pode_assinar_sessao()`. Sem backup. |
+| `whatsapp` | Não | 20 MB | (qualquer) | Mídia das Conversas do WhatsApp: `recebidas/<conversa>/<mensagem>.<ext>` (Edge Function `whatsapp-webhook`, service_role) e `enviadas/<conversa>/<uuid>.<ext>` (tela). Módulo clientes. Sem backup; conta no 1 GB do plano gratuito. |
 
 Políticas do Storage (`storage.objects`):
 
@@ -4401,6 +4543,9 @@ Políticas do Storage (`storage.objects`):
 - `assinaturas_ler` (SELECT, permissiva): usando `((bucket_id = 'assinaturas'::text) AND pode_assinar_sessao())`
 - `assinaturas_enviar` (INSERT, permissiva); checagem `((bucket_id = 'assinaturas'::text) AND pode_assinar_sessao())`
 - `assinaturas_apagar` (DELETE, permissiva): usando `((bucket_id = 'assinaturas'::text) AND pode_assinar_sessao())`
+- `whatsapp_ler` (SELECT, permissiva): usando `((bucket_id = 'whatsapp'::text) AND has_module_permission('clientes'::text))`
+- `whatsapp_enviar` (INSERT, permissiva); checagem `((bucket_id = 'whatsapp'::text) AND (name ~~ 'enviadas/%'::text) AND has_module_permission('clientes'::text))`
+- `whatsapp_apagar` (DELETE, permissiva): usando `((bucket_id = 'whatsapp'::text) AND (name ~~ 'enviadas/%'::text) AND has_module_permission('clientes'::text))`
 
 ### Vault (segredos, sem os valores)
 
@@ -4408,7 +4553,7 @@ Políticas do Storage (`storage.objects`):
 - `harmonize_alertas_segredo`: Segredo do cabeçalho `x-alerta-segredo` que o pg_cron manda para a Edge Function `alertas`.
 - `formulario_cadastro_segredo`: Segredo que o Apps Script do formulário Google manda para a Edge Function `cadastro-formulario`, conferido por `formulario_segredo()`.
 
-Segredos das Edge Functions (Supabase > Edge Functions > Secrets): `ANTHROPIC_API_KEY`, `ASSISTENTE_MODELO`, `ASSISTENTE_LIMITE_MENSAL_USD`, além dos padrões `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY`. Variáveis do app na Vercel: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ver `.env.example`).
+Segredos das Edge Functions (Supabase > Edge Functions > Secrets): `ANTHROPIC_API_KEY`, `ASSISTENTE_MODELO`, `ASSISTENTE_LIMITE_MENSAL_USD`, `TELNYX_API_KEY` (chave da API da Telnyx, `whatsapp-enviar` e download da mídia no `whatsapp-webhook`), `TELNYX_PUBLIC_KEY` (chave pública dos webhooks, base64, `whatsapp-webhook`), `TELNYX_NUMERO` (WhatsApp da Harmonize em +E.164, `whatsapp-enviar`), além dos padrões `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY`. Variáveis do app na Vercel: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ver `.env.example`).
 
 ### Estado no navegador e em memória
 
@@ -5001,6 +5146,10 @@ Rotas: `/assistente`, `/insights`.
 
 **Tabelas e views tocadas:** `agenda_envios` (CR), `assistente_conversas` (CRUD), `assistente_memoria` (CRD), `assistente_uso` (CR), `bloqueios_equipamento` (R), `calendar_events` (R), `categories` (R), `cliente_anotacoes` (CR), `clients` (CR), `creditos_cliente` (R), `creditos_saldo` (R), `equipments` (R), `insights` (CRU), `mentoring_events` (R), `movimentacoes` (CR), `orcamentos_pessoais` (CRUD), `planejamentos` (R), `profiles` (R), `rental_payments` (R), `rentals` (R), `rentals_lucro` (R), `rentals_situacao_pagamento` (R), `tasks` (R), `transactions` (R).
 
+### Conversas do WhatsApp (Telnyx, etapa 1)
+
+Menu > Atendimento > Conversas (`/conversas`, `app/(app)/conversas/`): o WhatsApp Business da Harmonize ligado à API da Telnyx em coexistência (o celular continua funcionando). A Edge Function `whatsapp-webhook` grava em `wa_conversas` e `wa_mensagens` o que a pessoa manda, o que o dono manda pelo celular (eco, "pelo celular"), a situação do que o app mandou, edições e mensagens apagadas, e baixa a mídia para a pasta `whatsapp`. A tela lista as conversas (não lidas primeiro), abre cada uma com os balões por dia e responde pela Edge Function `whatsapp-enviar`, só dentro da janela de 24 h desde a última mensagem da pessoa (fora dela só modelo aprovado, que a etapa 1 não manda). A conversa liga sozinha à cliente com o mesmo WhatsApp (`wa_achar_cliente`) ou à mão ("Ligar a uma cliente"); nenhum lead é criado sozinho. A ficha da cliente mostra "Conversa no WhatsApp" (`components/ConversaWhatsappFicha.tsx`). Sem realtime: as telas consultam de novo a cada 15 s. Regras em `lib/whatsapp.ts` e `lib/whatsapp-telnyx.ts`. Etapa 2 (IA lendo as mensagens com `ia_processada_em` nula) ainda não feita.
+
 ### Backup e restauração
 
 Rotas: `/api/backup`.
@@ -5584,6 +5733,11 @@ Resumo inverso (tabela x funcionalidades que gravam nela):
 | `transactions` | Agenda (reservas, eventos, confirmação e imagem de datas livres); Clientes, ficha da cliente, créditos e cadastros recebidos; Configurações (central) e Dados de teste; Dashboard; Espaço Pessoal; Estrutura global: menu, barra de baixo, "+", busca, temas, diálogos e recibo; Financeiro (lançamentos), Cartões e Empréstimos; Funil de vendas (leads e clientes); Locações (histórico de locações realizadas); Login, sessão e controle de acesso; Nova locação, finalização com disparos e calculadora; Pendências e Receber pagamento; Próximas locações (Agenda de hoje); Tarefas e Atacar a fila |
 | `webauthn_credentials` | Nenhuma tela grava direto (só gatilhos, funções internas ou Edge Functions) |
 
+| Conversas do WhatsApp | `wa_conversas` | X | X | X |  |
+| Conversas do WhatsApp | `wa_mensagens` | X | X | X |  |
+| Conversas do WhatsApp | `clients` |  | X |  |  |
+| Conversas do WhatsApp | `movimentacoes` | X |  |  |  |
+| Conversas do WhatsApp | `notificacoes` | X |  |  |  |
 ## 1.5 Integrações, eventos e automações
 
 ### APIs e serviços externos
@@ -5593,6 +5747,7 @@ Resumo inverso (tabela x funcionalidades que gravam nela):
 | API da Anthropic (Messages) | saída | POST `https://api.anthropic.com/v1/messages` com `ANTHROPIC_API_KEY`, ferramentas do assistente e cache de prompt; custo gravado em `assistente_uso`, limite mensal por `ASSISTENTE_LIMITE_MENSAL_USD`. | `supabase/functions/assistente/index.ts`, `supabase/functions/assistente/conhecimento.ts` |
 | Web Push (VAPID) | saída | A Edge Function `alertas` assina com a chave do Vault e envia para os endpoints de `push_inscricoes`; inscrição apagada quando o endpoint expira. | `supabase/functions/alertas/index.ts`, `lib/push.ts`, `public/sw.js` |
 | WhatsApp | saída (link) | Links `https://wa.me/<número>?text=` montados por `buildWhatsAppLink` (`lib/format.ts`); nada é enviado sozinho, o dono toca para abrir. | `lib/format.ts` e todas as telas com botão WhatsApp |
+| Telnyx (API do WhatsApp, coexistência) | entrada e saída | Entrada: webhooks para a Edge Function `whatsapp-webhook` (message.received, message.echo, message.sent/finalized/read, whatsapp.account.update) com assinatura Ed25519 (`TELNYX_PUBLIC_KEY`). Saída: `POST https://api.telnyx.com/v2/messages/whatsapp` com `TELNYX_API_KEY` pela `whatsapp-enviar`, só dentro das 24 h. | `supabase/functions/whatsapp-webhook/index.ts`, `supabase/functions/whatsapp-enviar/index.ts`, `lib/whatsapp-telnyx.ts` |
 | Waze e Google Maps | saída (link) | `buildWazeLink` (`https://waze.com/ul`) e busca no Google Maps pelo endereço. | `lib/format.ts` |
 | Google Forms + Apps Script | entrada | O Apps Script da planilha "CADASTRO CONTOURLINE ACADEMY" faz POST para a Edge Function `cadastro-formulario` com o segredo. | `scripts/apps-script-formulario.gs`, `supabase/functions/cadastro-formulario/index.ts` |
 | Contourline Academy | saída (link) | Link de cadastro da Academy (`listas.linkAcademy`, padrão `https://academy.contourline.com.br/invites/xOP09Q/join`) aberto pelo dono com nome e e-mail (`linkAcademyPreenchido`). | `components/LiberarAcademy.tsx`, `lib/preferencias.ts` |
@@ -5689,6 +5844,16 @@ formulario_segredo(); a chave dos avisos, por alertas_segredos().
 ```
 
 Tabelas acessadas direto: `cadastros_recebidos` (CU), `push_inscricoes` (RD). RPC: `alertas_segredos`, `formulario_segredo`.
+
+#### `whatsapp-webhook`
+
+Sem login (publicar com verify_jwt = false). Endereço para cadastrar na Telnyx (Messaging Profile do número de WhatsApp): `https://vidnlzbxaxjlmzncqhxw.supabase.co/functions/v1/whatsapp-webhook`. Recusa (401) sem assinatura Ed25519 válida ou com carimbo de mais de 5 minutos; sem `TELNYX_PUBLIC_KEY` responde 503. Erro no banco responde 500 para a Telnyx tentar de novo (gravar é idempotente). A mídia é baixada depois de responder (`EdgeRuntime.waitUntil`); a chave da API só vai para links da própria Telnyx.
+
+Tabelas acessadas direto: `notificacoes` (C). RPC: `wa_receber_mensagem`, `wa_midia_baixada`, `wa_atualizar_status`, `wa_mudar_mensagem`. Storage: `whatsapp` (C).
+
+#### `whatsapp-enviar`
+
+Com login (verify_jwt = true). `POST { conversa_id, texto?, midia_path?, midia_mime?, midia_nome? }` devolve `{ ok, id }` ou `{ erro, codigo }` (`fora_da_janela` 409, `sem_numero` 503 sem `TELNYX_API_KEY`/`TELNYX_NUMERO`). RPC (com o login de quem manda): `wa_preparar_envio`, `wa_registrar_envio`. Storage: `whatsapp` (link assinado de 1 hora).
 
 ### Rotinas automáticas (pg_cron)
 

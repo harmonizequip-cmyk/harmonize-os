@@ -30,6 +30,7 @@ import CreditosClienteCard from "@/components/CreditosClienteCard";
 import ContaEmAbertoCard from "@/components/ContaEmAbertoCard";
 import AnotacoesFicha from "@/components/AnotacoesFicha";
 import ConversasFicha from "@/components/ConversasFicha";
+import ConversaWhatsappFicha from "@/components/ConversaWhatsappFicha";
 import MelhoresDatasModal from "@/components/MelhoresDatasModal";
 import { Atalho, Atalhos } from "@/components/Atalhos";
 import { textoProfissao } from "@/lib/profissao";
@@ -786,6 +787,7 @@ export default function ClienteDetailClient({
       </div>
 
       <AnotacoesFicha clienteId={client.id} nome={client.name} />
+      <ConversaWhatsappFicha clienteId={client.id} />
       <ConversasFicha clienteId={client.id} nome={client.display_name || client.name} />
 
       {melhoresDatasOpen && <MelhoresDatasModal clienteId={client.id} nome={client.name} onClose={() => setMelhoresDatasOpen(false)} />}
