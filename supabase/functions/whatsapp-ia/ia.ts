@@ -405,11 +405,14 @@ export interface AnaliseNormalizada {
   acoes: AcaoProposta[];
 }
 
+// Travessão montado pelo código do caractere: o "\u" dentro da expressão se perdia ao publicar a função.
+const TRAVESSAO = new RegExp(String.fromCharCode(0x2014), "g");
+
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const texto = (v: unknown, max: number): string | null => {
-  const t = typeof v === "string" ? v.replace(/\s+/g, " ").replace(/\u2014/g, ",").trim() : "";
+  const t = typeof v === "string" ? v.replace(/\s+/g, " ").replace(TRAVESSAO, ",").trim() : "";
   return t ? t.slice(0, max) : null;
 };
 const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -546,7 +549,7 @@ export function normalizarAnalise(bruta: unknown, ctx: ContextoIa, conferir?: Co
   }
 
   // 10. Resposta sugerida e a conferência dela.
-  const resposta = typeof b.resposta_sugerida === "string" ? b.resposta_sugerida.replace(/\u2014/g, ",").trim().slice(0, 1000) : "";
+  const resposta = typeof b.resposta_sugerida === "string" ? b.resposta_sugerida.replace(TRAVESSAO, ",").trim().slice(0, 1000) : "";
   const conferencia = resposta && conferir ? conferir(resposta) : [];
 
   const alertas = lista(b.alertas).map((a) => texto(a, 200)).filter((a): a is string => !!a).slice(0, 4);
