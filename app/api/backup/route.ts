@@ -57,6 +57,7 @@ const TABELAS = [
   "promessas_pagamento",
   "wa_conversas",
   "wa_mensagens",
+  "wa_ia_acoes",
 ];
 
 // Tabelas que podem ainda não existir no banco (SQL das campanhas, dos pacientes, das fotos ou das
@@ -77,6 +78,7 @@ const PODEM_FALTAR = new Set([
   "promessas_pagamento",
   "wa_conversas",
   "wa_mensagens",
+  "wa_ia_acoes",
 ]);
 
 function tabelaNaoExiste(error: { code?: string; message?: string }): boolean {

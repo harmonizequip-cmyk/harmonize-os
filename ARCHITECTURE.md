@@ -199,6 +199,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `PrefsMetas.tsx`: Metas: quantas locações no mês e a base do cálculo de "quanto falta".
 - `PrefsPlanejador.tsx`: Planejador: janela de "Retornos nos próximos N dias" e perfis de disparos do seletor de saldo. Planos já salvos não mudam.
 - `PrefsRecibo.tsx`: Recibo: se o app oferece mandar o recibo logo depois de receber um pagamento.
+- `PrefsWhatsappIa.tsx`: IA do WhatsApp (grupo `whatsappIa` de `settings.preferencias`): ligar ou desligar a leitura das conversas e o modo "Fazer e me mostrar" (aplicar) ou "Só sugerir". A Edge Function `whatsapp-ia` lê o grupo direto do banco.
 - `PrefsRelacionamento.tsx`: Relacionamento: cadência por classe, limite de "Chamar hoje" e os limites que separam Nova, Em risco, Sumida, Morna, VIP e Frequente. Grava o grupo `relacionamento` das preferências.
 - `PrefsTabelaPrecos.tsx`: Tabela de preços (arte): estimativas de disparos por procedimento, a linha em destaque, as "Informações importantes" e a nota. Os preços da arte vêm de Preços; aqui ficam só os textos e as estimativas.
 - `Tags.tsx`: Tags dos clientes: criar, renomear, trocar a cor e apagar.
@@ -210,15 +211,22 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 #### `app/(app)/conversas/`
 
-- `page.tsx` (rota `/conversas`): Conversas do WhatsApp da Harmonize (Telnyx, coexistência), etapa 1. `?cliente=<id>` abre a conversa da cliente (redireciona) ou avisa que ainda não há. Sem o SQL: "Falta rodar o SQL das conversas".
-- `ConversasClient.tsx`: Lista com busca, filtros Todas, Não lidas, Sem cliente e Arquivadas (não lidas primeiro, depois a mais recente), selos "Sem cliente ligada" e "Fora das 24 h". Atualiza a cada 15 s com a tela à vista (`router.refresh`).
+- `page.tsx` (rota `/conversas`): Conversas do WhatsApp da Harmonize (Telnyx, coexistência), etapas 1 e 2. `?cliente=<id>` abre a conversa da cliente (redireciona) ou avisa que ainda não há. Com o SQL da IA, botão "O que a IA fez". Sem o SQL: "Falta rodar o SQL das conversas".
+- `ConversasClient.tsx`: Lista com busca, filtros Todas, Não lidas, Esperando você, Quentes, Mornos e Frios (os três só com a IA), Sem cliente e Arquivadas (não lidas primeiro, depois a mais recente), selos "sem resposta há ..." (âmbar depois de 1 h, vermelho depois de 24 h, `esperandoResposta`), temperatura com o motivo, chips da IA (`chipsDaConversa`), "Sem cliente ligada" e "Fora das 24 h". Atualiza a cada 15 s com a tela à vista (`router.refresh`).
+- `AcaoIaLinha.tsx`: Uma linha de `wa_ia_acoes` com ícone, resumo, situação e os botões Desfazer (`wa_desfazer_acao_ia`), Confirmar (`wa_confirmar_sugestao`; "Já registrei" no comprovante, "Criar o lead" no lead novo) e Descartar (`wa_descartar_sugestao`).
 - `comum.tsx`: `FaltaSqlConversas`.
 - `usar-repetir-visivel.ts`: `useRepetirVisivel`, repete uma função a cada 15 s enquanto a tela está à vista (o app não usa realtime).
 
 #### `app/(app)/conversas/[id]/`
 
 - `page.tsx` (rota `/conversas/[id]`): Uma conversa (últimas 200 mensagens; "Ver mensagens mais antigas" busca o resto).
-- `ConversaClient.tsx`: Balões por dia (a pessoa à esquerda, o dono à direita, "pelo celular" no eco), situação (enviada, entregue, lida, não entregue), mídia por link assinado da pasta `whatsapp` (`<img>`, `<audio controls>`, `<video controls>`, documento), campo de resposta com anexo que chama a Edge Function `whatsapp-enviar` (só dentro da janela de 24 h; fora dela explica e oferece abrir no WhatsApp do celular), "Ligar a uma cliente" (`ClientPicker`, sugere quem tem o mesmo WhatsApp), "Desligar da cliente", "Arquivar", menu ⋮ da cliente. Marca como lida ao abrir. Visualização só lê.
+- `AnaliseIa.tsx`: Cartão "O que a IA viu" (etapa 2): resumo, temperatura e motivo, datas pedidas, o que travou, próximo passo, alertas, resposta sugerida com "Por que esta abordagem" e a conferência, "Usar" (põe no campo de responder, só com a janela aberta) e "Copiar", e a lista das ações (`AcaoIaLinha`).
+- `ConversaClient.tsx`: Balões por dia (a pessoa à esquerda, o dono à direita, "pelo celular" no eco), situação (enviada, entregue, lida, não entregue), mídia por link assinado da pasta `whatsapp` (`<img>`, `<audio controls>`, `<video controls>`, documento), campo de resposta com anexo que chama a Edge Function `whatsapp-enviar` (só dentro da janela de 24 h; fora dela explica e oferece abrir no WhatsApp do celular), "Ligar a uma cliente" (`ClientPicker`, sugere quem tem o mesmo WhatsApp), "Desligar da cliente", "Arquivar", menu ⋮ da cliente. Marca como lida ao abrir. Visualização só lê. Com o SQL da IA, mostra o `AnaliseIa` e recarrega as ações a cada 15 s.
+
+#### `app/(app)/conversas/ia/`
+
+- `page.tsx` (rota `/conversas/ia`): "O que a IA fez": ações da IA dos últimos 7 dias (`acoesRecentes`), com os nomes das clientes e das conversas. `?filtro=sugestoes` (aviso do Dashboard). Sem o SQL da etapa 2: "Falta rodar o SQL da IA das conversas".
+- `AcoesIaClient.tsx`: Filtro (Todas, Sugestões e cada tipo presente), ações agrupadas por dia (`acoesPorDia`) e as linhas `AcaoIaLinha` com "Ver conversa".
 
 #### `app/(app)/dashboard/`
 
@@ -587,7 +595,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `campanha-arte.ts`: Arte das campanhas no navegador: reduz a imagem no próprio aparelho, sobe para a pasta privada "campanhas" do Storage e prepara o arquivo para o Compartilhar. Só código de navegador (canvas, fetch, File).
 - `campanhas.test.ts`: Testes automatizados (Vitest) das regras de `lib/campanhas.ts`.
 - `campanhas.ts`: CAMPANHAS: regras puras (público, mensagem, limite diário). Uma campanha tem uma arte fixa e uma mensagem e é enviada UM A UM pelo WhatsApp: nada sai sozinho, o dono toca em cada contato. Tabelas campanhas e campanha_envios (migrations/2026-10-25-campanhas.sql). Público: parte da carteira do Relacionamento (lib/relacionamento.ts, que já tira teste e desqualificado) e aplica os filtros guardados em campanhas.filtros. Sempre fora: sem WhatsApp, quem já está nesta campanha (qualquer situação) e quem marcou "não quer receber" em qualquer campanha.
-- `carregar-conversas.ts`: Carga das Conversas do WhatsApp (`carregarConversas` com `buscarTodas`, `carregarConversa` com as 200 mensagens mais recentes, `conversaDaCliente`). Sem o SQL, `faltaSql`.
+- `carregar-conversas.ts`: Carga das Conversas do WhatsApp (`carregarConversas` com `buscarTodas`, `carregarConversa` com as 200 mensagens mais recentes, `conversaDaCliente`). Sem o SQL, `faltaSql`. Etapa 2: colunas `ia_*` e `wa_ia_acoes` opcionais (`COLUNAS_CONVERSA_IA`, `acoesRecentes`, `ehFaltaDaIa`, `temIa`).
 - `carregar-campanhas.ts`: Carga das campanhas (tabelas campanhas e campanha_envios). Se o SQL das campanhas ainda não rodou no banco, as telas mostram um aviso em vez de quebrar.
 - `carregar-cidades.ts`: Carga e contas das cidades: `CidadeLinha`, `buscarCidades` (de `cidades_coordenadas`), `mapaDasCidades`, `carregarMapaCidades` (com a lista fixa `CIDADES_PADRAO` como reserva) e `cidadesSemPosicao`.
 - `carregar-lembrete-fatura.ts`: Carga do lembrete de importar fatura: cartões ativos (`cartoes`) e, de cada um, a hora da última linha importada (`transactions` com `importacao_chave`). Usada no Dashboard (servidor) e no balão (navegador).
@@ -730,7 +738,9 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `valor.test.ts`: Testes automatizados (Vitest) das regras de `lib/valor.ts`.
 - `valor.ts`: Converte o texto de um campo de valor em reais para número. Aceita "1.500,50", "1500,50", "1500.50", "1.500" (milhar) e "150". Devolve NaN quando não dá para ler.
 - `whatsapp-telnyx.ts`: Regras puras do WhatsApp pela Telnyx, copiadas idênticas em `supabase/functions/whatsapp-webhook/telnyx.ts` e `supabase/functions/whatsapp-enviar/telnyx.ts` (o teste confere): `normalizarEvento` (message.received, message.echo, message.sent/finalized/read, edição, mensagem apagada, whatsapp.account.update), `verificarAssinatura` (Ed25519 de `timestamp|corpo`, 5 minutos), `chaveTelefone` (DDD + 8 últimos dígitos, igual a `wa_chave_telefone`), `telefoneE164`, `fimDaJanela`/`janelaAberta` (24 h), `corpoEnvio` (POST /messages/whatsapp), `caminhoMidiaRecebida`, `ehUrlTelnyx`.
-- `whatsapp.ts`: Regras puras das telas de Conversas: prévia sem emoji (`previaMensagem`), `nomeDaConversa`, `ordenarConversas` (não lidas primeiro), `filtrarConversas`, `agruparPorDia`/`rotuloDia`/`horaNaLista` (Brasília), `tempoDaJanela`, `rotuloStatus`, `mesmoTelefone`, `ehFaltaDeTabelaWa`.
+- `whatsapp-ia.ts`: Regras puras da IA das conversas (etapa 2), sem import, com cópia idêntica em `supabase/functions/whatsapp-ia/ia.ts` (o teste confere): contexto, ferramenta `registrar_analise` (`FERRAMENTA_ANALISE`), sistema `SISTEMA_IA` (o texto da cliente é dado), `montarPedido`, `anexosParaIa` (até 2 imagens ou PDFs pequenos), `normalizarAnalise` (vira ações; tira data já pedida ou reservada, etiqueta que ela já tem, tarefa perto de outra, promessa repetida; comprovante pelo número da mensagem), datas (`lerData`, `textoPedidoWhatsapp`, `textoDesistenciaWhatsapp`, `datasJaPedidas`, `neutralizarDatas`), `podeMoverFunil`, `custoUsd` e as peças das telas (`chipsDaConversa`, `filtrarAcoes`, `acoesPorDia`, `botoesDaAcao`, rótulos).
+- `whatsapp-ia.test.ts`: Testes automatizados (Vitest) de `lib/whatsapp-ia.ts`, da leitura do pedido do WhatsApp pela Fila e pelo Encaixe e da igualdade das cópias na Edge Function `whatsapp-ia` (`ia.ts`, `validar-mensagem.ts`, `neurovendas.ts`).
+- `whatsapp.ts`: Regras puras das telas de Conversas: prévia sem emoji (`previaMensagem`), `nomeDaConversa`, `ordenarConversas` (não lidas primeiro), `filtrarConversas` (também Esperando você e temperatura), `esperandoResposta` ("sem resposta há ...", âmbar depois de 1 h, vermelho depois de 24 h), `agruparPorDia`/`rotuloDia`/`horaNaLista` (Brasília), `tempoDaJanela`, `rotuloStatus`, `mesmoTelefone`, `ehFaltaDeTabelaWa`.
 - `whatsapp.test.ts`: Testes automatizados (Vitest) de `lib/whatsapp.ts` e `lib/whatsapp-telnyx.ts`, com exemplos no formato da especificação da Telnyx, assinatura com chave gerada no teste e a igualdade das cópias das Edge Functions.
 - `voz.test.ts`: Testes automatizados (Vitest) das regras de `lib/voz.ts`.
 - `voz.ts`: "Anotar por voz": transforma uma frase falada numa tarefa. Exemplo: "tarefa cobrar a Ylka amanhã" vira título "Cobrar a Ylka", data de amanhã e cliente Ylka. A pessoa sempre confere antes de salvar, então aqui vale acertar o caso comum e, na dúvida, deixar em branco em vez de chutar.
@@ -869,6 +879,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `2026-10-31-importar-fatura-melhorias.sql`: Migration: Importar fatura do cartão, melhorias (31/10/2026). Mesma assinatura de importar_compras_cartao. Linha marcada "real" (está no arquivo) que já existe na mesma fatura recebe o valor, a descrição e o dia da compra do arquivo (categoria não muda; parcela futura gerada nunca sobrescreve; chamada sem a marca funciona como antes). Pagamento importado não entra se o cartão já tem pagamento com a mesma data e valor (importado ou do "Pagar fatura"), nem a parte dividida de um pagamento já lançado inteiro. Devolve também atualizados e pagamentos_repetidos. Não altera nem apaga dado existente.
 
 - `2026-12-07-conversas-whatsapp.sql`: Migration: Conversas do WhatsApp, etapa 1 (07/12/2026). Tabelas `wa_conversas` e `wa_mensagens` (RLS por `has_module_permission('clientes')`, gatilho `trg_somente_leitura`), funções do webhook só para service_role (`wa_receber_mensagem`, `wa_midia_baixada`, `wa_atualizar_status`, `wa_mudar_mensagem`, `wa_achar_cliente`, `wa_resumir_conversa`), da tela (`wa_preparar_envio`, `wa_registrar_envio`, `wa_marcar_lida`, `wa_ligar_cliente`, `wa_arquivar`), auxiliares `wa_chave_telefone` e `wa_previa`, e a pasta privada `whatsapp` do Storage (20 MB por arquivo). Aditiva, pode rodar de novo.
+- `2026-12-07-conversas-whatsapp-ia.sql`: Migration: Conversas do WhatsApp, etapa 2, a IA lendo as conversas (07/12/2026). Origem `whatsapp` em `cliente_anotacoes` (e `portal` no check) e em `conversas_registro`; colunas `wa_conversas.ia_analise`, `ia_analisada_em`, `ia_temperatura` (quente, morno, frio) e `ia_temperatura_motivo`; tabela `wa_ia_acoes` (RLS por `has_module_permission('clientes')`, gatilho `trg_somente_leitura`); funções só service_role `wa_ia_movimentacao`, `wa_ia_datas_validas`, `wa_ia_aplicar_acao`, `wa_ia_pendentes`, `wa_ia_contexto`, `wa_ia_marcar_processadas`, `wa_ia_registrar` e `whatsapp_ia_segredo`; da tela `wa_desfazer_acao_ia`, `wa_confirmar_sugestao`, `wa_descartar_sugestao` e `wa_ia_rotulo_etapa`; o segredo do cofre `harmonize_whatsapp_ia_segredo` e o job `harmonize-whatsapp-ia` (a cada 10 minutos) onde existem pg_cron, pg_net e o cofre. Aditiva, pode rodar de novo.
 
 #### `public/`
 
@@ -948,6 +959,13 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 - `index.ts`: Função "whatsapp-enviar" (com login, verify_jwt = true): manda texto, foto, áudio ou documento pela Telnyx (`POST https://api.telnyx.com/v2/messages/whatsapp`) a partir de `/conversas/<id>`. Confere permissão e janela por `wa_preparar_envio` com o login de quem manda; fora das 24 h responde 409 `fora_da_janela`; mídia vai por link assinado de 1 hora da pasta `whatsapp`; grava por `wa_registrar_envio`. Segredos `TELNYX_API_KEY` e `TELNYX_NUMERO`.
 - `telnyx.ts`: cópia idêntica de `lib/whatsapp-telnyx.ts`.
+
+#### `supabase/functions/whatsapp-ia/`
+
+- `index.ts`: Função "whatsapp-ia" (verify_jwt = false, protegida pelo cabeçalho `x-whatsapp-ia-segredo` = segredo do cofre `harmonize_whatsapp_ia_segredo`): chamada pelo pg_cron a cada 10 minutos; lê até 15 conversas com mensagens não lidas pela IA (`wa_ia_pendentes`, última mensagem com 5 minutos ou mais), monta o contexto (`wa_ia_contexto`), chama a IA com a ferramenta `registrar_analise`, confere (`normalizarAnalise`) e grava por `wa_ia_registrar`; avisa no celular (comprovante, data pedida). Para antes de ~120 s. Custo em `assistente_uso` no nome do dono, respeitando `ASSISTENTE_LIMITE_MENSAL_USD`. Nunca manda mensagem.
+- `ia.ts`: cópia idêntica de `lib/whatsapp-ia.ts`.
+- `neurovendas.ts`: cópia idêntica de `supabase/functions/assistente/neurovendas.ts`.
+- `validar-mensagem.ts`: cópia idêntica de `lib/validar-mensagem.ts`.
 
 #### `supabase/functions/whatsapp-webhook/`
 
@@ -1667,7 +1685,7 @@ Anotações curtas da cliente (ou lead), com data e hora, faladas ou digitadas; 
 | `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador único da anotação, gerado automaticamente. |
 | `client_id` | `uuid` | Sim | (sem padrão) | FK para `clients.id` (`on delete cascade`): a cliente ou lead a que a anotação se refere. Apagar a cliente apaga as anotações. |
 | `texto` | `text` | Sim | (sem padrão) | Conteúdo da anotação, de 1 a 2000 caracteres (check). `salvar_anotacao_cliente` recusa texto vazio ou maior que 2000. |
-| `origem` | `text` | Sim | `'digitada'::text` | Como a anotação nasceu. Valores do check: `digitada` (padrão), `voz` (microfone, `lib/reconhecer-fala.ts`), `assistente` (ferramenta `guardar_anotacao` da IA), `campanha` (gerada automaticamente pelas funções de campanha, com ícone de megafone), `formulario`, `indicacao` e `conversa` (gerada por `registrar_conversa`). `salvar_anotacao_cliente` aceita só os três primeiros. |
+| `origem` | `text` | Sim | `'digitada'::text` | Como a anotação nasceu. Valores do check: `digitada` (padrão), `voz` (microfone, `lib/reconhecer-fala.ts`), `assistente` (ferramenta `guardar_anotacao` da IA), `campanha` (gerada automaticamente pelas funções de campanha, com ícone de megafone), `formulario`, `indicacao`, `conversa` (gerada por `registrar_conversa`), `portal` (pedido de data pelo portal) e `whatsapp` (escrita pela IA das conversas, `wa_ia_aplicar_acao`; desde a migration `2026-12-07-conversas-whatsapp-ia.sql`). `salvar_anotacao_cliente` aceita só os três primeiros. |
 | `created_by` | `uuid` | Não | `auth.uid()` | FK para `profiles.id` (`on delete set null`): usuário que fez a anotação (padrão `auth.uid()`). |
 | `created_at` | `timestamp with time zone` | Sim | `now()` | Data e hora da anotação (padrão `now()`), mostrada no painel. Há índice por cliente e data decrescente. |
 
@@ -1782,7 +1800,7 @@ Respostas das perguntas depois da conversa (migration `2026-12-03-registro-conve
 | `etapa` | `text` | Não | (sem padrão) | Onde parou: `primeiro_contato`, `apresentacao`, `precos`, `escolha_data`, `taxa_reserva`, `pos_locacao`, `reativacao` (check). |
 | `proximo_passo` | `date` | Não | (sem padrão) | Quando voltar a falar; vira tarefa pendente. Não aceita data passada. |
 | `observacao` | `text` | Não | (sem padrão) | Observação livre, até 1.000 caracteres (check). |
-| `origem` | `text` | Sim | `'manual'` | De qual tela veio: `manual`, `relacionamento`, `cerebro`, `campanha`, `ficha`, `encaixe`, `agenda`, `saude`, `tarefas`, `funil`, `assistente` (check). |
+| `origem` | `text` | Sim | `'manual'` | De qual tela veio: `manual`, `relacionamento`, `cerebro`, `campanha`, `ficha`, `encaixe`, `agenda`, `saude`, `tarefas`, `funil`, `assistente`, `whatsapp` (a IA das conversas, desde 07/12/2026) (check). |
 | `task_id` | `uuid` | Não | (sem padrão) | FK para `tasks.id` (`on delete set null`): a tarefa do próximo passo. |
 | `created_by` | `uuid` | Não | `auth.uid()` | Quem registrou. |
 | `created_at` | `timestamptz` | Sim | `now()` | Quando. Índices por cliente e data e por data. |
@@ -3057,6 +3075,10 @@ Conversas do WhatsApp da Harmonize (Telnyx, coexistência), migration `2026-12-0
 | `arquivada` | `boolean` | Sim | `false` | Sai da lista; mensagem nova da pessoa desarquiva. |
 | `created_at` | `timestamptz` | Sim | `now()` | Quando a conversa apareceu. |
 | `updated_at` | `timestamptz` | Sim | `now()` | Última mudança. |
+| `ia_analise` | `jsonb` | Não | (sem padrão) | Etapa 2: última leitura da IA (resumo, objeções, próximo passo, resposta sugerida, abordagem, conferência, alertas, datas, lead novo, modo). Gravada por `wa_ia_registrar`. |
+| `ia_analisada_em` | `timestamptz` | Não | (sem padrão) | Quando a IA leu pela última vez. |
+| `ia_temperatura` | `text` | Não | (sem padrão) | `quente`, `morno` ou `frio` (check). |
+| `ia_temperatura_motivo` | `text` | Não | (sem padrão) | Motivo da temperatura em uma linha, até 200 caracteres (check). |
 
 Segurança: RLS ligada, política `wa_conversas_select` (SELECT, authenticated) por `has_module_permission('clientes')`; sem acesso para `anon`; gatilho `trg_somente_leitura`.
 
@@ -3089,6 +3111,28 @@ Mensagens do WhatsApp da Harmonize, migration `2026-12-07-conversas-whatsapp.sql
 | `created_by` | `uuid` | Não | (sem padrão) | Quem mandou pelo app. FK para `profiles.id`. |
 
 Segurança: RLS ligada, política `wa_mensagens_select` (SELECT, authenticated) por `has_module_permission('clientes')`; sem acesso para `anon`; gatilho `trg_somente_leitura`.
+
+#### `wa_ia_acoes`
+
+O que a IA do WhatsApp fez ou sugeriu ao ler uma conversa (etapa 2, migration `2026-12-07-conversas-whatsapp-ia.sql`), com o necessário para desfazer. Escrita só por `wa_ia_registrar`/`wa_ia_aplicar_acao` (Edge Function `whatsapp-ia`, service_role) e pelas funções da tela `wa_desfazer_acao_ia`, `wa_confirmar_sugestao` e `wa_descartar_sugestao`. Lida por `lib/carregar-conversas.ts`, `app/(app)/conversas/[id]/ConversaClient.tsx` e o Dashboard.
+
+| Nome do campo | Tipo de dado | Obrigatório | Valor padrão | Descrição / finalidade |
+|---|---|---|---|---|
+| `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador. |
+| `conversa_id` | `uuid` | Sim | (sem padrão) | FK para `wa_conversas.id` (`on delete cascade`). Índice (`conversa_id`, `created_at desc`). |
+| `client_id` | `uuid` | Não | (sem padrão) | FK para `clients.id` (`on delete set null`). Nulo em comprovante ou lead novo de conversa sem cliente. |
+| `tipo` | `text` | Sim | (sem padrão) | `datas_interesse`, `desistencia`, `funil`, `etiqueta`, `registro_conversa`, `tarefa`, `promessa`, `comprovante`, `anotacao` ou `lead_novo` (check). |
+| `resumo` | `text` | Sim | (sem padrão) | Frase legível, 1 a 300 caracteres. |
+| `dados` | `jsonb` | Sim | `'{}'` | O que foi pedido e o estado de antes (etapa anterior, promessa anterior). |
+| `referencia` | `jsonb` | Sim | `'{}'` | O que foi criado (anotação, tarefa, registro, promessa, cliente, tarefas fechadas). |
+| `mensagem_ids` | `uuid[]` | Sim | `'{}'` | Mensagens lidas nesta análise. |
+| `status` | `text` | Sim | `'sugerida'` | `aplicada`, `sugerida`, `desfeita`, `descartada` ou `confirmada` (check). Índice parcial nas sugeridas. |
+| `created_at` | `timestamptz` | Sim | `now()` | Quando a IA leu. Índice. |
+| `desfeita_em` | `timestamptz` | Não | (sem padrão) | Quando foi desfeita. |
+| `resolvida_em` | `timestamptz` | Não | (sem padrão) | Quando foi aplicada, confirmada ou descartada. |
+| `resolvida_por` | `uuid` | Não | (sem padrão) | FK para `profiles.id` (`on delete set null`); nulo quando a própria IA aplicou. |
+
+Segurança: RLS ligada, política `wa_ia_acoes_select` (SELECT, authenticated) por `has_module_permission('clientes')`; sem acesso para `anon`; gatilho `trg_somente_leitura`.
 
 #### `webauthn_credentials`
 
@@ -4188,6 +4232,25 @@ erDiagram
     boolean arquivada
     timestamptz created_at
     timestamptz updated_at
+    jsonb ia_analise
+    timestamptz ia_analisada_em
+    text ia_temperatura
+    text ia_temperatura_motivo
+  }
+  wa_ia_acoes {
+    uuid id PK
+    uuid conversa_id FK
+    uuid client_id FK
+    text tipo
+    text resumo
+    jsonb dados
+    jsonb referencia
+    uuid_array mensagem_ids
+    text status
+    timestamptz created_at
+    timestamptz desfeita_em
+    timestamptz resolvida_em
+    uuid resolvida_por FK
   }
   wa_mensagens {
     uuid id PK
@@ -4316,6 +4379,9 @@ erDiagram
   clients ||--o{ wa_conversas : "client_id"
   wa_conversas ||--o{ wa_mensagens : "conversa_id"
   profiles ||--o{ wa_mensagens : "created_by"
+  wa_conversas ||--o{ wa_ia_acoes : "conversa_id"
+  clients ||--o{ wa_ia_acoes : "client_id"
+  profiles ||--o{ wa_ia_acoes : "resolvida_por"
 ```
 
 Relacionamentos com tabelas fora do esquema `public` (não desenhados): nenhum. `profiles.id` é o mesmo id de `auth.users` (criado pelo gatilho de cadastro do Auth).
@@ -4497,6 +4563,18 @@ Para cada função: argumentos, retorno, se roda como dono (`security definer`),
 | `validar_bloqueio_equipamento` | (nenhum) | `trigger` | Sim | postgres | `bloqueios_equipamento` R, `equipments` R | Função de gatilho. Reserva de HIPRO dentro de um período bloqueado é recusada. Só confere quando a reserva nasce, muda de data ou de equipamento, ou volta de cancelada: o que já existia no período continua como está. |
 | `validar_equipamento_coerente` | (nenhum) | `trigger` | Sim | postgres,service_role | `bloqueios_equipamento` R, `equipments` RU, `movimentacoes` C | Função de gatilho. event_type e equipment_id não podem discordar entre si (leva R): hipro_1/hipro_2 sempre com o equipamento correspondente, qualquer outro tipo sempre sem equipamento. Feito como trigger (não como check simples) porque precisa consultar equipments.code. |
 | `valor_taxa_atual` | (nenhum) | `numeric` | Sim | authenticated,postgres,service_role | `settings` R | Valor da taxa configurado (settings.reservation_fee, com fallback). |
+| `wa_confirmar_sugestao` | `p_id uuid` | `jsonb` | Sim | authenticated,postgres,service_role | `wa_ia_acoes` RU (e o que a ação cria) | Confirma uma sugestão da IA (módulo clientes, fora visualização; promessa exige financeiro): comprovante vira `confirmada`, o resto é aplicado por `wa_ia_aplicar_acao`. Devolve `{status, client_id, referencia}`. Chamada em: `app/(app)/conversas/AcaoIaLinha.tsx`. |
+| `wa_descartar_sugestao` | `p_id uuid` | `void` | Sim | authenticated,postgres,service_role | `wa_ia_acoes` U | Descarta uma sugestão aberta. Chamada em: `app/(app)/conversas/AcaoIaLinha.tsx`. |
+| `wa_desfazer_acao_ia` | `p_id uuid` | `void` | Sim | authenticated,postgres,service_role | `wa_ia_acoes` RU, `cliente_anotacoes` D, `clients` U, `client_tags` D, `conversas_registro` D, `tasks` UD, `promessas_pagamento` CUD, `movimentacoes` C | Desfaz o que a IA aplicou (módulo clientes, fora visualização; promessa exige financeiro): apaga a anotação, volta a etapa se ainda for a mesma, tira a etiqueta, apaga o registro e reabre as tarefas, apaga a tarefa pendente, devolve a promessa anterior. Lead novo não se desfaz. Chamada em: `app/(app)/conversas/AcaoIaLinha.tsx`. |
+| `wa_ia_aplicar_acao` | `p_id uuid` | `void` | Sim | postgres,service_role | `wa_ia_acoes` RU, `clients` CRU, `cliente_anotacoes` C, `client_tags` C, `conversas_registro` C, `tasks` CRU, `promessas_pagamento` CRU, `wa_conversas` U, `movimentacoes` C | Valida e aplica uma ação da IA conforme o tipo (regras na seção "Conversas do WhatsApp: IA" do `CLAUDE.md`). |
+| `wa_ia_contexto` | `p_conversa uuid, p_max integer` | `jsonb` | Sim | postgres,service_role | `wa_conversas` R, `wa_mensagens` R, `clients` R, `rentals_situacao_pagamento` R, `calendar_events` R, `tasks` R, `cliente_anotacoes` R, `conversas_registro` R, `tags` R, `wa_ia_acoes` R | Contexto de uma conversa para a IA (mensagens com hora de Brasília, cadastro, funil, quanto deve, promessa, reservas, tarefas, anotações, etiquetas, sugestões abertas) com `gerado_em`. Chamada em: `supabase/functions/whatsapp-ia/index.ts`. |
+| `wa_ia_datas_validas` | `p_datas jsonb` | `date[]` | Sim | postgres,service_role | (nenhuma) | Datas depois de hoje e até 400 dias. |
+| `wa_ia_marcar_processadas` | `p_conversa uuid, p_ate timestamptz` | `void` | Sim | postgres,service_role | `wa_mensagens` U | Marca `ia_processada_em` nas mensagens até o instante do contexto. Chamada em: `supabase/functions/whatsapp-ia/index.ts`. |
+| `wa_ia_movimentacao` | `p_acao text, p_entidade text, p_id uuid, p_descricao text, p_detalhes jsonb` | `void` | Sim | postgres,service_role | `movimentacoes` C | Movimentação com o nome "IA do WhatsApp" (ou "confirmado por" quem confirmou). |
+| `wa_ia_pendentes` | `p_limite integer, p_espera_min integer` | `table` | Sim | postgres,service_role | `wa_mensagens` R | Conversas com mensagens não lidas pela IA dos últimos 3 dias cuja última tem `p_espera_min` minutos ou mais. Chamada em: `supabase/functions/whatsapp-ia/index.ts`. |
+| `wa_ia_registrar` | `p_conversa uuid, p_analise jsonb, p_ate timestamptz` | `jsonb` | Sim | postgres,service_role | `settings` R, `wa_conversas` RU, `wa_ia_acoes` CRUD, `notificacoes` C (e o que as ações criam) | Grava a análise, cria as ações (modo aplicar ou sugerir de `settings.preferencias.whatsappIa`; comprovante e lead novo sempre sugestão; ação inválida descartada), avisa em `notificacoes` e marca as mensagens. Devolve `{modo, aplicadas, sugeridas, ignoradas, avisos}`. Chamada em: `supabase/functions/whatsapp-ia/index.ts`. |
+| `wa_ia_rotulo_etapa` | `p_stage text` | `text` | Não | authenticated,postgres,service_role | (nenhuma) | Rótulo da etapa do funil. |
+| `whatsapp_ia_segredo` | (nenhum) | `text` | Sim | postgres,service_role | vault R | Segredo do cabeçalho `x-whatsapp-ia-segredo`. Chamada em: `supabase/functions/whatsapp-ia/index.ts`. |
 | `wa_achar_cliente` | `p_telefone text` | `uuid` | Sim | postgres,service_role | `clients` R | Cliente pelo telefone: mesma `wa_chave_telefone`; senão os 8 últimos dígitos se só uma bater. Fora teste. |
 | `wa_arquivar` | `p_conversa uuid, p_arquivada boolean` | `void` | Sim | authenticated,postgres,service_role | `wa_conversas` RU, `movimentacoes` C | Arquiva ou desarquiva a conversa (módulo clientes). Chamada em: `app/(app)/conversas/[id]/ConversaClient.tsx`. |
 | `wa_atualizar_status` | `p_telnyx_id text, p_status text, p_erro text` | `boolean` | Sim | postgres,service_role | `wa_mensagens` RU | Situação do que o app mandou; só anda para frente, `falhou` vale sempre. Chamada em: `supabase/functions/whatsapp-webhook/index.ts`. |
@@ -4551,9 +4629,10 @@ Políticas do Storage (`storage.objects`):
 
 - `harmonize_vapid_private`: Chave privada VAPID do web push, lida pela Edge Function `alertas` via `alertas_segredos()`.
 - `harmonize_alertas_segredo`: Segredo do cabeçalho `x-alerta-segredo` que o pg_cron manda para a Edge Function `alertas`.
+- `harmonize_whatsapp_ia_segredo`: Segredo do cabeçalho `x-whatsapp-ia-segredo` que o pg_cron manda para a Edge Function `whatsapp-ia` (criado pela migration da etapa 2), lido por `whatsapp_ia_segredo()`.
 - `formulario_cadastro_segredo`: Segredo que o Apps Script do formulário Google manda para a Edge Function `cadastro-formulario`, conferido por `formulario_segredo()`.
 
-Segredos das Edge Functions (Supabase > Edge Functions > Secrets): `ANTHROPIC_API_KEY`, `ASSISTENTE_MODELO`, `ASSISTENTE_LIMITE_MENSAL_USD`, `TELNYX_API_KEY` (chave da API da Telnyx, `whatsapp-enviar` e download da mídia no `whatsapp-webhook`), `TELNYX_PUBLIC_KEY` (chave pública dos webhooks, base64, `whatsapp-webhook`), `TELNYX_NUMERO` (WhatsApp da Harmonize em +E.164, `whatsapp-enviar`), além dos padrões `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY`. Variáveis do app na Vercel: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ver `.env.example`).
+Segredos das Edge Functions (Supabase > Edge Functions > Secrets): `ANTHROPIC_API_KEY`, `ASSISTENTE_MODELO`, `ASSISTENTE_LIMITE_MENSAL_USD`, `TELNYX_API_KEY` (chave da API da Telnyx, `whatsapp-enviar` e download da mídia no `whatsapp-webhook`), `TELNYX_PUBLIC_KEY` (chave pública dos webhooks, base64, `whatsapp-webhook`), `TELNYX_NUMERO` (WhatsApp da Harmonize em +E.164, `whatsapp-enviar`), `WHATSAPP_IA_MODELO` (opcional, modelo da `whatsapp-ia`; padrão `claude-haiku-5-5`; a função usa também `ANTHROPIC_API_KEY` e `ASSISTENTE_LIMITE_MENSAL_USD`), além dos padrões `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY`. Variáveis do app na Vercel: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ver `.env.example`).
 
 ### Estado no navegador e em memória
 
@@ -5148,7 +5227,7 @@ Rotas: `/assistente`, `/insights`.
 
 ### Conversas do WhatsApp (Telnyx, etapa 1)
 
-Menu > Atendimento > Conversas (`/conversas`, `app/(app)/conversas/`): o WhatsApp Business da Harmonize ligado à API da Telnyx em coexistência (o celular continua funcionando). A Edge Function `whatsapp-webhook` grava em `wa_conversas` e `wa_mensagens` o que a pessoa manda, o que o dono manda pelo celular (eco, "pelo celular"), a situação do que o app mandou, edições e mensagens apagadas, e baixa a mídia para a pasta `whatsapp`. A tela lista as conversas (não lidas primeiro), abre cada uma com os balões por dia e responde pela Edge Function `whatsapp-enviar`, só dentro da janela de 24 h desde a última mensagem da pessoa (fora dela só modelo aprovado, que a etapa 1 não manda). A conversa liga sozinha à cliente com o mesmo WhatsApp (`wa_achar_cliente`) ou à mão ("Ligar a uma cliente"); nenhum lead é criado sozinho. A ficha da cliente mostra "Conversa no WhatsApp" (`components/ConversaWhatsappFicha.tsx`). Sem realtime: as telas consultam de novo a cada 15 s. Regras em `lib/whatsapp.ts` e `lib/whatsapp-telnyx.ts`. Etapa 2 (IA lendo as mensagens com `ia_processada_em` nula) ainda não feita.
+Menu > Atendimento > Conversas (`/conversas`, `app/(app)/conversas/`): o WhatsApp Business da Harmonize ligado à API da Telnyx em coexistência (o celular continua funcionando). A Edge Function `whatsapp-webhook` grava em `wa_conversas` e `wa_mensagens` o que a pessoa manda, o que o dono manda pelo celular (eco, "pelo celular"), a situação do que o app mandou, edições e mensagens apagadas, e baixa a mídia para a pasta `whatsapp`. A tela lista as conversas (não lidas primeiro), abre cada uma com os balões por dia e responde pela Edge Function `whatsapp-enviar`, só dentro da janela de 24 h desde a última mensagem da pessoa (fora dela só modelo aprovado, que a etapa 1 não manda). A conversa liga sozinha à cliente com o mesmo WhatsApp (`wa_achar_cliente`) ou à mão ("Ligar a uma cliente"); nenhum lead é criado sozinho. A ficha da cliente mostra "Conversa no WhatsApp" (`components/ConversaWhatsappFicha.tsx`). Sem realtime: as telas consultam de novo a cada 15 s. Regras em `lib/whatsapp.ts` e `lib/whatsapp-telnyx.ts`. Etapa 2 (IA lendo as conversas, 07/12/2026): a Edge Function `whatsapp-ia` (pg_cron a cada 10 minutos) lê as mensagens com `ia_processada_em` nula, mede a temperatura, sugere a resposta e faz o trabalho de CRM (datas pedidas, funil, etiqueta, registro da conversa, tarefa, data de acerto, anotação; comprovante e lead novo só como sugestão), tudo em `wa_ia_acoes` com Desfazer. Telas: cartão "O que a IA viu" na conversa, chips e filtros na lista, `/conversas/ia`, aviso `whatsapp-ia` no Dashboard, Configurações > IA do WhatsApp. Regras em `lib/whatsapp-ia.ts`.
 
 ### Backup e restauração
 
@@ -5735,6 +5814,13 @@ Resumo inverso (tabela x funcionalidades que gravam nela):
 
 | Conversas do WhatsApp | `wa_conversas` | X | X | X |  |
 | Conversas do WhatsApp | `wa_mensagens` | X | X | X |  |
+| Conversas do WhatsApp | `wa_ia_acoes` | X | X | X |  |
+| Conversas do WhatsApp | `cliente_anotacoes` | X | X |  | X |
+| Conversas do WhatsApp | `conversas_registro` | X | X |  | X |
+| Conversas do WhatsApp | `tasks` | X | X | X | X |
+| Conversas do WhatsApp | `promessas_pagamento` | X | X | X | X |
+| Conversas do WhatsApp | `client_tags` | X | X |  | X |
+| Conversas do WhatsApp | `assistente_uso` | X | X |  |  |
 | Conversas do WhatsApp | `clients` |  | X |  |  |
 | Conversas do WhatsApp | `movimentacoes` | X |  |  |  |
 | Conversas do WhatsApp | `notificacoes` | X |  |  |  |
@@ -5744,7 +5830,7 @@ Resumo inverso (tabela x funcionalidades que gravam nela):
 
 | Integração | Direção | Como | Arquivos |
 |---|---|---|---|
-| API da Anthropic (Messages) | saída | POST `https://api.anthropic.com/v1/messages` com `ANTHROPIC_API_KEY`, ferramentas do assistente e cache de prompt; custo gravado em `assistente_uso`, limite mensal por `ASSISTENTE_LIMITE_MENSAL_USD`. | `supabase/functions/assistente/index.ts`, `supabase/functions/assistente/conhecimento.ts` |
+| API da Anthropic (Messages) | saída | POST `https://api.anthropic.com/v1/messages` com `ANTHROPIC_API_KEY`, ferramentas do assistente e cache de prompt; custo gravado em `assistente_uso`, limite mensal por `ASSISTENTE_LIMITE_MENSAL_USD`. A `whatsapp-ia` usa a mesma chave (ferramenta `registrar_analise`, modelo `WHATSAPP_IA_MODELO`) e o mesmo limite. | `supabase/functions/assistente/index.ts`, `supabase/functions/assistente/conhecimento.ts`, `supabase/functions/whatsapp-ia/index.ts` |
 | Web Push (VAPID) | saída | A Edge Function `alertas` assina com a chave do Vault e envia para os endpoints de `push_inscricoes`; inscrição apagada quando o endpoint expira. | `supabase/functions/alertas/index.ts`, `lib/push.ts`, `public/sw.js` |
 | WhatsApp | saída (link) | Links `https://wa.me/<número>?text=` montados por `buildWhatsAppLink` (`lib/format.ts`); nada é enviado sozinho, o dono toca para abrir. | `lib/format.ts` e todas as telas com botão WhatsApp |
 | Telnyx (API do WhatsApp, coexistência) | entrada e saída | Entrada: webhooks para a Edge Function `whatsapp-webhook` (message.received, message.echo, message.sent/finalized/read, whatsapp.account.update) com assinatura Ed25519 (`TELNYX_PUBLIC_KEY`). Saída: `POST https://api.telnyx.com/v2/messages/whatsapp` com `TELNYX_API_KEY` pela `whatsapp-enviar`, só dentro das 24 h. | `supabase/functions/whatsapp-webhook/index.ts`, `supabase/functions/whatsapp-enviar/index.ts`, `lib/whatsapp-telnyx.ts` |
@@ -5851,6 +5937,12 @@ Sem login (publicar com verify_jwt = false). Endereço para cadastrar na Telnyx 
 
 Tabelas acessadas direto: `notificacoes` (C). RPC: `wa_receber_mensagem`, `wa_midia_baixada`, `wa_atualizar_status`, `wa_mudar_mensagem`. Storage: `whatsapp` (C).
 
+#### `whatsapp-ia`
+
+Sem login (publicar com verify_jwt = false), protegida pelo cabeçalho `x-whatsapp-ia-segredo` (401 sem ele). Chamada pelo pg_cron `harmonize-whatsapp-ia`. Desligada em Configurações (`preferencias.whatsappIa.ativa` falso) só responde. Sem `ANTHROPIC_API_KEY` responde 503. Limite do mês atingido: para e as mensagens esperam. Erro da IA deixa as mensagens pendentes; duas respostas sem a ferramenta marcam como lidas. Devolve as contagens (conversas, aplicadas, sugeridas, ignoradas, falhas, avisos enviados).
+
+Tabelas acessadas direto: `settings` (R), `profiles` (R), `assistente_uso` (CR), `push_inscricoes` (RD). RPC: `whatsapp_ia_segredo`, `wa_ia_pendentes`, `wa_ia_contexto`, `wa_ia_marcar_processadas`, `wa_ia_registrar`, `alertas_segredos`. Storage: `whatsapp` (R, anexos para a IA).
+
 #### `whatsapp-enviar`
 
 Com login (verify_jwt = true). `POST { conversa_id, texto?, midia_path?, midia_mime?, midia_nome? }` devolve `{ ok, id }` ou `{ erro, codigo }` (`fora_da_janela` 409, `sem_numero` 503 sem `TELNYX_API_KEY`/`TELNYX_NUMERO`). RPC (com o login de quem manda): `wa_preparar_envio`, `wa_registrar_envio`. Storage: `whatsapp` (link assinado de 1 hora).
@@ -5862,6 +5954,7 @@ Com login (verify_jwt = true). `POST { conversa_id, texto?, midia_path?, midia_m
 | `harmonize-alerta-manha` | `30 10 * * *` | 7h30 de Brasília, todo dia | POST na Edge Function `alertas` com `tipo` resumo: resumo do dia, avisos de evento (no máximo 6: buscar HIPRO de locação de vários dias, cobrança no 3º, 7º e 15º dia de atraso, taxa vencendo hoje, fim previsto de manutenção), dias livres às segundas e quintas, aplicadores e revisão às segundas, envio da agenda nos dias 20 e 5, tarefas atrasadas. |
 | `harmonize-alerta-vespera` | `0 21 * * *` | 18h de Brasília, todo dia | POST na `alertas` com `tipo` vespera: reservas de amanhã (só se houver) e um aviso por cliente sem pedido de confirmação, abrindo `/agenda?confirmar=<id>`. |
 | `harmonize-alerta-domingo` | `0 22 * * 0` | 19h de Brasília, domingo | POST na `alertas` com `tipo` domingo: fechamento da semana e lembrete do backup, abrindo `/configuracoes?acao=backup`. |
+| `harmonize-whatsapp-ia` | `*/10 * * * *` | a cada 10 minutos | POST na Edge Function `whatsapp-ia` com o cabeçalho `x-whatsapp-ia-segredo`: a IA lê as conversas com mensagens novas (etapa 2 das Conversas do WhatsApp). |
 
 ### Gatilhos automáticos do banco
 

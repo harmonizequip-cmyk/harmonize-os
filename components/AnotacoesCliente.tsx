@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Bot, Keyboard, Loader2, Megaphone, Mic, Send, Square, StickyNote, Trash2, X, ClipboardList, Gift, MessageCircle } from "lucide-react";
+import { Bot, Keyboard, Loader2, Megaphone, Mic, Send, Square, StickyNote, Trash2, X, ClipboardList, Gift, MessageCircle, MessagesSquare, Globe } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ROTULO_ORIGEM_ANOTACAO, origemDaAnotacao, type OrigemAnotacao } from "@/lib/anotacoes";
 import { escutar, podeReconhecerFala } from "@/lib/reconhecer-fala";
@@ -33,6 +33,8 @@ const ICONE_ORIGEM: Record<OrigemAnotacao, typeof Mic> = {
   formulario: ClipboardList,
   indicacao: Gift,
   conversa: MessageCircle,
+  portal: Globe,
+  whatsapp: MessagesSquare,
 };
 
 function quando(iso: string) {

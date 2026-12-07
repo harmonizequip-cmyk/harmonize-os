@@ -20,10 +20,15 @@ export interface PosicaoFila {
   texto: string;
 }
 
-/** Anotação que conta como pedido: portal e formulário sempre; as outras só falando de interesse. */
+/**
+ * Anotação que conta como pedido: portal e formulário sempre; a da IA do
+ * WhatsApp quando é o pedido ("Pediu pelo WhatsApp as datas: ..."); as outras
+ * só falando de interesse.
+ */
 export function contaComoPedido(a: Pick<AnotacaoFila, "texto" | "origem">): boolean {
   if (a.origem === "campanha" || a.origem === "indicacao") return false;
   if (a.origem === "portal" || a.origem === "formulario") return true;
+  if (a.origem === "whatsapp" && /^\s*pediu pelo whatsapp/i.test(a.texto)) return true;
   return falaDeInteresse(a.texto);
 }
 
@@ -131,6 +136,7 @@ export function datasNaFilaDaCliente(clientId: string, anotacoes: AnotacaoFila[]
 /** "Portal", "Formulário" ou "Anotação". */
 export function rotuloOrigemPedido(origem: string): string {
   if (origem === "portal") return "Pelo portal";
+  if (origem === "whatsapp") return "Pelo WhatsApp";
   if (origem === "formulario") return "Pelo formulário";
   if (origem === "voz") return "Anotação por voz";
   return "Anotação";

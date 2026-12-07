@@ -1,15 +1,18 @@
 "use client";
 
-// Lista das conversas do WhatsApp: busca, filtros (Todas, Não lidas, Sem
-// cliente, Arquivadas), não lidas primeiro. Atualiza sozinha a cada 15 s
-// enquanto a tela está à vista (o app não usa realtime).
+// Lista das conversas do WhatsApp: busca, filtros (Todas, Não lidas, Esperando
+// você, Sem cliente, Arquivadas e, com a IA, Quentes, Mornos e Frios), não lidas
+// primeiro. "Sem resposta há ..." quando a última mensagem é dela; temperatura e
+// chips do que a IA viu (datas pedidas, comprovante, lead novo). Atualiza
+// sozinha a cada 15 s enquanto a tela está à vista (o app não usa realtime).
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clock, MessagesSquare, Search, UserRoundX } from "lucide-react";
+import { Clock, Flame, Hourglass, MessagesSquare, Search, Snowflake, Sparkles, Thermometer, UserRoundX } from "lucide-react";
 import { linkConversa } from "@/lib/atalhos";
 import {
+  esperandoResposta,
   filtrarConversas,
   horaNaLista,
   janelaAberta,
@@ -19,14 +22,40 @@ import {
   type ConversaWa,
   type FiltroConversas,
 } from "@/lib/whatsapp";
+import { ROTULO_TEMPERATURA, chipsDaConversa, type AcaoIa, type ChipIa, type Temperatura } from "@/lib/whatsapp-ia";
 import { useRepetirVisivel } from "./usar-repetir-visivel";
 
-const FILTROS: { id: FiltroConversas; rotulo: string }[] = [
+const FILTROS: { id: FiltroConversas; rotulo: string; ia?: boolean }[] = [
   { id: "todas", rotulo: "Todas" },
   { id: "nao_lidas", rotulo: "Não lidas" },
+  { id: "esperando", rotulo: "Esperando você" },
+  { id: "quentes", rotulo: "Quentes", ia: true },
+  { id: "mornos", rotulo: "Mornos", ia: true },
+  { id: "frios", rotulo: "Frios", ia: true },
   { id: "sem_cliente", rotulo: "Sem cliente" },
   { id: "arquivadas", rotulo: "Arquivadas" },
 ];
+
+const COR_TEMPERATURA: Record<Temperatura, string> = {
+  quente: "bg-rose-50 text-rose-700",
+  morno: "bg-amber-50 text-amber-700",
+  frio: "bg-sky-50 text-sky-700",
+};
+const ICONE_TEMPERATURA: Record<Temperatura, typeof Flame> = { quente: Flame, morno: Thermometer, frio: Snowflake };
+
+const COR_CHIP: Record<ChipIa["tom"], string> = {
+  verde: "bg-emerald-50 text-emerald-700",
+  ambar: "bg-amber-50 text-amber-700",
+  rosa: "bg-pink-50 text-pink-700",
+  azul: "bg-sky-50 text-sky-700",
+  cinza: "bg-neutral-100 text-neutral-600",
+};
+
+const COR_ESPERA = {
+  normal: "bg-neutral-100 text-neutral-600",
+  ambar: "bg-amber-50 text-amber-700",
+  vermelho: "bg-rose-50 text-rose-700",
+} as const;
 
 export default function ConversasClient({
   conversas,
@@ -34,8 +63,12 @@ export default function ConversasClient({
   hoje,
   filtroInicial,
   semConversaCom,
+  acoesIa = [],
+  temIa = false,
 }: {
   conversas: ConversaWa[];
+  acoesIa?: AcaoIa[];
+  temIa?: boolean;
   clientes: Record<string, ClienteDaConversa>;
   hoje: string;
   filtroInicial?: string;
@@ -46,20 +79,37 @@ export default function ConversasClient({
   const [filtro, setFiltro] = useState<FiltroConversas>(
     FILTROS.some((f) => f.id === filtroInicial) ? (filtroInicial as FiltroConversas) : "todas"
   );
-  const atualizar = useCallback(() => router.refresh(), [router]);
+  const [agora, setAgora] = useState(() => new Date());
+  const atualizar = useCallback(() => {
+    setAgora(new Date());
+    router.refresh();
+  }, [router]);
   useRepetirVisivel(atualizar);
+  const chipsPorConversa = useMemo(() => {
+    const porConversa = new Map<string, AcaoIa[]>();
+    for (const a of acoesIa) porConversa.set(a.conversa_id, [...(porConversa.get(a.conversa_id) ?? []), a]);
+    const mapa = new Map<string, ChipIa[]>();
+    for (const [id, l] of porConversa) mapa.set(id, chipsDaConversa(l));
+    return mapa;
+  }, [acoesIa]);
+  const filtros = FILTROS.filter((f) => !f.ia || temIa);
 
   const nomeDe = useCallback((c: ConversaWa) => nomeDaConversa(c, c.client_id ? clientes[c.client_id] : null), [clientes]);
   const lista = useMemo(() => ordenarConversas(filtrarConversas(conversas, filtro, busca, nomeDe)), [conversas, filtro, busca, nomeDe]);
-  const contagem = useMemo(
-    () => ({
-      todas: conversas.filter((c) => !c.arquivada).length,
-      nao_lidas: conversas.filter((c) => !c.arquivada && c.nao_lidas > 0).length,
-      sem_cliente: conversas.filter((c) => !c.arquivada && !c.client_id).length,
+  const contagem = useMemo(() => {
+    const ativas = conversas.filter((c) => !c.arquivada);
+    const r: Record<FiltroConversas, number> = {
+      todas: ativas.length,
+      nao_lidas: ativas.filter((c) => c.nao_lidas > 0).length,
+      esperando: ativas.filter((c) => esperandoResposta(c, agora)).length,
+      quentes: ativas.filter((c) => c.ia_temperatura === "quente").length,
+      mornos: ativas.filter((c) => c.ia_temperatura === "morno").length,
+      frios: ativas.filter((c) => c.ia_temperatura === "frio").length,
+      sem_cliente: ativas.filter((c) => !c.client_id).length,
       arquivadas: conversas.filter((c) => c.arquivada).length,
-    }),
-    [conversas]
-  );
+    };
+    return r;
+  }, [conversas, agora]);
 
   return (
     <div className="space-y-3">
@@ -91,7 +141,7 @@ export default function ConversasClient({
           </label>
 
           <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-            {FILTROS.map((f) => (
+            {filtros.map((f) => (
               <button
                 key={f.id}
                 type="button"
@@ -112,6 +162,10 @@ export default function ConversasClient({
               {lista.map((c) => {
                 const nome = nomeDe(c);
                 const aberta = janelaAberta(c.janela_ate);
+                const espera = esperandoResposta(c, agora);
+                const temp = c.ia_temperatura ?? null;
+                const IconeTemp = temp ? ICONE_TEMPERATURA[temp] : null;
+                const chips = chipsPorConversa.get(c.id) ?? [];
                 return (
                   <li key={c.id}>
                     <Link href={linkConversa(c.id)} className="flex items-start gap-3 px-4 py-3 active:bg-neutral-50">
@@ -139,6 +193,24 @@ export default function ConversasClient({
                           )}
                         </span>
                         <span className="mt-1 flex flex-wrap gap-1.5">
+                          {espera && (
+                            <span suppressHydrationWarning className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${COR_ESPERA[espera.nivel]}`}>
+                              <Hourglass size={11} /> {espera.texto}
+                            </span>
+                          )}
+                          {temp && IconeTemp && (
+                            <span
+                              title={c.ia_temperatura_motivo ?? undefined}
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${COR_TEMPERATURA[temp]}`}
+                            >
+                              <IconeTemp size={11} /> {ROTULO_TEMPERATURA[temp]}
+                            </span>
+                          )}
+                          {chips.map((ch) => (
+                            <span key={ch.texto} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${COR_CHIP[ch.tom]}`}>
+                              <Sparkles size={11} /> {ch.texto}
+                            </span>
+                          ))}
                           {!c.client_id && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-bold text-amber-700">
                               <UserRoundX size={11} /> Sem cliente ligada
@@ -150,6 +222,9 @@ export default function ConversasClient({
                             </span>
                           )}
                         </span>
+                        {temp && c.ia_temperatura_motivo && (
+                          <span className="mt-1 block truncate text-[11.5px] text-neutral-500">{c.ia_temperatura_motivo}</span>
+                        )}
                       </span>
                     </Link>
                   </li>

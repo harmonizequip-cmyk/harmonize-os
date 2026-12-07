@@ -27,5 +27,15 @@ export default async function ConversaPage(props: { params: Promise<{ id: string
     );
   }
   if (!r.conversa) notFound();
-  return <ConversaClient conversaInicial={r.conversa} cliente={r.cliente} mensagensIniciais={r.mensagens} temMaisInicial={r.temMais} hoje={hojeLocal()} />;
+  return (
+    <ConversaClient
+      conversaInicial={r.conversa}
+      cliente={r.cliente}
+      mensagensIniciais={r.mensagens}
+      temMaisInicial={r.temMais}
+      hoje={hojeLocal()}
+      acoesIaIniciais={r.acoesIa}
+      temIa={r.temIa}
+    />
+  );
 }

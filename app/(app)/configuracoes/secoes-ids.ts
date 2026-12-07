@@ -15,6 +15,7 @@ export const TITULOS_SECAO = {
   cidades: "Cidades do encaixe",
   relacionamento: "Relacionamento",
   mensagens: "Mensagens de WhatsApp",
+  whatsappIa: "IA do WhatsApp",
   agenda: "Agenda e encaixe",
   listas: "Listas",
   dashboard: "Dashboard",

@@ -137,6 +137,12 @@ export interface Preferencias {
    * começar a contar. Saldo = base + guardado (saída "Caixinha") - tirado (entrada).
    */
   caixinhas: { baseHarmonize: number; basePessoal: number };
+  /**
+   * IA que lê as conversas do WhatsApp (Edge Function whatsapp-ia, que lê este grupo
+   * direto de settings.preferencias). "aplicar": faz o que dá e deixa desfazer;
+   * "sugerir": tudo fica como sugestão para confirmar.
+   */
+  whatsappIa: { ativa: boolean; modo: "aplicar" | "sugerir" };
 }
 
 export interface EstimativaDisparos {
@@ -174,6 +180,7 @@ export const AVISOS_DASHBOARD: { id: string; rotulo: string; dica: string }[] = 
   { id: "importar-fatura", rotulo: "Importar fatura do cartão", dica: "Depois do fechamento, até importar o OFX." },
   { id: "descontos-vencendo", rotulo: "Descontos de indicação vencendo", dica: "Faltam 3 dias ou menos." },
   { id: "sem-cidade", rotulo: "Cadastros sem cidade", dica: "Ficam fora do Encaixe e das Melhores datas." },
+  { id: "whatsapp-ia", rotulo: "Sugestões da IA do WhatsApp", dica: "Comprovante, lead novo ou ação esperando você confirmar." },
 ];
 
 /** Blocos do Dashboard que podem ser escondidos (o destaque do mês e "Precisa de você" ficam sempre). */
@@ -258,6 +265,7 @@ export const DEFAULT_PREFERENCIAS: Preferencias = {
   recursos: { liberados: [] },
   cupons: { lista: [{ nome: "BLACK FRIDAY", percentual: 15 }] },
   caixinhas: { baseHarmonize: 0, basePessoal: 0 },
+  whatsappIa: { ativa: true, modo: "aplicar" },
 };
 
 type Obj = Record<string, unknown>;
@@ -453,6 +461,10 @@ export function lerPreferencias(bruto: unknown): Preferencias {
     caixinhas: {
       baseHarmonize: Math.round(num(obj(r.caixinhas).baseHarmonize, 0, -100_000_000, 100_000_000, false) * 100) / 100,
       basePessoal: Math.round(num(obj(r.caixinhas).basePessoal, 0, -100_000_000, 100_000_000, false) * 100) / 100,
+    },
+    whatsappIa: {
+      ativa: obj(r.whatsappIa).ativa !== false,
+      modo: obj(r.whatsappIa).modo === "sugerir" ? "sugerir" : "aplicar",
     },
   };
 }

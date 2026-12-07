@@ -490,6 +490,9 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
     .lte("valido_ate", somarDias(hojeLocal(), DIAS_AVISO_VENCIMENTO));
   const descontosVencendoLista = descontosVencendo((descontosPerto ?? []) as { valido_ate: string; usado_em: string | null }[], hojeLocal());
 
+  // Sugestões da IA do WhatsApp esperando o dono (sem o SQL da etapa 2, a tabela não existe e nada aparece).
+  const { data: sugestoesIa } = await supabase.from("wa_ia_acoes").select("tipo").eq("status", "sugerida").limit(200);
+
   // Cadastros sem cidade (ficam fora do Encaixe e das Melhores datas).
   const { count: semCidadeCount } = await supabase
     .from("clients")
@@ -884,6 +887,24 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       detalhe: maisPerto <= 0 ? "Um vence hoje: chamar no WhatsApp" : maisPerto === 1 ? "Um vence amanhã: chamar no WhatsApp" : "Chamar antes que expire",
       href: "/clientes/indicacoes?aba=descontos",
       nivel: maisPerto <= 1 ? "urgente" : "atencao",
+    });
+  }
+  if (sugestoesIa && sugestoesIa.length > 0) {
+    const n = sugestoesIa.length;
+    const tipos = (sugestoesIa as { tipo: string }[]).map((x) => x.tipo);
+    const comprovantes = tipos.filter((t) => t === "comprovante").length;
+    const leads = tipos.filter((t) => t === "lead_novo").length;
+    const partes = [
+      comprovantes ? `${comprovantes} ${comprovantes === 1 ? "comprovante" : "comprovantes"}` : "",
+      leads ? `${leads} ${leads === 1 ? "lead novo" : "leads novos"}` : "",
+    ].filter(Boolean);
+    avisos.push({
+      id: "whatsapp-ia",
+      icone: "conversa",
+      texto: `${n} ${n === 1 ? "sugestão" : "sugestões"} da IA do WhatsApp`,
+      detalhe: partes.length ? `${partes.join(" e ")} para conferir: confirmar ou descartar` : "Confirmar ou descartar o que ela leu nas conversas",
+      href: "/conversas/ia?filtro=sugestoes",
+      nivel: comprovantes ? "atencao" : "info",
     });
   }
   for (const c of acessosParaLiberar)

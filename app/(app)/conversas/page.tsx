@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { MessagesSquare } from "lucide-react";
+import Link from "next/link";
+import { MessagesSquare, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { carregarConversas, conversaDaCliente } from "@/lib/carregar-conversas";
 import { linkConversa } from "@/lib/atalhos";
@@ -8,7 +9,7 @@ import { IconeChip } from "@/components/ui/Visual";
 import ConversasClient from "./ConversasClient";
 import { FaltaSqlConversas } from "./comum";
 
-// Conversas do WhatsApp da Harmonize (Telnyx, coexistência), etapa 1.
+// Conversas do WhatsApp da Harmonize (Telnyx, coexistência), etapas 1 e 2 (IA).
 // /conversas?cliente=<id> abre a conversa da cliente, se houver.
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,14 @@ export default async function ConversasPage(props: { searchParams: Promise<{ cli
           </p>
         </div>
       </div>
+      {!r.faltaSql && r.temIa && (
+        <Link
+          href="/conversas/ia"
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-100"
+        >
+          <Sparkles size={14} /> O que a IA fez
+        </Link>
+      )}
     </section>
   );
 
@@ -58,6 +67,8 @@ export default async function ConversasPage(props: { searchParams: Promise<{ cli
         hoje={hojeLocal()}
         filtroInicial={sp.filtro}
         semConversaCom={semConversaCom}
+        acoesIa={r.acoesIa}
+        temIa={r.temIa}
       />
     </div>
   );
