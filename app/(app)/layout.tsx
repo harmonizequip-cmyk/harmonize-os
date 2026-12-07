@@ -15,6 +15,7 @@ import LembreteImportarFatura from "@/components/LembreteImportarFatura";
 import LembreteIndicacaoNova from "@/components/LembreteIndicacaoNova";
 import AvisosAoAbrir from "@/components/AvisosAoAbrir";
 import RegistroConversaHost from "@/components/RegistroConversaHost";
+import CerebroAoAbrir from "@/components/CerebroAoAbrir";
 import ManterNaFilaHost from "@/components/ManterNaFilaHost";
 import { SomenteLeituraProvider } from "@/components/SomenteLeitura";
 import EspacoSwitch from "@/components/EspacoSwitch";
@@ -82,6 +83,7 @@ export default async function AppLayout({
       {!somenteLeitura && <AvisosAoAbrir />}
       {/* Perguntas depois da conversa no WhatsApp (pedido do dono, 03/12/2026). */}
       {!somenteLeitura && <RegistroConversaHost />}
+      {!somenteLeitura && <CerebroAoAbrir />}
       {/* Ao reservar: perguntar se outra data pedida fica na fila (pedido do dono, 06/12/2026). */}
       {!somenteLeitura && <ManterNaFilaHost />}
       {!somenteLeitura && (

@@ -158,50 +158,141 @@ export function linhaDoRegistro(r: Pick<RegistroConversa, "resultado" | "objecoe
   return partes.join(" · ");
 }
 
-// ---------- Conversa aberta no WhatsApp, esperando a volta ao app ----------
+// ---------- Conversas abertas no WhatsApp, perguntadas no dia seguinte ----------
+// Pedido do dono (07/12/2026): perguntar na hora não funcionava, a cliente ainda
+// não tinha respondido. Cada WhatsApp aberto pelo app entra numa lista no
+// aparelho (uma por cliente, vale a última vez) e a pergunta aparece na primeira
+// abertura do app no dia seguinte, a partir das 6 h, uma cliente por vez.
 
+export const CHAVE_CONVERSAS_PENDENTES = "harmonize-conversas-pendentes";
+/** Chave antiga (uma conversa só, perguntada na volta ao app). */
 export const CHAVE_CONVERSA_PENDENTE = "harmonize-conversa-pendente";
-/** Depois disso a pendência some sem perguntar. */
-export const VALIDADE_PENDENTE_MS = 12 * 60 * 60 * 1000;
-/** Volta mais rápida que isso não pergunta (abriu e voltou sem conversar). */
-export const MINIMO_FORA_MS = 15 * 1000;
+/** Passado isso sem resposta, a pendência some. */
+export const VALIDADE_PENDENTE_DIAS = 7;
+/** Hora (Brasília) a partir da qual pergunta as conversas do dia anterior. */
+export const HORA_DE_PERGUNTAR = 6;
 
 export interface ConversaPendente {
   clientId: string;
   nome: string;
   origem: OrigemConversa;
   abertaEm: number;
+  /** "Perguntar amanhã": só volta a perguntar a partir deste dia (AAAA-MM-DD). */
+  adiadaAte?: string | null;
 }
 
-export function lerPendente(bruto: string | null, agora: number): ConversaPendente | null {
-  if (!bruto) return null;
+const FUSO = "America/Sao_Paulo";
+function diaLocal(ms: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+}
+function horaLocal(ms: number): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: FUSO, hour: "2-digit", hourCycle: "h23" }).format(new Date(ms)));
+}
+function diasEntre(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+}
+
+function valida(p: unknown, agora: number): ConversaPendente | null {
+  const x = p as Partial<ConversaPendente> | null;
+  if (!x || typeof x.clientId !== "string" || !x.clientId || typeof x.abertaEm !== "number") return null;
+  if (x.abertaEm > agora + 60_000) return null;
+  if (diasEntre(diaLocal(x.abertaEm), diaLocal(agora)) > VALIDADE_PENDENTE_DIAS) return null;
+  return {
+    clientId: x.clientId,
+    nome: String(x.nome ?? ""),
+    origem: (x.origem as OrigemConversa) || "manual",
+    abertaEm: x.abertaEm,
+    adiadaAte: typeof x.adiadaAte === "string" ? x.adiadaAte : null,
+  };
+}
+
+/** Lê a lista guardada (aceita a chave antiga, de uma conversa só). Tira vencidas e repetidas. */
+export function lerPendentes(bruto: string | null, antigo: string | null, agora: number): ConversaPendente[] {
+  const lista: unknown[] = [];
   try {
-    const p = JSON.parse(bruto) as ConversaPendente;
-    if (!p || typeof p.clientId !== "string" || !p.clientId || typeof p.abertaEm !== "number") return null;
-    if (agora - p.abertaEm > VALIDADE_PENDENTE_MS || p.abertaEm > agora + 60_000) return null;
-    return { clientId: p.clientId, nome: String(p.nome ?? ""), origem: (p.origem as OrigemConversa) || "manual", abertaEm: p.abertaEm };
+    const l = bruto ? JSON.parse(bruto) : [];
+    if (Array.isArray(l)) lista.push(...l);
   } catch {
-    return null;
+    // lista quebrada: começa vazia
   }
+  try {
+    if (antigo) lista.push(JSON.parse(antigo));
+  } catch {
+    // ignora
+  }
+  const porCliente = new Map<string, ConversaPendente>();
+  for (const item of lista) {
+    const p = valida(item, agora);
+    if (!p) continue;
+    const ja = porCliente.get(p.clientId);
+    if (!ja || p.abertaEm > ja.abertaEm) porCliente.set(p.clientId, p);
+  }
+  return Array.from(porCliente.values()).sort((a, b) => a.abertaEm - b.abertaEm);
 }
 
-/** Já é hora de perguntar? (ficou fora do app tempo bastante para ter conversado) */
-export function horaDePerguntar(p: ConversaPendente | null, agora: number): boolean {
-  return !!p && agora - p.abertaEm >= MINIMO_FORA_MS && agora - p.abertaEm <= VALIDADE_PENDENTE_MS;
+/** Junta uma conversa aberta agora (a mesma cliente no mesmo dia não se repete). */
+export function comConversaAberta(lista: ConversaPendente[], nova: ConversaPendente): ConversaPendente[] {
+  return [...lista.filter((p) => p.clientId !== nova.clientId), nova];
+}
+
+/** As que já podem ser perguntadas: abertas antes de hoje, depois das 6 h, sem adiamento para depois. */
+export function paraPerguntar(lista: ConversaPendente[], agora: number): ConversaPendente[] {
+  if (horaLocal(agora) < HORA_DE_PERGUNTAR) return [];
+  const hoje = diaLocal(agora);
+  return lista.filter((p) => diaLocal(p.abertaEm) < hoje && (!p.adiadaAte || p.adiadaAte <= hoje));
+}
+
+/** Tira quem já teve a conversa registrada depois de abrir o WhatsApp (pela ficha, por exemplo). */
+export function semJaRegistradas(lista: ConversaPendente[], registros: { client_id: string; created_at: string }[]): ConversaPendente[] {
+  return lista.filter((p) => !registros.some((r) => r.client_id === p.clientId && Date.parse(r.created_at) >= p.abertaEm));
+}
+
+/** "Perguntar amanhã": adia esta cliente um dia. */
+export function adiarPendente(lista: ConversaPendente[], clientId: string, agora: number): ConversaPendente[] {
+  const amanha = diaLocal(agora + 86_400_000);
+  return lista.map((p) => (p.clientId === clientId ? { ...p, adiadaAte: amanha } : p));
+}
+
+/** "ontem às 15:20", "sexta às 09:10", "03/12 às 18:00". */
+export function quandoFoiAberta(abertaEm: number, agora: number): string {
+  const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }).format(new Date(abertaEm));
+  const dias = diasEntre(diaLocal(abertaEm), diaLocal(agora));
+  if (dias <= 0) return `hoje às ${hora}`;
+  if (dias === 1) return `ontem às ${hora}`;
+  if (dias < 7) {
+    const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, weekday: "long" }).format(new Date(abertaEm)).replace("-feira", "");
+    return `${dia} às ${hora}`;
+  }
+  const d = diaLocal(abertaEm);
+  return `${d.slice(8, 10)}/${d.slice(5, 7)} às ${hora}`;
 }
 
 export const EVENTO_CONVERSA_ABERTA = "harmonize:conversa-aberta";
 export const EVENTO_REGISTRAR_CONVERSA = "harmonize:registrar-conversa";
 
-/** Chamada no toque que abre o WhatsApp de uma cliente: a volta ao app pergunta como foi. */
+export function guardarPendentes(lista: ConversaPendente[]) {
+  try {
+    localStorage.setItem(CHAVE_CONVERSAS_PENDENTES, JSON.stringify(lista));
+    localStorage.removeItem(CHAVE_CONVERSA_PENDENTE);
+  } catch {
+    // sem armazenamento
+  }
+}
+
+export function lerPendentesDoAparelho(agora = Date.now()): ConversaPendente[] {
+  try {
+    return lerPendentes(localStorage.getItem(CHAVE_CONVERSAS_PENDENTES), localStorage.getItem(CHAVE_CONVERSA_PENDENTE), agora);
+  } catch {
+    return [];
+  }
+}
+
+/** Chamada no toque que abre o WhatsApp de uma cliente: no dia seguinte o app pergunta como foi. */
 export function marcarConversaAberta(p: { clientId: string | null | undefined; nome: string | null | undefined; origem: OrigemConversa }) {
   if (typeof window === "undefined" || !p.clientId) return;
-  const dado: ConversaPendente = { clientId: p.clientId, nome: (p.nome ?? "").trim(), origem: p.origem, abertaEm: Date.now() };
-  try {
-    localStorage.setItem(CHAVE_CONVERSA_PENDENTE, JSON.stringify(dado));
-  } catch {
-    // sem localStorage: segue sem perguntar
-  }
+  const agora = Date.now();
+  const dado: ConversaPendente = { clientId: p.clientId, nome: (p.nome ?? "").trim(), origem: p.origem, abertaEm: agora };
+  guardarPendentes(comConversaAberta(lerPendentesDoAparelho(agora), dado));
   window.dispatchEvent(new CustomEvent(EVENTO_CONVERSA_ABERTA, { detail: dado }));
 }
 

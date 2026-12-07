@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   diasSugeridos,
   faltaSqlConversa,
-  horaDePerguntar,
-  lerPendente,
+  adiarPendente,
+  comConversaAberta,
+  lerPendentes,
   linhaDoRegistro,
+  paraPerguntar,
+  quandoFoiAberta,
   resumoTravas,
-  MINIMO_FORA_MS,
-  VALIDADE_PENDENTE_MS,
+  semJaRegistradas,
+  type ConversaPendente,
 } from "./registro-conversa";
 
 describe("resumoTravas", () => {
@@ -32,22 +35,38 @@ describe("resumoTravas", () => {
   });
 });
 
-describe("conversa pendente", () => {
-  const agora = 1_800_000_000_000;
-  const bruto = (abertaEm: number) => JSON.stringify({ clientId: "c1", nome: "Ana", origem: "relacionamento", abertaEm });
+describe("conversas pendentes (perguntadas no dia seguinte)", () => {
+  // 07/12/2026 10:00 em Brasília = 13:00 UTC
+  const agora = Date.parse("2026-12-07T13:00:00Z");
+  const ontem15 = Date.parse("2026-12-06T18:20:00Z");
+  const hoje9 = Date.parse("2026-12-07T12:00:00Z");
+  const p = (clientId: string, abertaEm: number, extra = {}) => ({ clientId, nome: clientId, origem: "relacionamento", abertaEm, ...extra });
 
-  it("lê e decide a hora de perguntar", () => {
-    const p = lerPendente(bruto(agora - 60_000), agora);
-    expect(p?.clientId).toBe("c1");
-    expect(horaDePerguntar(p, agora)).toBe(true);
-    expect(horaDePerguntar(lerPendente(bruto(agora - MINIMO_FORA_MS + 1000), agora), agora)).toBe(false);
+  it("lê a lista, junta a chave antiga, tira repetida e vencida", () => {
+    const l = lerPendentes(
+      JSON.stringify([p("a", ontem15), p("a", hoje9), p("velha", Date.parse("2026-11-20T12:00:00Z")), { abertaEm: 1 }]),
+      JSON.stringify(p("b", ontem15)),
+      agora
+    );
+    expect(l.map((x) => x.clientId)).toEqual(["b", "a"]);
+    expect(l.find((x) => x.clientId === "a")?.abertaEm).toBe(hoje9);
+    expect(lerPendentes("{", null, agora)).toEqual([]);
   });
 
-  it("vencida, quebrada ou sem cliente não vale", () => {
-    expect(lerPendente(bruto(agora - VALIDADE_PENDENTE_MS - 1), agora)).toBeNull();
-    expect(lerPendente("{", agora)).toBeNull();
-    expect(lerPendente(JSON.stringify({ abertaEm: agora }), agora)).toBeNull();
-    expect(lerPendente(null, agora)).toBeNull();
+  it("só pergunta as de antes de hoje, depois das 6 h, respeitando o adiamento", () => {
+    const l = lerPendentes(JSON.stringify([p("a", ontem15), p("b", hoje9), p("c", ontem15, { adiadaAte: "2026-12-08" })]), null, agora);
+    expect(paraPerguntar(l, agora).map((x) => x.clientId)).toEqual(["a"]);
+    expect(paraPerguntar(l, Date.parse("2026-12-07T08:00:00Z"))).toEqual([]); // 5 h em Brasília
+    const adiada = adiarPendente(l, "a", agora);
+    expect(paraPerguntar(adiada, agora)).toEqual([]);
+    expect(paraPerguntar(adiada, agora + 86_400_000).map((x) => x.clientId)).toContain("a");
+  });
+
+  it("tira quem já registrou depois de abrir e escreve quando foi", () => {
+    const l = [p("a", ontem15), p("b", ontem15)] as ConversaPendente[];
+    expect(semJaRegistradas(l, [{ client_id: "a", created_at: "2026-12-06T20:00:00Z" }, { client_id: "b", created_at: "2026-12-05T20:00:00Z" }]).map((x) => x.clientId)).toEqual(["b"]);
+    expect(quandoFoiAberta(ontem15, agora)).toBe("ontem às 15:20");
+    expect(comConversaAberta(l, p("a", hoje9) as ConversaPendente).map((x) => x.clientId)).toEqual(["b", "a"]);
   });
 });
 

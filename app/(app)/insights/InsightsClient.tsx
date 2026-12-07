@@ -13,8 +13,13 @@ import { registrarConversa } from "@/lib/registrar-conversa";
 import { avisar } from "@/components/Dialogos";
 import type { SaudeComCliente } from "@/lib/carregar-saude-clientes";
 import FilaInsight, { type ClienteFila } from "./FilaInsight";
+import { ROTULO_MUDANCA, fraseDaAtualizacao, rotuloIdade, substituidosPelaRodada, type AtualizacaoInsight } from "@/lib/insights-atualizacao";
+import { carregarAtualizacaoInsights } from "@/lib/carregar-atualizacao-insights";
+import { Clock } from "lucide-react";
 import SaudeClientes from "./SaudeClientes";
 import TravasConversas from "./TravasConversas";
+import RankingClientes from "./RankingClientes";
+import type { ClienteRankingComDados } from "@/lib/carregar-ranking-clientes";
 
 const FRASES_ESPERA = [
   "Lendo o funil e os leads parados...",
@@ -33,7 +38,11 @@ function CartaoInsight({
   somenteLeitura,
   resultado,
   onFila,
+  atualizacao,
+  hoje,
 }: {
+  atualizacao: AtualizacaoInsight | null;
+  hoje: string;
   insight: Insight;
   nomes: Map<string, string>;
   onMudar: (id: string, campos: Partial<Insight>) => void;
@@ -71,6 +80,9 @@ function CartaoInsight({
             </span>
             {insight.status === "feito" && <span className="text-[11px] font-medium text-emerald-700">✓ feito</span>}
             {insight.status === "arquivado" && <span className="text-[11px] text-neutral-500">arquivado</span>}
+            <span className={`inline-flex items-center gap-1 text-[11px] ${atualizacao?.desatualizado && insight.status === "novo" ? "font-medium text-amber-700" : "text-neutral-400"}`}>
+              <Clock size={11} /> {rotuloIdade(insight.created_at, hoje)}
+            </span>
           </div>
           <p className="text-[15px] font-semibold leading-snug text-neutral-900">{insight.titulo}</p>
         </div>
@@ -79,6 +91,19 @@ function CartaoInsight({
 
       {aberto && (
         <div className="mt-3 space-y-3">
+          {atualizacao && insight.status === "novo" && (atualizacao.desatualizado || fraseDaAtualizacao(atualizacao)) && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[13px] leading-relaxed text-amber-900">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Atualizado com os dados de hoje</p>
+              {fraseDaAtualizacao(atualizacao) && <p className="mt-1">{fraseDaAtualizacao(atualizacao)}</p>}
+              {atualizacao.desatualizado && (
+                <p className="mt-1">Os números do texto são de {atualizacao.dias} dias atrás. Para a leitura de hoje, gere uma rodada nova.</p>
+              )}
+              {atualizacao.clientes.length > 0 && atualizacao.pendentes.length === 0 && (
+                <p className="mt-1 font-medium">Todas as clientes deste insight já andaram. Dá para marcar como feito.</p>
+              )}
+            </div>
+          )}
+
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-neutral-700">{insight.texto}</p>
 
           {insight.acao && (
@@ -107,7 +132,7 @@ function CartaoInsight({
             </div>
           )}
 
-          {!somenteLeitura && insight.client_ids.length > 0 && (
+          {!somenteLeitura && insight.client_ids.length > 0 && (atualizacao?.pendentes.length ?? 1) > 0 && (
             <button
               onClick={onFila}
               className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white"
@@ -118,15 +143,19 @@ function CartaoInsight({
 
           {insight.client_ids.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              {insight.client_ids.map((id) => (
-                <Link
-                  key={id}
-                  href={`/clientes/${id}`}
-                  className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs text-neutral-700"
-                >
-                  {nomes.get(id) ?? "Cliente"}
-                </Link>
-              ))}
+              {insight.client_ids.map((id) => {
+                const sit = atualizacao?.clientes.find((c) => c.clientId === id);
+                return (
+                  <Link
+                    key={id}
+                    href={`/clientes/${id}`}
+                    className={`rounded-full border px-2.5 py-1 text-xs ${sit?.mudanca === "marcou" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : sit?.mudanca ? "border-sky-200 bg-sky-50 text-sky-800" : "border-neutral-200 bg-neutral-50 text-neutral-700"}`}
+                  >
+                    {nomes.get(id) ?? "Cliente"}
+                    {sit?.mudanca && sit.quando ? ` · ${ROTULO_MUDANCA[sit.mudanca]} ${sit.quando.slice(8, 10)}/${sit.quando.slice(5, 7)}` : ""}
+                  </Link>
+                );
+              })}
             </div>
           )}
 
@@ -186,7 +215,7 @@ function CartaoInsight({
   );
 }
 
-export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: string; saude: SaudeComCliente[]; saudeErro: string | null }) {
+export default function InsightsClient({ hoje, saude, saudeErro, ranking, rankingErro }: { hoje: string; saude: SaudeComCliente[]; saudeErro: string | null; ranking: ClienteRankingComDados[]; rankingErro: string | null }) {
   const supabase = createClient();
   const somenteLeitura = useSomenteLeitura();
   const [insights, setInsights] = useState<Insight[] | null>(null);
@@ -202,6 +231,7 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
   const [resultados, setResultados] = useState<Map<string, ResultadoInsight>>(new Map());
   const [semColunaContatos, setSemColunaContatos] = useState(false);
   const [filaDe, setFilaDe] = useState<string | null>(null);
+  const [atualizacoes, setAtualizacoes] = useState<Map<string, AtualizacaoInsight>>(new Map());
 
   async function carregar() {
     const campos = "id, categoria, titulo, texto, acao, evidencia, impacto, client_ids, status, util, created_at, resolvido_em";
@@ -231,7 +261,16 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
       setClientes(mapa);
       setNomes(new Map((cs ?? []).map((c) => [c.id, [c.treatment, c.display_name || c.name].filter(Boolean).join(" ")])));
     }
-    await medirResultados(lista);
+    await Promise.all([medirResultados(lista), conferirMudancas(lista)]);
+  }
+
+  // Insights envelhecem: o que aconteceu com as clientes depois que cada um foi gerado.
+  async function conferirMudancas(lista: Insight[]) {
+    try {
+      setAtualizacoes(await carregarAtualizacaoInsights(supabase, lista.filter((i) => i.status === "novo"), hoje));
+    } catch {
+      // sem a conferência os cartões seguem como estavam
+    }
   }
 
   // Cérebro 2.5: resultado de cada insight em que o dono agiu (Fiz ou fila).
@@ -292,7 +331,11 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
   }
 
   useEffect(() => {
-    carregar();
+    carregar().then(() => {
+      // /insights?fila=<id> (vindo do "O que ficou para trás"): já abre a fila do insight.
+      const fila = new URLSearchParams(window.location.search).get("fila");
+      if (fila) setFilaDe(fila);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -307,6 +350,7 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
     setErro(null);
     setAviso(null);
     setFrase(0);
+    const inicioDaRodada = new Date().toISOString();
     const { data, error } = await supabase.functions.invoke("assistente", {
       body: { modo: "insights", foco: foco === "tudo" ? null : foco },
     });
@@ -316,7 +360,20 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
       return;
     }
     const n = Number(data?.insights_criados ?? 0);
-    setAviso(n ? `${n} insights novos. ${data?.resposta ?? ""}` : data?.resposta || "Nenhum insight novo desta vez.");
+    // A rodada nova substitui os antigos em que você não mexeu (vão para Arquivados; dá para voltar).
+    let trocados = 0;
+    if (n > 0) {
+      const ids = substituidosPelaRodada(insights ?? [], inicioDaRodada);
+      if (ids.length) {
+        const { error: e2 } = await supabase.from("insights").update({ status: "arquivado", resolvido_em: new Date().toISOString() }).in("id", ids);
+        if (!e2) trocados = ids.length;
+      }
+    }
+    setAviso(
+      n
+        ? `${n} insights novos.${trocados ? ` Os ${trocados} antigos em que você não mexeu foram para Arquivados.` : ""} ${data?.resposta ?? ""}`
+        : data?.resposta || "Nenhum insight novo desta vez."
+    );
     setFiltro("todos");
     await carregar();
   }
@@ -420,8 +477,14 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
         </p>
       )}
 
+      <RankingClientes lista={ranking} erro={rankingErro} somenteLeitura={somenteLeitura} />
       <SaudeClientes lista={saude} erro={saudeErro} hoje={hoje} somenteLeitura={somenteLeitura} />
       <TravasConversas hoje={hoje} />
+      {!somenteLeitura && !gerando && novos.length > 0 && novos.every((i) => atualizacoes.get(i.id)?.desatualizado) && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+          Seus insights têm mais de uma semana. Toque em "Gerar novos insights" para a leitura de hoje; os antigos em que você não mexeu vão para Arquivados.
+        </div>
+      )}
       {aviso && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{aviso}</p>}
 
       {insights && insights.length > 0 && (
@@ -456,7 +519,7 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
 
       <div className="space-y-3">
         {novos.map((i) => (
-          <CartaoInsight key={i.id} insight={i} nomes={nomes} onMudar={mudar} somenteLeitura={somenteLeitura} resultado={resultados.get(i.id) ?? null} onFila={() => setFilaDe(i.id)} />
+          <CartaoInsight key={i.id} insight={i} nomes={nomes} onMudar={mudar} somenteLeitura={somenteLeitura} resultado={resultados.get(i.id) ?? null} onFila={() => setFilaDe(i.id)} atualizacao={atualizacoes.get(i.id) ?? null} hoje={hoje} />
         ))}
       </div>
 
@@ -472,7 +535,7 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
           {verFeitos && (
             <div className="mt-2 space-y-3">
               {resolvidos.map((i) => (
-                <CartaoInsight key={i.id} insight={i} nomes={nomes} onMudar={mudar} somenteLeitura={somenteLeitura} resultado={resultados.get(i.id) ?? null} onFila={() => setFilaDe(i.id)} />
+                <CartaoInsight key={i.id} insight={i} nomes={nomes} onMudar={mudar} somenteLeitura={somenteLeitura} resultado={resultados.get(i.id) ?? null} onFila={() => setFilaDe(i.id)} atualizacao={atualizacoes.get(i.id) ?? null} hoje={hoje} />
               ))}
             </div>
           )}
@@ -483,7 +546,14 @@ export default function InsightsClient({ hoje, saude, saudeErro }: { hoje: strin
         <FilaInsight
           titulo={insightDaFila.titulo}
           acao={insightDaFila.acao}
-          clientes={insightDaFila.client_ids.map((id) => clientes.get(id)).filter((c): c is ClienteFila => !!c)}
+          clientes={insightDaFila.client_ids
+            .filter((id) => {
+              const sit = atualizacoes.get(insightDaFila.id)?.clientes.find((c) => c.clientId === id);
+              // Quem já marcou atendimento depois do insight sai da fila.
+              return sit?.mudanca !== "marcou";
+            })
+            .map((id) => clientes.get(id))
+            .filter((c): c is ClienteFila => !!c)}
           contatos={insightDaFila.contatos ?? {}}
           podeMarcarFeito={insightDaFila.status === "novo"}
           onContato={(c, como) => registrarContatoDaFila(insightDaFila, c, como)}

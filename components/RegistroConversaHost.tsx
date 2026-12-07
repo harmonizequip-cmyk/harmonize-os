@@ -2,22 +2,24 @@
 
 // Perguntas depois da conversa (03/12/2026, pedido do dono). Quando o dono abre o
 // WhatsApp de uma cliente por um botão marcado (marcarConversaAberta ou o atributo
-// data-conversa-cliente), a volta ao app depois de 15 s pergunta: como ficou, o que
-// travou, onde parou e quando voltar a falar. Tudo opcional menos o resultado; "Pular"
+// data-conversa-cliente), a cliente entra na lista do aparelho e, desde 07/12/2026
+// (pedido do dono: na hora ela ainda não respondeu), a pergunta aparece na primeira
+// abertura do app no DIA SEGUINTE, a partir das 6 h, uma cliente por vez: como
+// ficou, o que travou, onde parou e quando voltar a falar. "Perguntar amanhã" adia
+// aquela cliente; X fecha até a próxima abertura do app. Tudo opcional menos o resultado; "Pular"
 // fecha sem gravar. Grava por registrar_conversa (anotação, tarefa do próximo passo e
 // o painel "Onde as conversas travam" do Cérebro). Montado no layout de (app), fora
 // da visualização. Regras em lib/registro-conversa.ts.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { MessageCircle, X } from "lucide-react";
+import { Clock, MessageCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { hojeLocal, somarDias } from "@/lib/period";
 import { avisar } from "@/components/Dialogos";
 import { EVENTO_PENDENCIAS } from "@/components/SinoAvisos";
 import {
-  CHAVE_CONVERSA_PENDENTE,
   ETAPAS,
   EVENTO_REGISTRAR_CONVERSA,
   MSG_FALTA_SQL_CONVERSA,
@@ -26,9 +28,14 @@ import {
   SEM_TRAVA,
   diasSugeridos,
   faltaSqlConversa,
-  horaDePerguntar,
-  lerPendente,
+  adiarPendente,
+  guardarPendentes,
+  lerPendentesDoAparelho,
   marcarConversaAberta,
+  paraPerguntar,
+  quandoFoiAberta,
+  semJaRegistradas,
+  type ConversaPendente,
   type Etapa,
   type Objecao,
   type OrigemConversa,
@@ -39,16 +46,17 @@ interface Alvo {
   clientId: string;
   nome: string;
   origem: OrigemConversa;
+  /** Veio da lista do dia anterior: quando o WhatsApp foi aberto. */
+  abertaEm?: number;
 }
+
+const CHAVE_DISPENSADAS = "harmonize-conversas-dispensadas";
 
 export const EVENTO_CONVERSA_REGISTRADA = "harmonize:conversa-registrada";
 
-function limparPendente() {
-  try {
-    localStorage.removeItem(CHAVE_CONVERSA_PENDENTE);
-  } catch {
-    // sem armazenamento
-  }
+/** Tira a cliente da lista do aparelho (respondida ou pulada). */
+function tirarDaLista(clientId: string) {
+  guardarPendentes(lerPendentesDoAparelho().filter((p) => p.clientId !== clientId));
 }
 
 function Chip({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -106,25 +114,77 @@ export default function RegistroConversaHost() {
     setObs("");
   }, []);
 
-  // Volta ao app com uma conversa aberta há tempo bastante: pergunta.
-  const conferir = useCallback(() => {
-    if (!pronto || document.visibilityState !== "visible") return;
-    let bruto: string | null = null;
+  // Fila das conversas do dia anterior (uma cliente por vez).
+  const [fila, setFila] = useState<ConversaPendente[]>([]);
+  const conferindo = useRef(false);
+
+  const proxima = useCallback(
+    (lista: ConversaPendente[]) => {
+      setFila(lista);
+      if (lista.length) {
+        const p = lista[0];
+        abrir({ clientId: p.clientId, nome: p.nome, origem: p.origem, abertaEm: p.abertaEm });
+      } else setAlvo(null);
+    },
+    [abrir]
+  );
+
+  // Abertura do app (ou volta a ele): pergunta as conversas de antes de hoje.
+  const conferir = useCallback(async () => {
+    if (!pronto || document.visibilityState !== "visible" || conferindo.current || alvo) return;
+    if (window.location.pathname.startsWith("/pessoal")) return;
     try {
-      bruto = localStorage.getItem(CHAVE_CONVERSA_PENDENTE);
+      if (sessionStorage.getItem(CHAVE_DISPENSADAS)) return;
     } catch {
       return;
     }
     const agora = Date.now();
-    const p = lerPendente(bruto, agora);
-    if (!p) {
-      if (bruto) limparPendente();
-      return;
+    const todas = lerPendentesDoAparelho(agora);
+    guardarPendentes(todas);
+    const perguntar = paraPerguntar(todas, agora);
+    if (!perguntar.length) return;
+    conferindo.current = true;
+    try {
+      // Quem já teve a conversa registrada depois (pela ficha, por exemplo) sai da lista.
+      const desde = new Date(Math.min(...perguntar.map((p) => p.abertaEm))).toISOString();
+      const { data, error } = await createClient()
+        .from("conversas_registro")
+        .select("client_id, created_at")
+        .in("client_id", perguntar.map((p) => p.clientId))
+        .gte("created_at", desde);
+      const restantes = error ? perguntar : semJaRegistradas(perguntar, (data ?? []) as { client_id: string; created_at: string }[]);
+      if (!error) {
+        const tirar = new Set(perguntar.filter((p) => !restantes.includes(p)).map((p) => p.clientId));
+        if (tirar.size) guardarPendentes(lerPendentesDoAparelho().filter((p) => !tirar.has(p.clientId)));
+      }
+      if (restantes.length) proxima(restantes);
+    } finally {
+      conferindo.current = false;
     }
-    if (!horaDePerguntar(p, agora)) return;
-    limparPendente();
-    abrir({ clientId: p.clientId, nome: p.nome, origem: p.origem });
-  }, [abrir, pronto]);
+  }, [alvo, pronto, proxima]);
+
+  /** Fecha a pergunta atual e segue para a próxima da fila. */
+  function seguir(acao: "respondida" | "pular" | "amanha") {
+    if (!alvo) return;
+    if (alvo.abertaEm) {
+      if (acao === "amanha") guardarPendentes(adiarPendente(lerPendentesDoAparelho(), alvo.clientId, Date.now()));
+      else tirarDaLista(alvo.clientId);
+      proxima(fila.filter((p) => p.clientId !== alvo.clientId));
+    } else {
+      if (acao === "respondida") tirarDaLista(alvo.clientId);
+      setAlvo(null);
+    }
+  }
+
+  function dispensar() {
+    try {
+      sessionStorage.setItem(CHAVE_DISPENSADAS, "1");
+    } catch {
+      // sem armazenamento da aba
+    }
+    setFila([]);
+    setAlvo(null);
+  }
 
   useEffect(() => {
     // Botões marcados com data-conversa-cliente (links do WhatsApp na tela).
@@ -193,12 +253,12 @@ export default function RegistroConversaHost() {
     avisar(proximo ? "Conversa registrada e próximo passo na agenda de tarefas." : "Conversa registrada.");
     window.dispatchEvent(new CustomEvent(EVENTO_CONVERSA_REGISTRADA, { detail: { clientId: alvo.clientId } }));
     window.dispatchEvent(new Event(EVENTO_PENDENCIAS));
-    setAlvo(null);
+    seguir("respondida");
     router.refresh();
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setAlvo(null)}>
+    <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/40 sm:items-center" onClick={() => (alvo.abertaEm ? dispensar() : setAlvo(null))}>
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -206,8 +266,14 @@ export default function RegistroConversaHost() {
               <MessageCircle size={18} className="text-brand-teal-dark" /> Como foi a conversa?
             </p>
             {alvo.nome && <p className="mt-0.5 text-[13px] text-neutral-500">com {alvo.nome}</p>}
+            {alvo.abertaEm && (
+              <p className="mt-1 flex items-center gap-1 text-[12px] text-neutral-500">
+                <Clock size={12} /> Você abriu o WhatsApp dela {quandoFoiAberta(alvo.abertaEm, Date.now())}
+                {fila.length > 1 ? ` · 1 de ${fila.length}` : ""}
+              </p>
+            )}
           </div>
-          <button onClick={() => setAlvo(null)} aria-label="Fechar" className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100">
+          <button onClick={() => (alvo.abertaEm ? dispensar() : setAlvo(null))} aria-label="Fechar" className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100">
             <X size={18} />
           </button>
         </div>
@@ -296,10 +362,15 @@ export default function RegistroConversaHost() {
           >
             {salvando ? "Salvando..." : "Salvar"}
           </button>
-          <button onClick={() => setAlvo(null)} className="min-h-12 rounded-2xl border border-neutral-200 px-4 text-sm text-neutral-700">
+          <button onClick={() => seguir("pular")} className="min-h-12 rounded-2xl border border-neutral-200 px-4 text-sm text-neutral-700">
             Pular
           </button>
         </div>
+        {alvo.abertaEm && (
+          <button onClick={() => seguir("amanha")} className="mt-2 w-full py-2 text-[13px] font-medium text-brand-teal-dark">
+            Ela ainda não respondeu: perguntar amanhã
+          </button>
+        )}
       </div>
     </div>,
     document.body
