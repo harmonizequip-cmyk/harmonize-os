@@ -4,13 +4,13 @@ Pedido do dono em 07/12/2026: conversas do WhatsApp Business dentro do app (Teln
 
 ## Situação (07/12/2026)
 
-- Verificação da empresa na Meta: enviada, em análise (dados do cartão CNPJ: HARMONIZE BELLA PRIME LTDA, 41.107.803/0001-27).
+- Verificação da empresa na Meta: aprovada em 07/12/2026 (HARMONIZE BELLA PRIME LTDA, 41.107.803/0001-27).
 - Provedor escolhido: Telnyx (coexistência documentada, aviso `message.echo` do que sai pelo celular, sem mensalidade). A 360dialog foi descartada pelo preço; a WAIA Connect por não haver confirmação de que é parceira da Meta.
 - Conta na Telnyx: o dono cria com o e-mail da Harmonize, sem ligar o número ainda.
 - Etapa 1 (Conversas no app): pronta na branch, fora do ar.
 - Etapa 2 (IA lendo as conversas, com temperatura da conversa e "sem resposta há X"): pronta na branch, fora do ar. Ao rodar o SQL, nasce o relógio `harmonize-whatsapp-ia` (a cada 10 minutos).
 
-## Para ligar (depois da aprovação da Meta)
+## Para ligar
 
 1. Dono roda o SQL das conversas (etapas 1 e 2).
 2. Publicar o app e as funções `whatsapp-webhook`, `whatsapp-enviar` e `whatsapp-ia`.
