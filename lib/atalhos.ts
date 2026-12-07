@@ -37,6 +37,12 @@ export const linkNovaLocacaoCliente = (clientId: string) => `/clientes/${clientI
 
 export const linkPlanejamento = (id: string) => `/planejador/${id}`;
 
+/** Conversa do WhatsApp da Harmonize (Telnyx) dentro do app. */
+export const linkConversa = (conversaId: string) => `/conversas/${conversaId}`;
+
+/** Conversa do WhatsApp da cliente (abre a dela, se houver). */
+export const linkConversaCliente = (clientId: string) => `/conversas?cliente=${clientId}`;
+
 /** Onde o cartão do assistente deixa o planejamento montado pela IA para o planejador abrir (?ia=1). */
 export const CHAVE_PLANO_IA = "harmonize-planejamento-ia";
 
@@ -87,6 +93,8 @@ export function linkDaMovimentacao(
       return "/configuracoes?secao=contasPix";
     case "cidades_coordenadas":
       return "/configuracoes?secao=cidades";
+    case "conversa_whatsapp":
+      return linkConversa(entidadeId);
     default:
       return null;
   }

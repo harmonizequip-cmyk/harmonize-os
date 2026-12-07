@@ -14,7 +14,7 @@ const csp = [
   `img-src 'self' data: blob: ${supabase}`,
   "font-src 'self' data:",
   `connect-src 'self' data: blob: ${supabase} wss://*.supabase.co`,
-  "media-src 'self' data: blob:",
+  `media-src 'self' data: blob: ${supabase}`,
   "worker-src 'self' blob:",
   "frame-src 'self' blob: data:",
   "manifest-src 'self'",
