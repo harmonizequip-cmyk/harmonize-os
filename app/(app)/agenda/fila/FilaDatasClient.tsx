@@ -6,32 +6,27 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlarmClock, CalendarPlus, Clock3, MessageCircle, RotateCcw, Star } from "lucide-react";
+import { AlarmClock, AlertTriangle, CalendarHeart, CalendarPlus, Clock3, MessageCircle, RotateCcw, Star, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { avisar } from "@/components/Dialogos";
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
 import { LinkCliente } from "@/components/Atalhos";
 import MenuAtalhosCliente from "@/components/MenuAtalhosCliente";
 import AcoesPrazo from "@/components/AcoesPrazo";
+import type { ClienteFila, DataNaFila, PessoaFila } from "@/lib/carregar-fila-datas";
+import { abrirAnotarInteresse, anotacaoAvisoListaEspera, anotacaoDisputa, mensagemListaEspera, mensagemOutraInteressada } from "@/lib/lista-espera";
 import type { PrazoComCliente } from "@/lib/carregar-prazos";
 import { textoHoras } from "@/lib/fila-datas";
 import ReservarHiproModal from "../ReservarHiproModal";
 import { buildWhatsAppLink } from "@/lib/format";
 import { saudacaoCurta } from "@/lib/saudacao";
 import { rotuloDataCurta } from "@/lib/datas-interesse";
-import { dataAtendivel, rotuloSituacao, type SituacaoData } from "@/lib/pedidos-data";
-import { anotacaoManterNaFila, anotacaoOferta, mensagemDataNaFila, posicao, PRAZO_HORAS, rotuloOrigemPedido, textoDataHora, type PosicaoFila } from "@/lib/fila-datas";
+import { dataAtendivel, rotuloSituacao } from "@/lib/pedidos-data";
+import { anotacaoManterNaFila, anotacaoOferta, mensagemDataNaFila, posicao, PRAZO_HORAS, rotuloOrigemPedido, textoDataHora } from "@/lib/fila-datas";
 
-type Cli = { id: string; name: string | null; display_name: string | null; treatment: string | null; whatsapp: string | null; city: string | null };
-type Pessoa = PosicaoFila & { cliente: Cli; ofertaEm?: string | null; prazoAte?: string | null; prazoVencido?: boolean };
-
-export interface DataNaFila {
-  data: string;
-  situacao: SituacaoData;
-  ocupantes: string[];
-  fila: Pessoa[];
-  sairam: Pessoa[];
-}
+type Cli = ClienteFila;
+type Pessoa = PessoaFila;
+export type { DataNaFila };
 
 const COR: Record<string, string> = {
   livre: "bg-emerald-100 text-emerald-800",
@@ -55,7 +50,9 @@ export default function FilaDatasClient({
   equipamentos,
   erro,
   prazos = [],
+  taxa = null,
 }: {
+  taxa?: number | null;
   prazos?: PrazoComCliente[];
   datas: DataNaFila[];
   equipamentos: { id: string; code: string; name: string }[];
@@ -83,11 +80,35 @@ export default function FilaDatasClient({
     router.refresh();
   }
 
+  // Salva as anotações ao tocar no WhatsApp (o link abre normalmente).
+  async function anotar(clientId: string, textos: string[]) {
+    const supabase = createClient();
+    for (const t of textos) {
+      const { error } = await supabase.rpc("salvar_anotacao_cliente", { p_client_id: clientId, p_texto: t, p_origem: "digitada" });
+      if (error) return avisar(`Não consegui anotar: ${error.message}`, "erro");
+    }
+    router.refresh();
+  }
+
+  function saud(c: Cli) {
+    return saudacaoCurta({ name: c.name, treatment: c.treatment, displayName: c.display_name });
+  }
+
   function equipOrdenados(hipro: string | null) {
     return hipro ? [...equipamentos].sort((a, b) => (a.code === hipro ? -1 : b.code === hipro ? 1 : 0)) : equipamentos;
   }
 
   if (erro) return <p className="cartao p-4 text-sm text-rose-700">{erro}</p>;
+
+  const botaoAnotar = (
+    <button
+      type="button"
+      onClick={() => abrirAnotarInteresse()}
+      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-neutral-900 py-3 text-sm font-semibold text-white"
+    >
+      <CalendarHeart size={16} /> Anotar interesse em data
+    </button>
+  );
 
   const blocoPrazos = prazos.length > 0 && (
     <section id="prazos" className="scroll-mt-4 space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4">
@@ -122,16 +143,22 @@ export default function FilaDatasClient({
   );
 
   if (datas.length === 0)
-    return prazos.length > 0 ? (
-      <div className="space-y-3">{blocoPrazos}</div>
-    ) : (
-      <p className="cartao p-6 text-center text-sm text-neutral-500">
-        Ninguém pediu data ainda. Entram aqui os pedidos do portal, as datas do formulário e as anotações de interesse com data (ex.: &quot;interesse no dia 10/12&quot;).
-      </p>
+    return (
+      <div className="space-y-3">
+        {!somenteLeitura && botaoAnotar}
+        {prazos.length > 0 ? (
+          blocoPrazos
+        ) : (
+          <p className="cartao p-6 text-center text-sm text-neutral-500">
+            Ninguém pediu data ainda. Entram aqui os interesses anotados, os pedidos do portal e as datas do formulário.
+          </p>
+        )}
+      </div>
     );
 
   return (
     <div className="space-y-3">
+      {!somenteLeitura && botaoAnotar}
       {blocoPrazos}
       {datas.map((d) => {
         const atende = dataAtendivel(d.situacao);
@@ -143,12 +170,56 @@ export default function FilaDatasClient({
               <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${COR[d.situacao.tipo]}`}>{rotuloSituacao(d.situacao)}</span>
             </div>
             {d.ocupantes.length > 0 && <p className="text-xs text-neutral-500">{d.ocupantes.join(" · ")}</p>}
+            {d.disputa && !somenteLeitura && (() => {
+              const primeira = d.fila.find((p) => p.clientId === d.disputa!.primeira);
+              if (!primeira) return null;
+              const livre = atende;
+              const jaOfertada = livre && !!primeira.prazoAte && !primeira.prazoVencido;
+              const link = buildWhatsAppLink(
+                primeira.cliente.whatsapp,
+                mensagemOutraInteressada({ saudacao: saud(primeira.cliente), data: d.data, livre, taxa, prazoAte: jaOfertada ? primeira.prazoAte : null })
+              );
+              const textos = [anotacaoDisputa(d.data), ...(livre && !jaOfertada ? [anotacaoOferta(d.data)] : [])];
+              return (
+                <div className="rounded-xl border border-violet-200 bg-violet-50 p-3">
+                  <p className="flex items-start gap-2 text-sm font-semibold text-violet-900">
+                    <Users size={16} className="mt-0.5 flex-shrink-0" />
+                    {d.disputa.outras === 1 ? "Outra pessoa também quer" : `Mais ${d.disputa.outras} pessoas também querem`} esta data: avise {nomeDe(primeira.cliente)}, que pediu primeiro
+                  </p>
+                  <p className="mt-1 text-xs text-violet-800">
+                    {livre
+                      ? jaOfertada
+                        ? "A mensagem lembra o prazo que ela já tem e pergunta se vai ficar com o dia."
+                        : `A mensagem pergunta se ela vai ficar com o dia e já dá ${PRAZO_HORAS} horas para pagar a taxa.`
+                      : "A data está ocupada: a mensagem só confirma se ela ainda quer esperar."}
+                  </p>
+                  {link ? (
+                    <a
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => anotar(primeira.clientId, textos)}
+                      data-conversa-cliente={primeira.clientId}
+                      data-conversa-nome={nomeDe(primeira.cliente)}
+                      data-conversa-origem="agenda"
+                      className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-violet-700 py-2 text-xs font-semibold text-white"
+                    >
+                      <MessageCircle size={14} /> Perguntar se ela vai ficar com a data
+                    </a>
+                  ) : (
+                    <button type="button" onClick={() => anotar(primeira.clientId, textos)} className="mt-2 w-full rounded-lg border border-violet-300 py-2 text-xs font-semibold text-violet-800">
+                      Sem WhatsApp no cadastro: já avisei por outro meio
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             {d.fila.length > 0 ? (
               <ol className="space-y-2">
                 {d.fila.map((p, i) => {
                   const vez = i === 0 && !p.prazoVencido;
-                  const wa = atende ? buildWhatsAppLink(p.cliente.whatsapp, mensagemDataNaFila(saudacaoCurta({ name: p.cliente.name, treatment: p.cliente.treatment, displayName: p.cliente.display_name }), d.data)) : null;
+                  const wa = atende ? buildWhatsAppLink(p.cliente.whatsapp, mensagemDataNaFila(saud(p.cliente), d.data, undefined, taxa)) : null;
                   return (
                     <li key={p.clientId} className={`rounded-xl border p-3 ${vez ? "border-brand-teal bg-teal-50/60" : "border-neutral-200 bg-white"}`}>
                       <div className="flex items-start gap-2">
@@ -170,6 +241,36 @@ export default function FilaDatasClient({
                             {p.cliente.city && <span className="capitalize">{p.cliente.city.toLowerCase()}</span>}
                           </p>
                           <p className="mt-1 line-clamp-2 text-xs text-neutral-600">{p.texto}</p>
+                          {p.naoAvisada && !somenteLeitura && (() => {
+                            const livre = atende && !p.ofertaEm && i === 0;
+                            const atras = atende && i > 0;
+                            const link = buildWhatsAppLink(
+                              p.cliente.whatsapp,
+                              mensagemListaEspera({
+                                saudacao: saud(p.cliente),
+                                ocupadas: !atende ? [d.data] : [],
+                                livres: livre ? [d.data] : [],
+                                comFila: atras ? [d.data] : [],
+                                taxa,
+                              })
+                            );
+                            const textos = [anotacaoAvisoListaEspera([d.data]), ...(livre ? [anotacaoOferta(d.data)] : [])];
+                            return (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                                <AlertTriangle size={13} className="flex-shrink-0" />
+                                <span className="font-semibold">Ainda não avisada de que não é reserva</span>
+                                {link ? (
+                                  <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => anotar(p.clientId, textos)} className="font-semibold text-brand-teal-dark underline">
+                                    Avisar agora
+                                  </a>
+                                ) : (
+                                  <button type="button" onClick={() => anotar(p.clientId, textos)} className="font-semibold underline">
+                                    Já avisei
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })()}
                           {p.prazoAte && (
                             <p className={`mt-1.5 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ${p.prazoVencido ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>
                               <AlarmClock size={13} />

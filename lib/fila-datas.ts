@@ -169,14 +169,15 @@ export function textoDataHora(iso: string): string {
 }
 
 /** Frase do prazo para a cliente. */
-export function frasePrazo(ofertaEm: string): string {
-  return `Para garantir, a taxa de reserva precisa ser paga em até ${PRAZO_HORAS} horas (até ${textoDataHora(fimDoPrazo(ofertaEm))}). Depois disso, a data passa para a próxima pessoa da fila.`;
+export function frasePrazo(ofertaEm: string, taxa?: number | null): string {
+  const valor = taxa && taxa > 0 ? ` (${taxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})` : "";
+  return `Isso ainda não é uma reserva: para concluir a reserva, é necessário o pagamento da taxa de reserva${valor} em até ${PRAZO_HORAS} horas (até ${textoDataHora(fimDoPrazo(ofertaEm))}). Depois disso, a data passa para a próxima pessoa da fila.`;
 }
 
 /** Mensagem para quem está na vez quando a data está livre (com o prazo de 24 horas). */
-export function mensagemDataNaFila(saudacao: string, data: string, agora: string = new Date().toISOString()): string {
+export function mensagemDataNaFila(saudacao: string, data: string, agora: string = new Date().toISOString(), taxa?: number | null): string {
   const dm = `${data.slice(8, 10)}/${data.slice(5, 7)}`;
-  return `${saudacao} Você me pediu o dia ${dm} e ele está livre para você. ${frasePrazo(agora)} Quer que eu já reserve o HIPRO?`;
+  return `${saudacao} Você me pediu o dia ${dm} e ele está livre para você. ${frasePrazo(agora, taxa)} Quer que eu já reserve o HIPRO?`;
 }
 
 const OFERTA = /^\s*avisei que o dia/i;

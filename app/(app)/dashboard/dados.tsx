@@ -34,6 +34,7 @@ import PlanoDaMeta from "@/components/dashboard/PlanoDaMeta";
 import { filtrarAvisosOcultos } from "@/lib/avisos-dashboard";
 import { carregarLembretesFatura } from "@/lib/carregar-lembrete-fatura";
 import { carregarPrazos, type PrazoComCliente } from "@/lib/carregar-prazos";
+import { carregarFilaDatas, type DataNaFila } from "@/lib/carregar-fila-datas";
 import { textoHoras } from "@/lib/fila-datas";
 import { diaMes, linkImportarFatura, type LembreteFatura } from "@/lib/lembrete-fatura";
 
@@ -469,6 +470,13 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
   } catch {
     prazosAcabando = [];
   }
+  // Lista de espera (08/12/2026): pedido anotado sem a cliente avisada e data com outra pessoa querendo.
+  let filaDatas: DataNaFila[] = [];
+  try {
+    filaDatas = (await carregarFilaDatas(supabase, todayStr)).datas;
+  } catch {
+    filaDatas = [];
+  }
 
   // Taxa de reserva que a cliente disse ter pago pelo portal, esperando o dono conferir.
   const { data: taxasAvisadas } = await supabase
@@ -861,6 +869,36 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       detalhe: n === 1 ? `Prazo ${textoHoras(p.horas)}: chamar para saber se ela fica com a data` : "Chamar cada uma para saber se fica com a data",
       href: "/agenda/fila#prazos",
       nivel: prazosAcabando.some((x) => x.vencido) ? "urgente" : "atencao",
+    });
+  }
+  const naoAvisadas = filaDatas.flatMap((d) => d.fila.filter((p) => p.naoAvisada).map((p) => ({ ...p, data: d.data })));
+  if (naoAvisadas.length > 0) {
+    const n = naoAvisadas.length;
+    const p = naoAvisadas[0];
+    avisos.push({
+      id: "interesse-nao-avisada",
+      icone: "agenda",
+      texto: n === 1 ? `${p.cliente.display_name || p.cliente.name || "Uma cliente"} não foi avisada de que não é reserva` : `${n} pedidos de data sem a cliente avisada`,
+      detalhe: "Mandar a mensagem da lista de espera, para ela não achar que já reservou",
+      href: "/agenda/fila",
+      nivel: "urgente",
+    });
+  }
+  const disputas = filaDatas.filter((d) => d.disputa);
+  if (disputas.length > 0) {
+    const d = disputas[0];
+    const primeira = d.fila.find((p) => p.clientId === d.disputa!.primeira);
+    const nome = primeira?.cliente.display_name || primeira?.cliente.name || "quem pediu primeiro";
+    avisos.push({
+      id: "disputa-datas",
+      icone: "agenda",
+      texto:
+        disputas.length === 1
+          ? `Outra pessoa também quer o dia ${d.data.slice(8, 10)}/${d.data.slice(5, 7)}`
+          : `${disputas.length} datas com mais de uma pessoa interessada`,
+      detalhe: disputas.length === 1 ? `Perguntar a ${nome}, que pediu primeiro, se vai ficar com a data` : "Perguntar a quem pediu primeiro se vai ficar com a data",
+      href: "/agenda/fila",
+      nivel: disputas.some((x) => x.disputa!.atende) ? "urgente" : "atencao",
     });
   }
   if (pedidosAbertos && pedidosAbertos.length > 0) {
