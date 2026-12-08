@@ -6,8 +6,8 @@ Pedido do dono em 07/12/2026: conversas do WhatsApp Business dentro do app (Teln
 
 - Verificação da empresa na Meta: aprovada em 07/12/2026 (HARMONIZE BELLA PRIME LTDA, 41.107.803/0001-27).
 - Provedor escolhido: Telnyx (coexistência documentada, aviso `message.echo` do que sai pelo celular, sem mensalidade). A 360dialog foi descartada pelo preço; a WAIA Connect por não haver confirmação de que é parceira da Meta.
-- Conta na Telnyx: criada em 07/12/2026 com o e-mail da Harmonize; perfil de mensagens "Harmonize WhatsApp" (API V2, só Brasil, sem respostas automáticas) com o webhook apontando para `whatsapp-webhook`. Identidade enviada pela Onfido, em análise: até subir de nível, a Telnyx não mostra a Public Key nem deixa criar a API Key. Número ainda não ligado.
-- Banco e funções: SQL das etapas 1 e 2 rodado em 07/12/2026 (3 tabelas, relógio da IA, pasta `whatsapp`); funções `whatsapp-webhook`, `whatsapp-enviar` e `whatsapp-ia` publicadas e conferidas byte a byte. Faltam os segredos e ligar o número.
+- Conta na Telnyx: criada em 07/12/2026 com o e-mail da Harmonize, confirmação em duas etapas ligada, nível Verified desde 08/12/2026 (US$ 5 de crédito pré-pago). Perfil de mensagens "Harmonize WhatsApp" (API V2, só Brasil, sem respostas automáticas) com o webhook apontando para `whatsapp-webhook`. Segredos `TELNYX_PUBLIC_KEY`, `TELNYX_API_KEY` e `TELNYX_NUMERO` salvos. Falta ligar o número (coexistência).
+- Banco e funções: SQL das etapas 1 e 2 rodado em 07/12/2026 (3 tabelas, relógio da IA, pasta `whatsapp`); funções `whatsapp-webhook`, `whatsapp-enviar` e `whatsapp-ia` publicadas e conferidas byte a byte. App com as telas de Conversas publicado em 07/12/2026.
 - Etapa 1 (Conversas no app): pronta na branch, fora do ar.
 - Etapa 2 (IA lendo as conversas, com temperatura da conversa e "sem resposta há X"): pronta na branch, fora do ar. Ao rodar o SQL, nasce o relógio `harmonize-whatsapp-ia` (a cada 10 minutos).
 
