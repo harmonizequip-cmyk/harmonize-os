@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ehEspacoPessoal } from "@/lib/espaco";
-import { Banknote, CalendarDays, Gift, MapPin, CalendarPlus, ClipboardList, KeyRound, ListChecks, type LucideIcon, Megaphone, Mic, Plus, Tag, Target, UserPlus, Wallet, X } from "lucide-react";
+import { Banknote, CalendarDays, Gift, MapPin, CalendarHeart, CalendarPlus, ClipboardList, KeyRound, ListChecks, type LucideIcon, Megaphone, Mic, Plus, Tag, Target, UserPlus, Wallet, X } from "lucide-react";
 import { IconeChip, type CorVisual } from "@/components/ui/Visual";
 import { createClient } from "@/lib/supabase/client";
+import { abrirAnotarInteresse } from "@/lib/lista-espera";
 import dynamic from "next/dynamic";
 
 // Os modais do "+" só carregam quando abrem: o botão está em todas as telas, e importá-los
@@ -57,7 +58,8 @@ type ActionKey =
   | "planejador"
   | "acesso_planejador"
   | "campanha"
-  | "oferecer_datas";
+  | "oferecer_datas"
+  | "interesse_data";
 
 // Cada atalho aponta pro módulo de permissão que já governa a tela
 // equivalente (mesma regra que Sidebar/BottomNav usam), pra um funcionário
@@ -78,6 +80,7 @@ const VISUAL_ACAO: Record<ActionKey, { icone: LucideIcon; cor: CorVisual }> = {
   indicacao_arte: { icone: Gift, cor: "ambar" },
   campanha: { icone: Megaphone, cor: "rosa" },
   oferecer_datas: { icone: MapPin, cor: "teal" },
+  interesse_data: { icone: CalendarHeart, cor: "teal" },
 };
 
 // Em grupos e em blocos de duas colunas, como o Menu (pedido do dono,
@@ -90,6 +93,7 @@ const ACTIONS: { key: ActionKey; label: string; dica: string; emoji: string; mod
   { key: "locacao", label: "Reservar data", dica: "Sem disparos ainda", emoji: "📦", module: "agenda", grupo: "Agenda" },
   { key: "locacao_disparos", label: "Lançar locação", dica: "Com os disparos", emoji: "🎯", module: "agenda", grupo: "Agenda" },
   { key: "evento", label: "Evento", dica: "Na agenda", emoji: "📅", module: "agenda", grupo: "Agenda" },
+  { key: "interesse_data", label: "Anotar interesse", dica: "Lista de espera", emoji: "💗", module: "agenda", grupo: "Agenda" },
   { key: "oferecer_datas", label: "Oferecer datas livres", dica: "Para quem está perto", emoji: "📍", module: "agenda", grupo: "Agenda" },
   { key: "planejador", label: "Planejamento", dica: "Planejador HIPRO", emoji: "📋", module: "agenda", grupo: "Agenda" },
   { key: "lancamento", label: "Lançamento", dica: "Entrada ou saída", emoji: "💰", module: "financeiro", grupo: "Dinheiro" },
@@ -172,6 +176,11 @@ export default function QuickActionsButton({
     if (key === "acesso_planejador") {
       setMenuOpen(false);
       router.push("/planejador/acessos?acao=formulario");
+      return;
+    }
+    if (key === "interesse_data") {
+      setMenuOpen(false);
+      abrirAnotarInteresse();
       return;
     }
     if (key === "oferecer_datas") {

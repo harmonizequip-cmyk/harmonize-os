@@ -15,12 +15,15 @@ export default function EscolherDatasInteresse({
   valor,
   onChange,
   mesesAFrente = MESES_A_FRENTE,
+  marcas,
 }: {
   hoje: string;
   valor: string[];
   onChange: (v: string[]) => void;
   /** Até quantos meses à frente (padrão 3, o do formulário; o portal usa 6). */
   mesesAFrente?: number;
+  /** Só para o dono (Anotar interesse): situação de cada data na agenda. Nunca passar no portal. */
+  marcas?: Record<string, "livre" | "um" | "ocupado" | "bloqueado">;
 }) {
   const anoHoje = Number(hoje.slice(0, 4));
   const mesHoje = Number(hoje.slice(5, 7));
@@ -68,6 +71,7 @@ export default function EscolherDatasInteresse({
           if (!g.iso) return <span key={i} />;
           const marcada = valor.includes(g.iso);
           const travada = g.bloqueado || (cheio && !marcada);
+          const marca = marcas?.[g.iso];
           return (
             <button
               key={g.iso}
@@ -76,7 +80,7 @@ export default function EscolherDatasInteresse({
               aria-pressed={marcada}
               aria-label={rotuloDataCurta(g.iso)}
               onClick={() => alternar(g.iso!)}
-              className={`h-10 rounded-full text-sm ${
+              className={`relative h-10 rounded-full text-sm ${
                 marcada
                   ? "bg-brand-teal font-bold text-white"
                   : g.bloqueado
@@ -85,6 +89,14 @@ export default function EscolherDatasInteresse({
               }`}
             >
               {g.dia}
+              {marca && !g.bloqueado && (
+                <span
+                  aria-hidden
+                  className={`absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full ${
+                    marca === "livre" ? "bg-emerald-500" : marca === "um" ? "bg-amber-500" : "bg-rose-500"
+                  }`}
+                />
+              )}
             </button>
           );
         })}
@@ -102,6 +114,13 @@ export default function EscolherDatasInteresse({
             </button>
           ))}
         </div>
+      )}
+      {marcas && (
+        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-500">
+          <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> os dois livres</span>
+          <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> só um HIPRO</span>
+          <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> ocupada ou bloqueada</span>
+        </p>
       )}
       <p className="mt-2 text-xs text-neutral-500">
         {cheio ? `Você marcou ${DATAS_INTERESSE_MAX} datas, o máximo.` : `Até ${DATAS_INTERESSE_MAX} datas. Domingo não tem atendimento.`}

@@ -67,8 +67,11 @@ describe("filaPorData", () => {
   });
   it("mensagem", () => {
     expect(mensagemDataNaFila("Olá, Renata!", "2026-12-10", "2026-12-06T17:30:00Z")).toBe(
-      "Olá, Renata! Você me pediu o dia 10/12 e ele está livre para você. Para garantir, a taxa de reserva precisa ser paga em até 24 horas (até 07/12 às 14:30). Depois disso, a data passa para a próxima pessoa da fila. Quer que eu já reserve o HIPRO?"
+      "Olá, Renata! Você me pediu o dia 10/12 e ele está livre para você. Isso ainda não é uma reserva: para concluir a reserva, é necessário o pagamento da taxa de reserva em até 24 horas (até 07/12 às 14:30). Depois disso, a data passa para a próxima pessoa da fila. Quer que eu já reserve o HIPRO?"
     );
+  });
+  it("mensagem com o valor da taxa", () => {
+    expect(mensagemDataNaFila("Olá, Renata!", "2026-12-10", "2026-12-06T17:30:00Z", 250)).toContain("pagamento da taxa de reserva (R$\u00a0250,00) em até 24 horas");
   });
   it("oferta, prazo de 24 horas e prorrogação", () => {
     const t = anotacaoOferta("2026-12-10", "2026-12-06T17:30:00Z");

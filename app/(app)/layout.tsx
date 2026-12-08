@@ -16,6 +16,7 @@ import LembreteIndicacaoNova from "@/components/LembreteIndicacaoNova";
 import AvisosAoAbrir from "@/components/AvisosAoAbrir";
 import RegistroConversaHost from "@/components/RegistroConversaHost";
 import CerebroAoAbrir from "@/components/CerebroAoAbrir";
+import AnotarInteresseHost from "@/components/AnotarInteresseHost";
 import ManterNaFilaHost from "@/components/ManterNaFilaHost";
 import { SomenteLeituraProvider } from "@/components/SomenteLeitura";
 import EspacoSwitch from "@/components/EspacoSwitch";
@@ -86,6 +87,8 @@ export default async function AppLayout({
       {!somenteLeitura && <CerebroAoAbrir />}
       {/* Ao reservar: perguntar se outra data pedida fica na fila (pedido do dono, 06/12/2026). */}
       {!somenteLeitura && <ManterNaFilaHost />}
+      {/* Anotar interesse em data, com a mensagem de lista de espera (pedido do dono, 08/12/2026). */}
+      {!somenteLeitura && <AnotarInteresseHost />}
       {!somenteLeitura && (
         // Pilha de balões (fatura e indicação): um embaixo do outro, nunca por cima.
         <div className="pointer-events-none fixed bottom-24 left-4 right-24 z-20 flex flex-col gap-2 md:left-auto md:right-6 md:w-80">

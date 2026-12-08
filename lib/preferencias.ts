@@ -176,6 +176,8 @@ export const AVISOS_DASHBOARD: { id: string; rotulo: string; dica: string }[] = 
   { id: "indicacoes", rotulo: "Indicações para ligar", dica: "Nome de quem indicou que não bateu com um cadastro só." },
   { id: "taxa-comprovante", rotulo: "Cliente disse que pagou a taxa", dica: "Avisou pelo portal e mandou o comprovante no WhatsApp: conferir e confirmar." },
   { id: "prazos-datas", rotulo: "Prazo da data acabando sem pagamento", dica: "Data oferecida ou pré-reserva com a taxa não paga e o prazo de 24 horas acabando ou vencido." },
+  { id: "interesse-nao-avisada", rotulo: "Cliente não avisada da lista de espera", dica: "Interesse em data anotado sem a mensagem de que ainda não é reserva." },
+  { id: "disputa-datas", rotulo: "Outra pessoa quer a mesma data", dica: "Uma segunda cliente pediu a data: perguntar a quem pediu primeiro se vai ficar com ela." },
   { id: "pedidos-data", rotulo: "Pedidos de data das clientes", dica: "Cliente pediu uma data pelo portal (Quero alugar) e ainda não foi respondida." },
   { id: "importar-fatura", rotulo: "Importar fatura do cartão", dica: "Depois do fechamento, até importar o OFX." },
   { id: "descontos-vencendo", rotulo: "Descontos de indicação vencendo", dica: "Faltam 3 dias ou menos." },

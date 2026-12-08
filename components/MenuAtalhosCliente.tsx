@@ -14,6 +14,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarClock,
+  CalendarHeart,
   CalendarPlus,
   ClipboardList,
   FilePlus2,
@@ -46,6 +47,7 @@ import {
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
 import AnotacoesCliente from "@/components/AnotacoesCliente";
 import MelhoresDatasModal from "@/components/MelhoresDatasModal";
+import { abrirAnotarInteresse } from "@/lib/lista-espera";
 
 interface DadosCliente {
   nome: string | null;
@@ -255,6 +257,16 @@ export default function MenuAtalhosCliente({
         ...(somenteLeitura
           ? []
           : [
+              {
+                chave: "interesse",
+                rotulo: "Anotar interesse em data",
+                icone: CalendarHeart,
+                href: null,
+                acao: () => {
+                  fechar(false);
+                  abrirAnotarInteresse({ clientId: clienteId, nome });
+                },
+              },
               { chave: "agendar", rotulo: "Agendar sem disparos", icone: CalendarPlus, href: linkAgendarCliente(clienteId) },
               { chave: "locacao", rotulo: "Nova locação", icone: PlusCircle, href: linkNovaLocacaoCliente(clienteId) },
             ]),
