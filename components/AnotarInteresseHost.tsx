@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CalendarHeart, Copy, MessageCircle, Users, X } from "lucide-react";
+import { CalendarHeart, Copy, MessageCircle, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { avisar } from "@/components/Dialogos";
 import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
@@ -25,14 +25,12 @@ import { saudacaoCurta } from "@/lib/saudacao";
 import { buildWhatsAppLink } from "@/lib/format";
 import { marcarConversaAberta } from "@/lib/registro-conversa";
 import {
-  AVISO_DATAS_NO_MES,
   EVENTO_ANOTAR_INTERESSE,
   anotacaoAvisoListaEspera,
   anotacaoDisputa,
   anotacaoInteresse,
   mensagemOutraInteressada,
   mensagemListaEspera,
-  mesesComMuitasDatas,
 } from "@/lib/lista-espera";
 
 type Cliente = { id: string; name: string | null; display_name: string | null; treatment: string | null; whatsapp: string | null };
@@ -42,10 +40,6 @@ type Marca = "livre" | "um" | "ocupado" | "bloqueado";
 
 const MESES = 6;
 
-
-function nomeMes(m: string) {
-  return new Date(`${m}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
-}
 
 export default function AnotarInteresseHost() {
   const [aberto, setAberto] = useState(false);
@@ -228,7 +222,6 @@ export default function AnotarInteresseHost() {
       },
     ];
   });
-  const muitas = mesesComMuitasDatas([...jaPedidas, ...datas]);
   const nome = cliente?.display_name || cliente?.name || "a cliente";
   const mensagem = cliente
     ? mensagemListaEspera({
@@ -330,7 +323,7 @@ export default function AnotarInteresseHost() {
                 Já está na fila de: {jaPedidas.map((d) => rotuloDataCurta(d)).join(", ")}
               </p>
             )}
-            <EscolherDatasInteresse hoje={hoje} valor={datas} onChange={setDatas} mesesAFrente={MESES} marcas={marcas} />
+            <EscolherDatasInteresse hoje={hoje} valor={datas} onChange={setDatas} mesesAFrente={MESES} marcas={marcas} jaPedidas={jaPedidas} />
             {novas.length > 0 && (
               <ul className="space-y-1 text-sm">
                 {novas.map((d) => {
@@ -355,15 +348,6 @@ export default function AnotarInteresseHost() {
               </ul>
             )}
             {datas.length > 0 && novas.length === 0 && <p className="text-xs text-neutral-500">Essas datas ela já tinha pedido.</p>}
-            {muitas.length > 0 && (
-              <p className="flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                <span>
-                  {muitas.map((m) => `${m.quantas} datas em ${nomeMes(m.mes)}`).join(" e ")}. Mais de {AVISO_DATAS_NO_MES} no mesmo mês costuma ser só
-                  sondagem: vale perguntar qual ela prefere.
-                </span>
-              </p>
-            )}
             <textarea
               value={obs}
               onChange={(e) => setObs(e.target.value)}

@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { DATAS_INTERESSE_MAX, MESES_A_FRENTE, gradeDoMes, rotuloDataCurta } from "@/lib/datas-interesse";
+import { DATAS_INTERESSE_MAX, MAX_DATAS_POR_MES, MESES_A_FRENTE, cabeNoMes, gradeDoMes, rotuloDataCurta } from "@/lib/datas-interesse";
 
 const SEMANA = ["D", "S", "T", "Q", "Q", "S", "S"];
 
@@ -16,6 +16,7 @@ export default function EscolherDatasInteresse({
   onChange,
   mesesAFrente = MESES_A_FRENTE,
   marcas,
+  jaPedidas = [],
 }: {
   hoje: string;
   valor: string[];
@@ -24,6 +25,8 @@ export default function EscolherDatasInteresse({
   mesesAFrente?: number;
   /** Só para o dono (Anotar interesse): situação de cada data na agenda. Nunca passar no portal. */
   marcas?: Record<string, "livre" | "um" | "ocupado" | "bloqueado">;
+  /** Datas que ela já tinha pedido antes: contam no limite de 3 por mês. */
+  jaPedidas?: string[];
 }) {
   const anoHoje = Number(hoje.slice(0, 4));
   const mesHoje = Number(hoje.slice(5, 7));
@@ -35,7 +38,7 @@ export default function EscolherDatasInteresse({
 
   function alternar(iso: string) {
     if (valor.includes(iso)) onChange(valor.filter((d) => d !== iso));
-    else if (!cheio) onChange([...valor, iso].sort());
+    else if (!cheio && cabeNoMes(iso, valor, jaPedidas)) onChange([...valor, iso].sort());
   }
 
   return (
@@ -70,7 +73,8 @@ export default function EscolherDatasInteresse({
         {gradeDoMes(ano, mes, hoje).map((g, i) => {
           if (!g.iso) return <span key={i} />;
           const marcada = valor.includes(g.iso);
-          const travada = g.bloqueado || (cheio && !marcada);
+          const jaPedida = jaPedidas.includes(g.iso);
+          const travada = g.bloqueado || jaPedida || (!marcada && (cheio || !cabeNoMes(g.iso, valor, jaPedidas)));
           const marca = marcas?.[g.iso];
           return (
             <button
@@ -83,7 +87,9 @@ export default function EscolherDatasInteresse({
               className={`relative h-10 rounded-full text-sm ${
                 marcada
                   ? "bg-brand-teal font-bold text-white"
-                  : g.bloqueado
+                  : jaPedida
+                    ? "bg-brand-teal/15 font-semibold text-brand-teal-dark"
+                    : g.bloqueado
                     ? "text-neutral-300"
                     : "text-neutral-800 hover:bg-brand-teal/10 disabled:text-neutral-300"
               }`}
@@ -115,6 +121,14 @@ export default function EscolherDatasInteresse({
           ))}
         </div>
       )}
+      {(() => {
+        const mesAberto = `${ano}-${String(mes).padStart(2, "0")}`;
+        const noMes = new Set([...valor, ...jaPedidas].filter((d) => d.startsWith(mesAberto))).size;
+        return noMes >= MAX_DATAS_POR_MES ? (
+          <p className="mt-2 text-xs font-medium text-amber-800">Limite de {MAX_DATAS_POR_MES} datas neste mês atingido.</p>
+        ) : null;
+      })()}
+      {jaPedidas.length > 0 && <p className="mt-1 text-[11px] text-neutral-500">Dias em turquesa claro: já pedidos antes.</p>}
       {marcas && (
         <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-500">
           <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> os dois livres</span>
@@ -123,7 +137,7 @@ export default function EscolherDatasInteresse({
         </p>
       )}
       <p className="mt-2 text-xs text-neutral-500">
-        {cheio ? `Você marcou ${DATAS_INTERESSE_MAX} datas, o máximo.` : `Até ${DATAS_INTERESSE_MAX} datas. Domingo não tem atendimento.`}
+        {cheio ? `Você marcou ${DATAS_INTERESSE_MAX} datas, o máximo.` : `Até ${MAX_DATAS_POR_MES} datas por mês. Domingo não tem atendimento.`}
       </p>
     </div>
   );

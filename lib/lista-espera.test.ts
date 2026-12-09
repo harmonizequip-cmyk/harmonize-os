@@ -5,7 +5,6 @@ import {
   avisosListaEspera,
   clienteAvisada,
   mensagemListaEspera,
-  mesesComMuitasDatas,
   anotacaoDisputa,
   avisosDisputa,
   disputasParaAvisar,
@@ -58,11 +57,6 @@ describe("lista de espera", () => {
     expect(situacaoInteresse({ atende: true, ofertaEm: "x" })).toBe("avisada_prazo");
     expect(situacaoInteresse({ atende: true, ofertaEm: "x", prazoVencido: true })).toBe("prazo_vencido");
     expect(situacaoInteresse({ atende: false, saiu: true })).toBe("saiu_reservou");
-  });
-
-  it("avisa quando passa de 3 datas no mesmo mês", () => {
-    expect(mesesComMuitasDatas(["2027-01-05", "2027-01-06", "2027-01-07"])).toEqual([]);
-    expect(mesesComMuitasDatas(["2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-02-01", "2027-01-08"])).toEqual([{ mes: "2027-01", quantas: 4 }]);
   });
 
   it("outra pessoa quer a mesma data: avisa quem pediu primeiro", () => {
