@@ -42,6 +42,8 @@ export default function PedirDatas({
   const [cancelando, setCancelando] = useState<string | null>(null);
   const [agora] = useState(() => new Date().toISOString());
   const lista = ordenarPedidos(pedidos);
+  // Datas dos pedidos que ela ainda não cancelou contam no limite de 3 por mês.
+  const jaPedidas = [...new Set(pedidos.filter((p) => p.status !== "cancelado").flatMap((p) => p.datas).filter((d) => d > hoje))];
 
   async function enviar() {
     if (datas.length === 0) return avisar("Marque pelo menos uma data.", "erro");
@@ -117,7 +119,7 @@ export default function PedirDatas({
           </div>
         ) : (
           <>
-            <EscolherDatasInteresse hoje={hoje} valor={datas} onChange={setDatas} mesesAFrente={MESES_PEDIDO_PORTAL} />
+            <EscolherDatasInteresse hoje={hoje} valor={datas} onChange={setDatas} mesesAFrente={MESES_PEDIDO_PORTAL} jaPedidas={jaPedidas} />
             <label className="block">
               <span className="text-xs font-semibold text-neutral-600">Observação (opcional)</span>
               <textarea

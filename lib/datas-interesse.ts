@@ -6,6 +6,29 @@
 // A Edge Function cadastro-cliente repete a validação e o texto (DATAS_INTERESSE_MAX, textoDatasInteresse).
 
 export const DATAS_INTERESSE_MAX = 6;
+/** Limite de datas de interesse por cliente no mesmo mês (decisão do dono, 09/12/2026). */
+export const MAX_DATAS_POR_MES = 3;
+
+/**
+ * Quantas datas a cliente já tem no mês de `iso` (as marcadas agora mais as
+ * que já tinha pedido), sem contar a própria `iso`.
+ */
+export function datasNoMes(iso: string, marcadas: string[], jaPedidas: string[] = []): number {
+  const mes = iso.slice(0, 7);
+  return new Set([...marcadas, ...jaPedidas].filter((d) => d !== iso && d.slice(0, 7) === mes)).size;
+}
+
+/** Ainda cabe mais uma data no mês de `iso` (limite de MAX_DATAS_POR_MES). */
+export function cabeNoMes(iso: string, marcadas: string[], jaPedidas: string[] = [], max = MAX_DATAS_POR_MES): boolean {
+  return datasNoMes(iso, marcadas, jaPedidas) < max;
+}
+
+/** Tira as datas que passam do limite do mês (fica com as primeiras de cada mês). */
+export function dentroDoLimitePorMes(datas: string[], jaPedidas: string[] = [], max = MAX_DATAS_POR_MES): string[] {
+  const saida: string[] = [];
+  for (const d of [...new Set(datas)].sort()) if (cabeNoMes(d, saida, jaPedidas, max)) saida.push(d);
+  return saida;
+}
 /** Até quantos meses à frente dá para marcar (o mês atual conta como 0). */
 export const MESES_A_FRENTE = 3;
 

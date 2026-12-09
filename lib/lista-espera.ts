@@ -157,16 +157,6 @@ export function separarPorSituacao(datas: { data: string; atende: boolean }[]): 
   };
 }
 
-/** A partir de quantas datas no mesmo mês a tela avisa o dono (sem bloquear). */
-export const AVISO_DATAS_NO_MES = 3;
-
-/** Meses ("2027-01") em que a cliente fica com mais de AVISO_DATAS_NO_MES datas pedidas. */
-export function mesesComMuitasDatas(datas: string[], limite = AVISO_DATAS_NO_MES): { mes: string; quantas: number }[] {
-  const porMes = new Map<string, number>();
-  for (const d of new Set(datas)) porMes.set(d.slice(0, 7), (porMes.get(d.slice(0, 7)) ?? 0) + 1);
-  return [...porMes.entries()].filter(([, n]) => n > limite).map(([mes, quantas]) => ({ mes, quantas })).sort((a, b) => a.mes.localeCompare(b.mes));
-}
-
 /** Evento que abre o "Anotar interesse em data" (components/AnotarInteresseHost.tsx). */
 export const EVENTO_ANOTAR_INTERESSE = "harmonize:anotar-interesse";
 
