@@ -8,7 +8,7 @@ import { buscarTodas } from "@/lib/buscar-todas";
 import { agendaDoEncaixe } from "@/lib/encaixe";
 import { dataAtendivel, situacaoDaData, type SituacaoData } from "@/lib/pedidos-data";
 import { aplicarPrazos, filaCompleta, ofertasDasAnotacoes, type AnotacaoFila, type Oferta, type PosicaoFila, type ReservaFila } from "@/lib/fila-datas";
-import { avisosDisputa, avisosListaEspera, clienteAvisada, disputasParaAvisar, type Disputa } from "@/lib/lista-espera";
+import { avisosDisputa, avisosListaEspera, avisosOutrasDatas, clienteAvisada, disputasParaAvisar, DIAS_PASSOU, type Disputa } from "@/lib/lista-espera";
 
 export const JANELA_FILA_DIAS = 180;
 
@@ -21,6 +21,8 @@ export type PessoaFila = PosicaoFila & {
   prazoVencido?: boolean;
   /** Pedido anotado pelo "Anotar interesse" e a cliente ainda não foi avisada de que não é reserva. */
   naoAvisada?: boolean;
+  /** Quando o dono ofereceu outras datas no lugar desta (sem vaga). */
+  outrasDatasEm?: string | null;
 };
 
 export interface DataNaFila {
@@ -43,7 +45,7 @@ function primeiro<T>(v: unknown): T | null {
 export async function carregarFilaDatas(
   supabase: SupabaseClient,
   hoje: string
-): Promise<{ datas: DataNaFila[]; equipamentos: { id: string; code: string; name: string }[] }> {
+): Promise<{ datas: DataNaFila[]; passadas: DataNaFila[]; equipamentos: { id: string; code: string; name: string }[] }> {
   const desde = `${somarDias(hoje, -JANELA_FILA_DIAS)}T00:00:00`;
   const [anotacoes, reservasRes] = await Promise.all([
     buscarTodas<AnotacaoFila>((a, b) =>
@@ -79,13 +81,15 @@ export async function carregarFilaDatas(
     for (const d of p.datas) ofertas.push({ client_id: p.client_id, data: d, em: p.respondido_em, tipo: "oferta" });
   }
   const agora = new Date().toISOString();
-  const { filas, sairamPorReserva } = filaCompleta(anotacoes, hoje, (reservasRes.data ?? []) as ReservaFila[]);
+  // Lê também as datas dos últimos DIAS_PASSOU dias (aviso de data que passou sem vaga).
+  const { filas, sairamPorReserva } = filaCompleta(anotacoes, hoje, (reservasRes.data ?? []) as ReservaFila[], somarDias(hoje, -(DIAS_PASSOU + 1)));
   const avisosLista = avisosListaEspera(anotacoes);
   const avisosDisp = avisosDisputa(anotacoes);
+  const avisosOutras = avisosOutrasDatas(anotacoes);
 
   const ids = [...new Set([...filas.values(), ...sairamPorReserva.values()].flat().map((p) => p.clientId))];
   const dias = [...new Set([...filas.keys(), ...sairamPorReserva.keys()])].sort();
-  if (dias.length === 0) return { datas: [], equipamentos: [] };
+  if (dias.length === 0) return { datas: [], passadas: [], equipamentos: [] };
   const ate = dias[dias.length - 1];
   const [cl, ev, bl, eq] = await Promise.all([
     supabase.from("clients").select("id, name, display_name, treatment, whatsapp, city, is_test").in("id", ids),
@@ -122,6 +126,7 @@ export async function carregarFilaDatas(
         ...p,
         cliente: clientes.get(p.clientId)!,
         naoAvisada: PELO_ANOTAR.test(p.texto) && !clienteAvisada({ clientId: p.clientId, data: d, pediuEm: p.pediuEm, ofertaEm: p.ofertaEm }, avisosLista),
+        outrasDatasEm: avisosOutras.get(`${p.clientId}|${d}`) ?? null,
       }));
       const disputa = disputasParaAvisar([{ data: d, atende: dataAtendivel(situacao), fila }], avisosDisp)[0] ?? null;
       return {
@@ -134,5 +139,9 @@ export async function carregarFilaDatas(
       };
     })
     .filter((d) => d.fila.length > 0 || d.sairam.length > 0);
-  return { datas, equipamentos: (eq.data ?? []) as { id: string; code: string; name: string }[] };
+  return {
+    datas: datas.filter((d) => d.data > hoje),
+    passadas: datas.filter((d) => d.data < hoje && d.fila.length > 0),
+    equipamentos: (eq.data ?? []) as { id: string; code: string; name: string }[],
+  };
 }

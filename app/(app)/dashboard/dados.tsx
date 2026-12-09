@@ -35,6 +35,8 @@ import { filtrarAvisosOcultos } from "@/lib/avisos-dashboard";
 import { carregarLembretesFatura } from "@/lib/carregar-lembrete-fatura";
 import { carregarPrazos, type PrazoComCliente } from "@/lib/carregar-prazos";
 import { carregarFilaDatas, type DataNaFila } from "@/lib/carregar-fila-datas";
+import { alertasDaFila, DIAS_CHEGANDO } from "@/lib/lista-espera";
+import { dataAtendivel } from "@/lib/pedidos-data";
 import { textoHoras } from "@/lib/fila-datas";
 import { diaMes, linkImportarFatura, type LembreteFatura } from "@/lib/lembrete-fatura";
 
@@ -472,10 +474,12 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
   }
   // Lista de espera (08/12/2026): pedido anotado sem a cliente avisada e data com outra pessoa querendo.
   let filaDatas: DataNaFila[] = [];
+  let filaPassadas: DataNaFila[] = [];
   try {
-    filaDatas = (await carregarFilaDatas(supabase, todayStr)).datas;
+    ({ datas: filaDatas, passadas: filaPassadas } = await carregarFilaDatas(supabase, todayStr));
   } catch {
     filaDatas = [];
+    filaPassadas = [];
   }
 
   // Taxa de reserva que a cliente disse ter pago pelo portal, esperando o dono conferir.
@@ -899,6 +903,57 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       detalhe: disputas.length === 1 ? `Perguntar a ${nome}, que pediu primeiro, se vai ficar com a data` : "Perguntar a quem pediu primeiro se vai ficar com a data",
       href: "/agenda/fila",
       nivel: disputas.some((x) => x.disputa!.atende) ? "urgente" : "atencao",
+    });
+  }
+  // Etapa 2 da lista de espera (09/12/2026): data pedida que está livre, chegando sem vaga ou que passou sem vaga.
+  const alertasFila = alertasDaFila(
+    filaDatas.map((d) => ({ data: d.data, atende: dataAtendivel(d.situacao), fila: d.fila })),
+    filaPassadas,
+    todayStr,
+    somarDias(todayStr, DIAS_CHEGANDO)
+  );
+  const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  const nomeFila = (c: { display_name: string | null; name: string | null }) => c.display_name || c.name || "Uma cliente";
+  if (alertasFila.liberadas.length > 0) {
+    const n = alertasFila.liberadas.length;
+    const l = alertasFila.liberadas[0];
+    avisos.push({
+      id: "data-liberada",
+      icone: "agenda",
+      texto: n === 1 ? `Dia ${dm(l.data)} está livre: é a vez de ${nomeFila(l.pessoa.cliente)}` : `${n} datas pedidas estão livres`,
+      detalhe: n === 1 ? "Avisar que está livre (24 h para pagar a taxa)" : "Avisar quem é a vez em cada data (24 h para pagar a taxa)",
+      href: "/agenda/fila#avisos-fila",
+      nivel: "urgente",
+    });
+  }
+  if (alertasFila.chegando.length > 0) {
+    const pessoas = alertasFila.chegando.flatMap((d) => d.pessoas);
+    const c = alertasFila.chegando[0];
+    avisos.push({
+      id: "data-chegando-sem-vaga",
+      icone: "agenda",
+      texto:
+        pessoas.length === 1
+          ? `${nomeFila(c.pessoas[0].cliente)} espera o dia ${dm(c.data)}, que continua sem vaga`
+          : `${pessoas.length} pessoas esperando datas que estão chegando sem vaga`,
+      detalhe: "Oferecer outra data antes que ela fique sem atendimento",
+      href: "/agenda/fila#avisos-fila",
+      nivel: "atencao",
+    });
+  }
+  if (alertasFila.passaram.length > 0) {
+    const pessoas = alertasFila.passaram.flatMap((d) => d.pessoas);
+    const p0 = alertasFila.passaram[0];
+    avisos.push({
+      id: "data-passou-sem-vaga",
+      icone: "agenda",
+      texto:
+        pessoas.length === 1
+          ? `O dia ${dm(p0.data)} passou e ${nomeFila(p0.pessoas[0].cliente)} ficou sem vaga`
+          : `${pessoas.length} pessoas ficaram sem a data que pediram`,
+      detalhe: "Oferecer as próximas datas livres",
+      href: "/agenda/fila#avisos-fila",
+      nivel: "atencao",
     });
   }
   if (pedidosAbertos && pedidosAbertos.length > 0) {

@@ -10,6 +10,10 @@ import {
   disputasParaAvisar,
   mensagemOutraInteressada,
   situacaoInteresse,
+  alertasDaFila,
+  anotacaoOutrasDatas,
+  avisosOutrasDatas,
+  mensagemOutrasDatas,
 } from "./lista-espera";
 import { contaComoPedido, filaCompleta, ofertasDasAnotacoes } from "./fila-datas";
 import { datasCitadas, falaDeDesistencia } from "./interesse-anotacoes";
@@ -87,5 +91,54 @@ describe("lista de espera", () => {
     const m = mensagemListaEspera({ saudacao: "Oi!", ocupadas: [], livres: [], comFila: ["2027-01-15"] });
     expect(m).toContain("O dia 15/01 (sexta) já foi pedido por outra pessoa antes de você, então você entrou na *lista de espera*");
     expect(m.endsWith("Qualquer dúvida, é só me chamar.")).toBe(true);
+  });
+});
+
+describe("etapa 2: data livre, chegando e passou sem vaga", () => {
+  it("a anotação de outras datas não vira pedido nem desistência", () => {
+    const t = anotacaoOutrasDatas("2027-01-15");
+    expect(t).toBe("Ofereci outras datas no lugar do dia 15-01-2027 (sem vaga).");
+    expect(datasCitadas(t, "2026-12-09")).toEqual([]);
+    expect(falaDeDesistencia(t)).toBe(false);
+    expect(ofertasDasAnotacoes([a("ana", t, "2026-12-09T12:00:00Z")])).toEqual([]);
+    const m = avisosOutrasDatas([a("ana", t, "2026-12-09T12:00:00Z"), a("ana", t, "2026-12-10T12:00:00Z")]);
+    expect(m.get("ana|2027-01-15")).toBe("2026-12-10T12:00:00Z");
+  });
+
+  it("filaCompleta com desde lê as datas que já passaram", () => {
+    const t = anotacaoInteresse(["2026-12-05"]);
+    const an = [a("ana", t, "2026-11-20T12:00:00Z")];
+    expect(filaCompleta(an, "2026-12-09").filas.size).toBe(0);
+    expect([...filaCompleta(an, "2026-12-09", [], "2026-11-24").filas.keys()]).toEqual(["2026-12-05"]);
+  });
+
+  it("separa data livre sem aviso, chegando sem vaga e passou sem vaga", () => {
+    const p = (clientId: string, extra: Record<string, unknown> = {}) => ({ clientId, pediuEm: "2026-12-01T12:00:00Z", ...extra });
+    const r = alertasDaFila(
+      [
+        { data: "2026-12-12", atende: true, fila: [p("ana")] },
+        { data: "2026-12-13", atende: true, fila: [p("bia", { ofertaEm: "2026-12-08T10:00:00Z" })] },
+        { data: "2026-12-14", atende: true, fila: [p("caio", { ofertaEm: "2026-12-02T10:00:00Z", prazoVencido: true }), p("dani")] },
+        { data: "2026-12-15", atende: false, fila: [p("edu"), p("fia", { outrasDatasEm: "2026-12-05T10:00:00Z" }), p("gil", { naoAvisada: true })] },
+        { data: "2026-12-30", atende: false, fila: [p("hugo")] },
+      ],
+      [{ data: "2026-12-05", fila: [p("ivo"), p("jo", { outrasDatasEm: "2026-12-06T10:00:00Z" })] }],
+      "2026-12-09",
+      "2026-12-16"
+    );
+    expect(r.liberadas.map((l) => `${l.data}:${l.pessoa.clientId}`)).toEqual(["2026-12-12:ana", "2026-12-14:dani"]);
+    expect(r.chegando).toEqual([{ data: "2026-12-15", pessoas: [p("edu")] }]);
+    expect(r.passaram).toEqual([{ data: "2026-12-05", pessoas: [p("ivo")] }]);
+  });
+
+  it("outras datas oferecidas antes de um pedido novo não contam", () => {
+    const r = alertasDaFila([], [{ data: "2026-12-05", fila: [{ clientId: "ana", pediuEm: "2026-12-03T12:00:00Z", outrasDatasEm: "2026-12-02T12:00:00Z" }] }], "2026-12-09", "2026-12-16");
+    expect(r.passaram).toHaveLength(1);
+  });
+
+  it("mensagem de outras datas fala da espera ou de que passou", () => {
+    expect(mensagemOutrasDatas({ saudacao: "Olá, Ana!", data: "2027-01-15", passou: false })).toContain("continua sem vaga");
+    expect(mensagemOutrasDatas({ saudacao: "Olá, Ana!", data: "2027-01-15", passou: true })).toContain("acabou não abrindo vaga");
+    expect(mensagemOutrasDatas({ saudacao: "Olá, Ana!", data: "2027-01-15", passou: true })).not.toContain("—");
   });
 });

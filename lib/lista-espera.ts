@@ -248,3 +248,89 @@ export function disputasParaAvisar(
   }
   return saida;
 }
+
+// ------------------------------------------------------------
+// Etapa 2 (09/12/2026, pedido do dono): o app cobra o dono quando
+// (1) uma data pedida está livre e a vez ainda não foi avisada,
+// (2) a data pedida está chegando (7 dias) e continua sem vaga e
+// (3) a data pedida passou sem vaga (últimos 14 dias).
+// Em (2) e (3) a mensagem oferece outras datas; tocar grava a anotação
+// "Ofereci outras datas no lugar do dia dd-mm-aaaa" (data com traço, para
+// não virar pedido), que tira o aviso daquela pessoa.
+// ------------------------------------------------------------
+
+export const DIAS_CHEGANDO = 7;
+export const DIAS_PASSOU = 14;
+
+const OUTRAS_DATAS = /^\s*ofereci outras datas/i;
+
+export function anotacaoOutrasDatas(data: string): string {
+  return `Ofereci outras datas no lugar do dia ${data.slice(8, 10)}-${data.slice(5, 7)}-${data.slice(0, 4)} (sem vaga).`;
+}
+
+/** Cliente e data → quando o dono ofereceu outras datas no lugar dela. */
+export function avisosOutrasDatas(anotacoes: Pick<AnotacaoFila, "client_id" | "texto" | "created_at">[]): Map<string, string> {
+  const mapa = new Map<string, string>();
+  for (const a of anotacoes) {
+    if (!OUTRAS_DATAS.test(a.texto)) continue;
+    const m = a.texto.match(/(\d{2})-(\d{2})-(\d{4})/);
+    if (!m) continue;
+    const k = `${a.client_id}|${m[3]}-${m[2]}-${m[1]}`;
+    if (!mapa.has(k) || new Date(mapa.get(k)!).getTime() < new Date(a.created_at).getTime()) mapa.set(k, a.created_at);
+  }
+  return mapa;
+}
+
+/** Mensagem que oferece outras datas: a pedida está chegando sem vaga ou já passou. */
+export function mensagemOutrasDatas(p: { saudacao: string; data: string; passou: boolean }): string {
+  const dia = dmComDia(p.data);
+  if (p.passou)
+    return [
+      p.saudacao,
+      `O dia ${dia}, que você tinha pedido, acabou não abrindo vaga. Sinto muito!`,
+      "Quer que eu te mande as próximas datas livres? Assim já garantimos a sua.",
+    ].join("\n\n");
+  return [
+    p.saudacao,
+    `Sobre o dia ${dia}, que você pediu: ele continua sem vaga, e você segue na lista de espera. Se abrir, aviso você.`,
+    "Para não ficar sem atendimento, quer que eu te mande outras datas livres?",
+  ].join("\n\n");
+}
+
+type PessoaAlerta = { clientId: string; pediuEm: string; ofertaEm?: string | null; prazoVencido?: boolean; naoAvisada?: boolean; outrasDatasEm?: string | null };
+
+export interface AlertasFila<P> {
+  /** Data livre e a vez (primeira no prazo) ainda não foi avisada. */
+  liberadas: { data: string; pessoa: P }[];
+  /** Data em até 7 dias, sem vaga, com gente esperando que ainda não recebeu outras datas. */
+  chegando: { data: string; pessoas: P[] }[];
+  /** Data que passou sem vaga (últimos 14 dias), com gente que ainda não recebeu outras datas. */
+  passaram: { data: string; pessoas: P[] }[];
+}
+
+/** Os três avisos da fila. `futuras` são as datas depois de hoje; `passadas`, as de antes. */
+export function alertasDaFila<P extends PessoaAlerta>(
+  futuras: { data: string; atende: boolean; fila: P[] }[],
+  passadas: { data: string; fila: P[] }[],
+  hoje: string,
+  limiteChegando: string
+): AlertasFila<P> {
+  const semOutras = (p: P) => !p.outrasDatasEm || p.outrasDatasEm < p.pediuEm;
+  const liberadas: AlertasFila<P>["liberadas"] = [];
+  const chegando: AlertasFila<P>["chegando"] = [];
+  for (const d of futuras) {
+    if (d.data <= hoje) continue;
+    if (d.atende) {
+      const vez = d.fila.find((p) => !p.prazoVencido);
+      if (vez && !vez.ofertaEm && !vez.naoAvisada) liberadas.push({ data: d.data, pessoa: vez });
+    } else if (d.data <= limiteChegando) {
+      const pessoas = d.fila.filter((p) => !p.naoAvisada && semOutras(p));
+      if (pessoas.length) chegando.push({ data: d.data, pessoas });
+    }
+  }
+  const passaram = passadas
+    .filter((d) => d.data < hoje)
+    .map((d) => ({ data: d.data, pessoas: d.fila.filter(semOutras) }))
+    .filter((d) => d.pessoas.length > 0);
+  return { liberadas, chegando, passaram };
+}
