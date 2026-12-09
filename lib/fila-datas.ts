@@ -61,9 +61,10 @@ export interface FilaCompleta {
  * outra vez depois, volta para o fim. Marcar uma reserva (pedido do dono,
  * 06/12/2026) tira a pessoa de todas as filas: ela já escolheu a data. A
  * anotação "Manter na fila de espera: dd/mm/aaaa" põe de volta na posição de
- * antes; outro pedido depois da reserva entra no fim.
+ * antes; outro pedido depois da reserva entra no fim. Com `desde` antes de
+ * hoje, entram também as datas entre `desde` e hoje.
  */
-export function filaCompleta(anotacoes: AnotacaoFila[], hoje: string, reservas: ReservaFila[] = []): FilaCompleta {
+export function filaCompleta(anotacoes: AnotacaoFila[], hoje: string, reservas: ReservaFila[] = [], desde: string = hoje): FilaCompleta {
   const filas = new Map<string, Map<string, PosicaoFila>>();
   const saiu = new Map<string, Map<string, PosicaoFila>>(); // data → cliente → posição de antes
   type Evento = { em: string; reserva?: ReservaFila; anotacao?: AnotacaoFila };
@@ -90,7 +91,8 @@ export function filaCompleta(anotacoes: AnotacaoFila[], hoje: string, reservas: 
       continue;
     }
     const a = ev.anotacao!;
-    const datas = datasCitadas(a.texto, a.created_at.slice(0, 10)).filter((d) => d > hoje);
+    // `desde` (padrão hoje) permite ler também as datas que já passaram (aviso de data que passou sem vaga).
+    const datas = datasCitadas(a.texto, a.created_at.slice(0, 10)).filter((d) => d > desde);
     if (datas.length === 0) continue;
     if (falaDeDesistencia(a.texto)) {
       for (const d of datas) {

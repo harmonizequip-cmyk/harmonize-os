@@ -6,7 +6,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlarmClock, AlertTriangle, CalendarHeart, CalendarPlus, Clock3, MessageCircle, RotateCcw, Star, Users } from "lucide-react";
+import { AlarmClock, AlertTriangle, BellRing, CalendarHeart, CalendarPlus, CalendarSearch, Clock3, MessageCircle, RotateCcw, Star, Users } from "lucide-react";
+import MelhoresDatasModal from "@/components/MelhoresDatasModal";
 import { createClient } from "@/lib/supabase/client";
 import { avisar } from "@/components/Dialogos";
 import { useSomenteLeitura } from "@/components/SomenteLeitura";
@@ -14,7 +15,8 @@ import { LinkCliente } from "@/components/Atalhos";
 import MenuAtalhosCliente from "@/components/MenuAtalhosCliente";
 import AcoesPrazo from "@/components/AcoesPrazo";
 import type { ClienteFila, DataNaFila, PessoaFila } from "@/lib/carregar-fila-datas";
-import { abrirAnotarInteresse, anotacaoAvisoListaEspera, anotacaoDisputa, mensagemListaEspera, mensagemOutraInteressada } from "@/lib/lista-espera";
+import { abrirAnotarInteresse, alertasDaFila, anotacaoAvisoListaEspera, anotacaoDisputa, anotacaoOutrasDatas, DIAS_CHEGANDO, mensagemListaEspera, mensagemOutraInteressada, mensagemOutrasDatas } from "@/lib/lista-espera";
+import { somarDias } from "@/lib/period";
 import type { PrazoComCliente } from "@/lib/carregar-prazos";
 import { textoHoras } from "@/lib/fila-datas";
 import ReservarHiproModal from "../ReservarHiproModal";
@@ -47,11 +49,14 @@ function nomeDe(c: Cli) {
 
 export default function FilaDatasClient({
   datas,
+  passadas = [],
   equipamentos,
   erro,
+  hoje,
   prazos = [],
   taxa = null,
 }: {
+  passadas?: DataNaFila[];
   taxa?: number | null;
   prazos?: PrazoComCliente[];
   datas: DataNaFila[];
@@ -63,6 +68,7 @@ export default function FilaDatasClient({
   const somenteLeitura = useSomenteLeitura();
   const [reservar, setReservar] = useState<{ data: string; cliente: Cli; hipro: string | null } | null>(null);
   const [voltando, setVoltando] = useState<string | null>(null);
+  const [melhores, setMelhores] = useState<Cli | null>(null);
 
   async function porDeVolta(p: Pessoa, data: string) {
     setVoltando(`${p.clientId}|${data}`);
@@ -142,13 +148,118 @@ export default function FilaDatasClient({
     </section>
   );
 
+  const alertas = alertasDaFila(
+    datas.map((d) => ({ data: d.data, atende: dataAtendivel(d.situacao), fila: d.fila })),
+    passadas,
+    hoje,
+    somarDias(hoje, DIAS_CHEGANDO)
+  );
+  const totalAlertas = alertas.liberadas.length + alertas.chegando.length + alertas.passaram.length;
+
+  const linhaOutras = (p: Pessoa, data: string, passou: boolean) => {
+    const link = buildWhatsAppLink(p.cliente.whatsapp, mensagemOutrasDatas({ saudacao: saud(p.cliente), data, passou }));
+    return (
+      <div key={`${p.clientId}|${data}`} className="rounded-xl bg-white p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-neutral-900">
+              <LinkCliente id={p.clientId}>{nomeDe(p.cliente)}</LinkCliente>
+            </p>
+            <p className="text-xs capitalize text-neutral-600">
+              {rotuloDataCurta(data)} · {passou ? "passou sem vaga" : "continua sem vaga"}
+            </p>
+          </div>
+          <MenuAtalhosCliente clienteId={p.clientId} nome={nomeDe(p.cliente)} whatsapp={p.cliente.whatsapp} className="-mr-2 flex-shrink-0" />
+        </div>
+        {!somenteLeitura && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setMelhores(p.cliente)}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 py-2 text-xs font-semibold text-neutral-700"
+            >
+              <CalendarSearch size={14} /> Melhores datas
+            </button>
+            {link ? (
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => anotar(p.clientId, [anotacaoOutrasDatas(data)])}
+                data-conversa-cliente={p.clientId}
+                data-conversa-nome={nomeDe(p.cliente)}
+                data-conversa-origem="agenda"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-neutral-900 py-2 text-xs font-semibold text-white"
+              >
+                <MessageCircle size={14} /> Oferecer outras datas
+              </a>
+            ) : (
+              <button type="button" onClick={() => anotar(p.clientId, [anotacaoOutrasDatas(data)])} className="flex-1 rounded-lg border border-neutral-300 py-2 text-xs font-semibold text-neutral-700">
+                Sem WhatsApp: já ofereci por outro meio
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const blocoAlertas = totalAlertas > 0 && (
+    <section id="avisos-fila" className="scroll-mt-4 space-y-2 rounded-2xl border border-brand-teal/40 bg-teal-50/60 p-4">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-neutral-900">
+        <BellRing size={16} /> O que fazer agora ({totalAlertas})
+      </h2>
+      {alertas.liberadas.map(({ data, pessoa: p }) => {
+        const link = buildWhatsAppLink(p.cliente.whatsapp, mensagemDataNaFila(saud(p.cliente), data, undefined, taxa));
+        return (
+          <div key={`lib|${data}`} className="rounded-xl bg-white p-3">
+            <p className="text-sm font-semibold text-emerald-800">Dia {data.slice(8, 10)}/{data.slice(5, 7)} está livre</p>
+            <p className="text-xs text-neutral-600">
+              É a vez de <LinkCliente id={p.clientId}>{nomeDe(p.cliente)}</LinkCliente>, que pediu em {quando(p.pediuEm)}. Avise e ela tem {PRAZO_HORAS} horas para pagar a taxa.
+            </p>
+            {!somenteLeitura && (
+              link ? (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => registrarOferta(p, data)}
+                  data-conversa-cliente={p.clientId}
+                  data-conversa-nome={nomeDe(p.cliente)}
+                  data-conversa-origem="agenda"
+                  className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-teal py-2 text-xs font-semibold text-white"
+                >
+                  <MessageCircle size={14} /> Avisar que está livre ({PRAZO_HORAS} h)
+                </a>
+              ) : (
+                <button type="button" onClick={() => registrarOferta(p, data)} className="mt-2 w-full rounded-lg border border-neutral-300 py-2 text-xs font-semibold text-neutral-700">
+                  Sem WhatsApp: já avisei por outro meio
+                </button>
+              )
+            )}
+          </div>
+        );
+      })}
+      {alertas.chegando.length > 0 && (
+        <p className="pt-1 text-xs font-semibold text-amber-900">Data chegando e continua sem vaga: ofereça outra antes que ela fique sem atendimento</p>
+      )}
+      {alertas.chegando.flatMap((d) => d.pessoas.map((p) => linhaOutras(p, d.data, false)))}
+      {alertas.passaram.length > 0 && <p className="pt-1 text-xs font-semibold text-rose-800">Data que passou sem vaga: ofereça as próximas</p>}
+      {alertas.passaram.flatMap((d) => d.pessoas.map((p) => linhaOutras(p, d.data, true)))}
+    </section>
+  );
+
+  const modalMelhores = melhores && <MelhoresDatasModal clienteId={melhores.id} nome={nomeDe(melhores)} onClose={() => setMelhores(null)} />;
+
   if (datas.length === 0)
     return (
       <div className="space-y-3">
         {!somenteLeitura && botaoAnotar}
+        {blocoAlertas}
+        {modalMelhores}
         {prazos.length > 0 ? (
           blocoPrazos
-        ) : (
+        ) : totalAlertas > 0 ? null : (
           <p className="cartao p-6 text-center text-sm text-neutral-500">
             Ninguém pediu data ainda. Entram aqui os interesses anotados, os pedidos do portal e as datas do formulário.
           </p>
@@ -159,6 +270,8 @@ export default function FilaDatasClient({
   return (
     <div className="space-y-3">
       {!somenteLeitura && botaoAnotar}
+      {blocoAlertas}
+      {modalMelhores}
       {blocoPrazos}
       {datas.map((d) => {
         const atende = dataAtendivel(d.situacao);

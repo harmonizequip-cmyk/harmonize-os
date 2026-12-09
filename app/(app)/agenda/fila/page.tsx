@@ -17,12 +17,13 @@ export default async function FilaDatasPage() {
   const supabase = createClient();
   let erro: string | null = null;
   let datas: DataNaFila[] = [];
+  let passadas: DataNaFila[] = [];
   let equipamentos: { id: string; code: string; name: string }[] = [];
   let prazos: PrazoComCliente[] = [];
   let taxa: number | null = null;
 
   try {
-    ({ datas, equipamentos } = await carregarFilaDatas(supabase, hoje));
+    ({ datas, passadas, equipamentos } = await carregarFilaDatas(supabase, hoje));
     prazos = await carregarPrazos(supabase, hoje);
     const tx = await supabase.rpc("valor_taxa_atual");
     if (!tx.error && Number(tx.data) > 0) taxa = Number(tx.data);
@@ -47,7 +48,7 @@ export default async function FilaDatasPage() {
           ...(disputadas > 0 ? [{ texto: `${disputadas} com mais de uma pessoa`, icone: ListOrdered }] : []),
         ]}
       />
-      <FilaDatasClient taxa={taxa} prazos={prazos} datas={datas} equipamentos={equipamentos} erro={erro} hoje={hoje} />
+      <FilaDatasClient passadas={passadas} taxa={taxa} prazos={prazos} datas={datas} equipamentos={equipamentos} erro={erro} hoje={hoje} />
     </div>
   );
 }
