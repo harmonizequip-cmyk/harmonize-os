@@ -120,7 +120,7 @@ export function mensagemListaEspera(p: {
       `${um ? "O dia" : "Os dias"} ${juntar(livres.map(dmComDia))} ${um ? "está livre" : "estão livres"} agora e ${um ? "fica separado" : "ficam separados"} para você por ${PRAZO_HORAS} horas (até ${textoDataHora(fimDoPrazo(agora))}).`
     );
   }
-  partes.push(`⚠️ Atenção: isso ainda *NÃO é uma reserva*. ${fraseConcluirReserva(p.taxa)} A data só fica garantida depois do pagamento.`);
+  partes.push(`⚠\uFE0F Atenção: isso ainda *NÃO é uma reserva*. ${fraseConcluirReserva(p.taxa)} A data só fica garantida depois do pagamento.`);
   partes.push(livres.length > 0 ? "Quer que eu já reserve?" : "Qualquer dúvida, é só me chamar.");
   return partes.join("\n\n");
 }

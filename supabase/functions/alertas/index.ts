@@ -15,6 +15,7 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { dataBr, linkWhatsApp, mensagemCobranca, mensagemTaxa, reais } from "./mensagens.ts";
+import { alertasDaFilaPelosDados, avisosCelularDaFila, type DadosFilaAlerta } from "./fila-alertas.ts";
 
 const VAPID_PUBLIC = "BHKPTBT935k49O-6dnrhtF9lwBDNnKU5k45Jl20NiHFa5oxrJESXamLGBIQI6oWH3mjr8Ah2uekyQXUg2-d3UNA";
 const SITE = "https://harmonize-os.vercel.app";
@@ -520,6 +521,79 @@ async function avisosDoDia(hoje: string): Promise<Aviso[]> {
   return avisos.slice(0, MAX_AVISOS_EXTRAS);
 }
 
+// Fila de datas (lista de espera): data pedida que ficou livre, data chegando
+// sem vaga e data que passou sem vaga. Mesma conta da tela /agenda/fila e do
+// Dashboard (fila-alertas.ts é cópia de lib/fila-alertas.ts). Até 3 avisos, um
+// por tipo, no resumo das 7h30, todo dia enquanto houver o que fazer. Qualquer
+// erro de leitura: não avisa nada da fila (o resto do resumo sai igual).
+const JANELA_FILA_DIAS = 180;
+
+async function avisosDaFila(hoje: string): Promise<Aviso[]> {
+  try {
+    const desde = `${somarDias(hoje, -JANELA_FILA_DIAS)}T00:00:00`;
+    const anotacoes: DadosFilaAlerta["anotacoes"] = [];
+    for (let de = 0; de < 20000; de += 1000) {
+      const { data, error } = await admin
+        .from("cliente_anotacoes")
+        .select("client_id, texto, created_at, origem")
+        .not("origem", "in", "(campanha,indicacao)")
+        .gte("created_at", desde)
+        .order("created_at")
+        .order("id")
+        .range(de, de + 999);
+      if (error) throw error;
+      anotacoes.push(...((data ?? []) as DadosFilaAlerta["anotacoes"]));
+      if ((data ?? []).length < 1000) break;
+    }
+    if (!anotacoes.length) return [];
+    const [reservas, pedidos, clientes, eventos, bloqueios] = await Promise.all([
+      admin
+        .from("calendar_events")
+        .select("client_id, created_at, date_start, date_end")
+        .in("event_type", ["hipro_1", "hipro_2"])
+        .neq("status", "cancelada")
+        .eq("is_test", false)
+        .not("client_id", "is", null)
+        .gte("created_at", desde)
+        .limit(3000),
+      admin
+        .from("pedidos_data")
+        .select("client_id, datas, respondido_em")
+        .eq("status", "respondido")
+        .eq("resposta", "disponivel")
+        .gte("respondido_em", desde),
+      admin.from("clients").select("id, name, display_name, is_test").in("id", [...new Set(anotacoes.map((a) => a.client_id))]),
+      admin
+        .from("calendar_events")
+        .select("date_start, date_end, event_type")
+        .in("event_type", ["hipro_1", "hipro_2"])
+        .neq("status", "cancelada")
+        .eq("is_test", false)
+        .gte("date_start", somarDias(hoje, -62)),
+      admin.from("bloqueios_equipamento").select("data_inicio, data_fim").gte("data_fim", hoje),
+    ]);
+    const falha = reservas.error ?? clientes.error ?? eventos.error ?? bloqueios.error;
+    if (falha) throw falha;
+    const alertas = alertasDaFilaPelosDados(
+      {
+        anotacoes,
+        reservas: (reservas.data ?? []) as DadosFilaAlerta["reservas"],
+        // Sem o SQL dos pedidos de data, segue sem eles (como a tela).
+        pedidosLivres: (pedidos.error ? [] : pedidos.data ?? []) as DadosFilaAlerta["pedidosLivres"],
+        clientes: (clientes.data ?? []) as DadosFilaAlerta["clientes"],
+        eventos: (eventos.data ?? []) as DadosFilaAlerta["eventos"],
+        bloqueios: (bloqueios.data ?? []) as DadosFilaAlerta["bloqueios"],
+      },
+      hoje,
+      new Date().toISOString()
+    );
+    return avisosCelularDaFila(alertas, hoje).map((a) => ({ ...a, actions: [{ action: "fila", title: "Abrir a fila", url: a.url }] }));
+  } catch (e) {
+    console.error("fila", (e as Error)?.message ?? e);
+    return [];
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "Use POST." }, 405);
@@ -559,6 +633,7 @@ Deno.serve(async (req) => {
     avisos = [
       await montarResumo(hoje),
       ...(await avisosDoDia(hoje)),
+      ...(await avisosDaFila(hoje)),
       ...(livres ? [livres] : []),
       ...(agendaMes ? [agendaMes] : []),
     ];
