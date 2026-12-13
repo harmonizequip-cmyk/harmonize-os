@@ -15,6 +15,8 @@ import DespesasDaReserva from "@/components/DespesasDaReserva";
 import Comprovantes from "@/components/Comprovantes";
 import ReceberPagamentoBotao from "@/components/ReceberPagamentoBotao";
 import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
+import { avisarReservaConfirmada } from "@/components/ReservaConfirmadaHost";
+import { ehReservaConfirmada } from "@/lib/reserva-confirmada";
 import GerarContratoModal, { type OrigemContrato } from "@/components/GerarContratoModal";
 import ArteDivulgacaoModal from "@/components/ArteDivulgacaoModal";
 import CuidadosHiproDia from "@/components/equipamentos/CuidadosHiproDia";
@@ -46,6 +48,7 @@ interface EventToEdit {
   notes?: string | null;
   clients?: { name: string; whatsapp?: string | null } | null;
   taxa_status?: string | null;
+  confirmed?: boolean | null;
   is_mentoria?: boolean;
   contagem_inicial?: number | null;
   contagem_inicial_em?: string | null;
@@ -740,6 +743,14 @@ export default function EditarEventoModal({
                   <TaxaRecebidaBotao eventId={event.id} onDone={onSaved} />
                 </div>
               )}
+              {event.client_id && ehReservaConfirmada(event) && (
+                <button
+                  onClick={() => avisarReservaConfirmada({ eventoId: event.id })}
+                  className="mb-3 w-full rounded-xl border border-brand-teal py-2.5 text-sm font-medium text-brand-teal"
+                >
+                  Imagem "Reserva confirmada" para a cliente
+                </button>
+              )}
               <div className="flex gap-2">
                 <button
                   onClick={onClose}
@@ -1125,6 +1136,15 @@ export default function EditarEventoModal({
 
           {event.status !== "cancelada" && (
             <TrocarHiproBotao eventId={event.id} eventType={event.event_type} dateStart={event.date_start} dateEnd={event.date_end} onTrocado={onSaved} className="mb-4" />
+          )}
+
+          {event.client_id && ehReservaConfirmada(event) && (event.date_end ?? event.date_start) >= hojeLocal() && (
+            <button
+              onClick={() => avisarReservaConfirmada({ eventoId: event.id })}
+              className="mb-4 w-full rounded-xl border border-brand-teal py-2.5 text-sm font-medium text-brand-teal"
+            >
+              Imagem "Reserva confirmada" para a cliente
+            </button>
           )}
 
           {event.status !== "cancelada" && (
