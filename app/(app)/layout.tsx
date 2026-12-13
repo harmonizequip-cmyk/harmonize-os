@@ -11,6 +11,7 @@ import RegistrarServiceWorker from "@/components/RegistrarServiceWorker";
 import AvisosDesligadosFaixa from "@/components/AvisosDesligadosFaixa";
 import GuardarAgendaOffline from "@/components/GuardarAgendaOffline";
 import ReciboHost from "@/components/ReciboHost";
+import ReservaConfirmadaHost from "@/components/ReservaConfirmadaHost";
 import LembreteImportarFatura from "@/components/LembreteImportarFatura";
 import LembreteIndicacaoNova from "@/components/LembreteIndicacaoNova";
 import AvisosAoAbrir from "@/components/AvisosAoAbrir";
@@ -80,6 +81,8 @@ export default async function AppLayout({
       <EspacoTema />
       <GuardarAgendaOffline />
       {!somenteLeitura && <ReciboHost />}
+      {/* Imagem "RESERVA CONFIRMADA" quando a taxa é paga ou isentada (pedido do dono, 13/12/2026). */}
+      {!somenteLeitura && <ReservaConfirmadaHost />}
       {/* Avisos do "Precisa de você" em cartões ao abrir o app (pedido do dono, 03/12/2026). */}
       {!somenteLeitura && <AvisosAoAbrir />}
       {/* Perguntas depois da conversa no WhatsApp (pedido do dono, 03/12/2026). */}

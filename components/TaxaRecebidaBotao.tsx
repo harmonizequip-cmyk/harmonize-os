@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { formatCurrency } from "@/lib/format";
 import { hojeLocal } from "@/lib/period";
-import { avisar, confirmar as confirmarDialogo } from "@/components/Dialogos";
+import { confirmar as confirmarDialogo } from "@/components/Dialogos";
+import { avisarReservaConfirmada } from "@/components/ReservaConfirmadaHost";
 
 const FORMAS = [
   { value: "pix", label: "PIX" },
@@ -64,6 +65,8 @@ export default function TaxaRecebidaBotao({
       return;
     }
     setAberto(false);
+    // Taxa paga confirma a reserva: oferece a imagem "RESERVA CONFIRMADA".
+    avisarReservaConfirmada({ eventoId: eventId, depoisDaTaxa: "paga" });
     if (onDone) onDone();
     else router.refresh();
   }
@@ -89,7 +92,7 @@ export default function TaxaRecebidaBotao({
       setErro(error.message || "Não foi possível isentar a taxa.");
       return;
     }
-    avisar("Taxa isentada.");
+    avisarReservaConfirmada({ eventoId: eventId, depoisDaTaxa: "isenta" });
     if (onDone) onDone();
     else router.refresh();
   }
