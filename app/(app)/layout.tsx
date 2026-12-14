@@ -7,6 +7,7 @@ import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/BottomNav";
 import MobileHeader from "@/components/MobileHeader";
 import QuickActionsButton from "@/components/QuickActionsButton";
+import BotoesFlutuantesIA from "@/components/BotoesFlutuantesIA";
 import RegistrarServiceWorker from "@/components/RegistrarServiceWorker";
 import AvisosDesligadosFaixa from "@/components/AvisosDesligadosFaixa";
 import GuardarAgendaOffline from "@/components/GuardarAgendaOffline";
@@ -122,6 +123,8 @@ export default async function AppLayout({
         </div>
       </main>
       <BottomNav permissions={permissions} isAdmin={isAdmin} permissionsLoaded={permissionsLoaded} />
+      {/* Assistente e Cérebro flutuantes, acima do "+" (pedido do dono, 14/12/2026). */}
+      {!somenteLeitura && <BotoesFlutuantesIA podeVer={isAdmin || !!permissions.dashboard} podePessoal={temPessoal} />}
       {!somenteLeitura && (
         <QuickActionsButton
           permissions={permissions}

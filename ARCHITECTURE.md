@@ -495,6 +495,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `ConversaWhatsappFicha.tsx`: Ficha da cliente: atalho "Conversa no WhatsApp" para a conversa dela em `/conversas/<id>` (última mensagem, não lidas). Só aparece quando há conversa ligada a ela.
 - `ConversasFicha.tsx`: Cartão "Conversas" da ficha: registros de `conversas_registro` da cliente, "Registrar conversa" e apagar (`excluir_registro_conversa`).
 - `PrevisaoCaixaCard.tsx`: Previsão de caixa dos próximos 30 ou 60 dias (conta em lib/previsao.ts). Valores das reservas são estimativas: a locação só tem valor quando é finalizada com os disparos.
+- `BotoesFlutuantesIA.tsx`: Assistente e Cérebro em botões redondos flutuantes acima do "+", em toda tela (no Pessoal só o Assistente do Pessoal; somem no Assistente e o do Cérebro some no Cérebro). Pedido do dono, 14/12/2026.
 - `QuickActionsButton.tsx`: Os modais do "+" só carregam quando abrem: o botão está em todas as telas, e importá-los direto mandava umas 5 mil linhas (a calculadora sozinha tem 2 mil) para cada página.
 - `ReceberPagamentoBotao.tsx`: Botão de receber saldo de uma locação (`ReceberPagamentoBotao`): quitação, abatimento, crédito em R$ e permuta. Usa `rentals`, `categories`, `creditos_saldo` e as RPCs `registrar_pagamento_locacao`, `usar_credito_valor` e `registrar_permuta`.
 - `ReceberPagamentoModal.tsx`: Janela do "+" Receber pagamento (`ReceberPagamentoModal`): abas Aluguel e Taxa de reserva, com comprovante compartilhado. Lê `rentals`, `rentals_situacao_pagamento` e `calendar_events`.

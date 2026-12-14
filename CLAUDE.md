@@ -254,6 +254,10 @@ Somas de dinheiro leem de `rentals_contabilizaveis` e `transactions_contabilizav
 - Quem adquiriu (decisão do dono, 26/10/2026): contado à mão, sem leitura automática da agenda. Ao agendar (Reservar HIPRO e Nova locação/Finalizar), `components/VinculoCampanha.tsx` mostra "Veio de campanha?" com as campanhas que a pessoa recebeu e em que ainda não consta como "agendou"; escolher uma chama `registrar_envio_campanha(..., 'agendou')` (conta em "Agendaram" e vira anotação). A aba Resultado também marca "Agendou" na mão.
 - A arte (Storage) não entra no backup, como os comprovantes.
 
+## Assistente e Cérebro flutuantes (14/12/2026, pedido do dono; sem migration)
+
+- `components/BotoesFlutuantesIA.tsx` (no layout de `(app)`, fora da visualização): dois botões redondos empilhados acima do "+" no canto de baixo de toda tela, Assistente (✨, `/assistente`) e, acima dele, Cérebro (`/insights`), para quem tem `dashboard`. No Pessoal só o Assistente do Pessoal, no lugar do "+". Somem no próprio Assistente (os dois, para não cobrir o campo da pergunta) e o do Cérebro some no Cérebro. Mexeu na posição do "+" (`QuickActionsButton`), ajustar a pilha junto.
+
 ## Diálogos e avisos
 
 - Não usar `confirm`/`alert`/`prompt` do navegador: usar `confirmar`, `avisar` e `pedirTexto` de `components/Dialogos.tsx` (montado em `app/layout.tsx`). `perigo: true` e rótulo próprio ("Apagar") quando apaga ou cancela.
