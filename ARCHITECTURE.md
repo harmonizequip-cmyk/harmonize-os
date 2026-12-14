@@ -384,6 +384,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 
 - `lib/desconto-locacao.ts` (`descontoMaximo`, `lerDesconto`, `linhaDoDesconto`, `notasComDesconto`; testes em `lib/desconto-locacao.test.ts`): desconto em locação já finalizada com saldo; máximo = o que falta sem o valor ficar abaixo do recebido. Usado por `components/DarDescontoLocacao.tsx`, que grava por `update_rental` (tabelas `rentals`, `calendar_events`; lê `rental_payments`).
 - `lib/nota-fiscal.ts` (`mensagemNotaFiscal`, `faltandoParaNota`, `formatarDocumento`, `telefoneLegivel`; testes em `lib/nota-fiscal.test.ts`): texto do pedido de nota fiscal ao financeiro (dados da cliente de `clients` e o `calculated_value` da locação), usado por `components/PedirNotaFiscal.tsx`. WhatsApp do financeiro em `preferencias.empresa.whatsappFinanceiro`.
+- `lib/notas-fiscais.ts` (testes em `lib/notas-fiscais.test.ts`) e `lib/usar-notas-fiscais.ts`: regras do controle de notas fiscais (situação, resumo, abas, anexos, mensagem à cliente) e a carga das notas da cliente.
 - `lib/enderecos-cliente.ts` (`lerLocal`, `lerEnderecosExtras`, `locaisDaCliente`, `mesmoLocal`, `textoLocal`, `comLocalDaReserva`; testes em `lib/enderecos-cliente.test.ts`): endereços de atendimento.
 - `lib/profissao.ts` (`PROFISSOES`, `rotuloProfissao`, `perguntaEspecialidade`, `textoProfissao`, `profissaoDoTexto`; testes em `lib/profissao.test.ts`): profissão da cliente.
 - `lib/registro-conversa.ts` (testes em `lib/registro-conversa.test.ts`): rótulos de resultado, objeção e etapa (iguais ao SQL de `registrar_conversa`), `resumoTravas`, `linhaDoRegistro`, `diasSugeridos` e a lista de conversas abertas, perguntadas no dia seguinte a partir das 6 h (`marcarConversaAberta`, `lerPendentes`, `paraPerguntar`, `semJaRegistradas`, `adiarPendente`, `quandoFoiAberta`).
@@ -490,6 +491,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `PeriodFilter.tsx`: Filtro de período (`PeriodFilter`): botões Hoje, 7 dias, Este mês, Mês anterior e Personalizado, guardados nos parâmetros period, from e to da URL.
 - `DarDescontoLocacao.tsx`: "Dar desconto no que falta" na ficha da cliente e em Pendências (fora da visualização): R$ ou % do valor, motivo, "Perdoar tudo que falta"; baixa o valor por `update_rental` e escreve nas observações.
 - `PedirNotaFiscal.tsx`: Botão "Pedir nota fiscal" em cada locação não cancelada da ficha da cliente (fora da visualização): prévia com os dados da cliente e o valor da locação, aviso do que falta no cadastro, "Mandar ao financeiro" (WhatsApp de Configurações > Empresa; sem número, escolhe o contato) e "Copiar". Não grava nada.
+- `NotaFiscalLocacao.tsx` e `NotaFiscalModal.tsx`: controle da nota fiscal de cada locação (situação, pedir ao financeiro, registrar, anexar PDF e XML, mandar à cliente, apagar); usados na ficha da cliente e em `/financeiro/notas`.
 - `CerebroAoAbrir.tsx`: "O que ficou para trás": na primeira abertura do dia (6 h em diante), as clientes dos insights abertos que ninguém chamou, com "Chamar agora" (`/insights?fila=<id>`) e "Por que não chamei?" (anotação por `salvar_anotacao_cliente`). No layout de `(app)`, fora da visualização.
 - `RegistroConversaHost.tsx`: Perguntas depois da conversa: guarda as conversas abertas no WhatsApp (`marcarConversaAberta` ou atributos `data-conversa-*`) e, no dia seguinte a partir das 6 h, abre uma por vez "Como foi a conversa?" (resultado, travas, etapa, próximo passo, observação) e grava por `registrar_conversa`. Também abre pelo evento `harmonize:registrar-conversa`. No layout de `(app)`, fora da visualização e do Pessoal.
 - `ConversaWhatsappFicha.tsx`: Ficha da cliente: atalho "Conversa no WhatsApp" para a conversa dela em `/conversas/<id>` (última mensagem, não lidas). Só aparece quando há conversa ligada a ela.
@@ -872,6 +874,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `2026-12-06-forma-de-cobranca.sql`: Coluna `clients.cobranca` (jsonb, forma de cobrança combinada com a cliente) e check `clients_cobranca_objeto`. Não altera dado existente.
 - `2026-12-03-profissao-cliente.sql`: Colunas `clients.profissao` e `clients.especialidade`; função `profissao_do_texto`; `convite_cadastro_abrir`/`convite_cadastro_receber` e `confirmar_cadastro_recebido` passam a ler e gravar a profissão; portal: `meu_cadastro()` e `atualizar_meu_cadastro`. Altera dado: preenche a profissão de quem veio do formulário Google e está sem.
 - `2026-12-05-pedidos-de-data-portal.sql`: Tabela `pedidos_data` (RLS: dono com `clientes` ou a própria cliente do portal; `trg_somente_leitura`), origem `portal` no check de `cliente_anotacoes`, coluna `calendar_events.taxa_comprovante_em`; funções `pedir_datas`, `cancelar_pedido_data` (portal), `responder_pedido_data` (dono), `minhas_reservas` e `informar_pagamento_taxa` (portal). Não altera dado existente.
+- `2026-12-14-notas-fiscais.sql`: Tabela `notas_fiscais` (RLS `financeiro`, `trg_somente_leitura`), pasta privada `notas-fiscais` do Storage (10 MB; PDF, JPEG, PNG, WEBP e XML; políticas `financeiro`), funções `salvar_nota_fiscal`, `anexar_nota_fiscal`, `marcar_nota_enviada` e `excluir_nota_fiscal`. Não altera dado existente.
 - `2026-12-04-conferir-extrato.sql`: Categorias "Caixinha" (entrada e saída, Harmonize e Pessoal, sistema) e "Lâminas (Laser Dream)" (entrada da Harmonize, comum); tabela `extrato_conferencias` (RLS por espaço, `trg_somente_leitura`); funções `pode_conferir_extrato` (interna), `conferir_extrato`, `desfazer_conferencia_extrato` e `lancar_do_extrato`. Não altera dado existente.
 - `2026-12-03-registro-conversa.sql`: Tabela `conversas_registro` (RLS clientes, `trg_somente_leitura`), origem `conversa` no check de `cliente_anotacoes`, funções `registrar_conversa` (registro, tarefas, anotação e movimentação) e `excluir_registro_conversa`. Não altera dado existente.
 - `2026-10-31-ajuste-de-saldo.sql`: Migration: ajuste de saldo (31/10/2026). Categorias de sistema "Ajuste de saldo" (entrada e saída, Harmonize e Pessoal) e as funções `saldo_do_caixa(p_scope)` (saldo com a regra das telas) e `ajustar_saldo(p_scope, p_saldo_real, p_observacao)`, que lança a diferença como um lançamento de ajuste. Não altera nem apaga dado existente.
@@ -1848,6 +1851,29 @@ Pedidos de data feitos pela cliente no portal ("Quero alugar", migration `2026-1
 | `respondido_por` | `uuid` | Não | (sem padrão) | Quem respondeu. |
 
 Segurança: RLS ligada, política `pedidos_data_select` (SELECT, authenticated) por `has_module_permission('clientes') or client_id = cliente_do_usuario()`; gatilho `trg_somente_leitura`.
+
+#### `notas_fiscais`
+
+Controle das notas fiscais das locações (migration `2026-12-14-notas-fiscais.sql`, 14/12/2026). Uma locação pode ter várias (a que vale é a emitida mais recente, depois a pedida, depois a dispensada; `notaDaLocacao`). Escrita só por `salvar_nota_fiscal`, `anexar_nota_fiscal`, `marcar_nota_enviada` e `excluir_nota_fiscal` (módulo `financeiro`). Lida por `components/NotaFiscalLocacao.tsx` (ficha da cliente), `app/(app)/financeiro/notas/` e o aviso `notas-fiscais` do Dashboard.
+
+| Nome do campo | Tipo de dado | Obrigatório | Valor padrão | Descrição / finalidade |
+|---|---|---|---|---|
+| `id` | `uuid` | Sim | `gen_random_uuid()` | Identificador. |
+| `client_id` | `uuid` | Sim | (sem padrão) | FK para `clients.id` (`on delete restrict`). Índice. |
+| `rental_id` | `uuid` | Não | (sem padrão) | FK para `rentals.id` (`on delete set null`); nulo = nota avulsa. Índice. |
+| `status` | `text` | Sim | `'pedida'` | `pedida`, `emitida`, `dispensada` (não precisa) ou `cancelada` (check). |
+| `numero` | `text` | Não | (sem padrão) | Número da nota, 1 a 40 caracteres. |
+| `data_emissao` | `date` | Não | (sem padrão) | Data de emissão (não pode ser futura, conferido na função). Índice. |
+| `valor` | `numeric(12,2)` | Não | (sem padrão) | Valor da nota, maior que zero. |
+| `observacao` | `text` | Não | (sem padrão) | Até 500 caracteres. |
+| `arquivo_path`, `arquivo_nome` | `text` | Não | (sem padrão) | PDF ou foto da nota na pasta `notas-fiscais` (`n/<nota>/arquivo-<carimbo>.<ext>`) e o nome original. |
+| `xml_path`, `xml_nome` | `text` | Não | (sem padrão) | XML da nota na mesma pasta (`n/<nota>/xml-<carimbo>.xml`). |
+| `pedida_em` | `timestamptz` | Não | (sem padrão) | Quando foi pedida ao financeiro (aviso depois de 3 dias). |
+| `enviada_cliente_em` | `timestamptz` | Não | (sem padrão) | Quando o dono mandou a nota à cliente. |
+| `created_by` | `uuid` | Não | (sem padrão) | Quem registrou. |
+| `created_at`, `updated_at` | `timestamptz` | Sim | `now()` | Criação e última mudança. |
+
+Segurança: RLS ligada, política de leitura por `has_module_permission('financeiro')`; check `notas_fiscais_emitida_completa` (emitida exige número, data e valor); gatilho `trg_somente_leitura`.
 
 #### `promessas_pagamento`
 
@@ -4397,6 +4423,10 @@ Para cada função: argumentos, retorno, se roda como dono (`security definer`),
 |---|---|---|---|---|---|---|
 | `adiar_previsao_manutencao` | `p_equipment_id uuid, p_nova_previsao date` | `void` | Sim | authenticated,postgres,service_role | `bloqueios_equipamento` U, `equipments` RU, `movimentacoes` C | Leva U: botão "Adiar" do aviso que aparece 2 dias antes da previsão. Chamada em: `components/EquipamentoStatusControl.tsx`. |
 | `agendamentos_do_cliente` | `p_client_id uuid` | `TABLE(event_id uuid, rental_id uuid, equipamento text, data date, status text, confirmado boolean, valor numeric, disparos integer, situacao text, taxa_status text, taxa_valor numeric, pago boolean, pago_em date, cancellation_reason text, no_show boolean, reagendado boolean)` | Sim | authenticated,postgres,service_role | `calendar_events` R, `equipments` R, `rentals` R | Chamada em: `components/AgendamentosDoCliente.tsx`. |
+| `anexar_nota_fiscal` | `p_id uuid, p_tipo text, p_path text, p_nome text` | `text` | Sim | authenticated,service_role | `notas_fiscais` RU, `movimentacoes` C | Grava ou tira o PDF (`arquivo`) ou o XML (`xml`) da nota; o caminho tem que começar em `n/<nota>/`; devolve o caminho antigo para a tela apagar do Storage. |
+| `salvar_nota_fiscal` | `p_id uuid, p_client_id uuid, p_rental_id uuid, p_status text, p_valor numeric, p_numero text, p_data_emissao date, p_observacao text` | `uuid` | Sim | authenticated,service_role | `notas_fiscais` CRU, `rentals` R, `clients` R, `movimentacoes` C | Cria ou muda a nota fiscal (locação tem que ser da cliente; emitida exige número, data não futura e valor). |
+| `marcar_nota_enviada` | `p_id uuid, p_enviada boolean` | `void` | Sim | authenticated,service_role | `notas_fiscais` U, `movimentacoes` C | Marca ou desmarca que a nota foi mandada à cliente. |
+| `excluir_nota_fiscal` | `p_id uuid` | `text[]` | Sim | authenticated,service_role | `notas_fiscais` D, `movimentacoes` C | Apaga a nota e devolve os caminhos dos anexos para a tela apagar do Storage. |
 | `alertas_segredos` | (nenhum) | `TABLE(vapid_private text, segredo text)` | Sim | postgres,service_role | (nenhuma) | plpgsql (e não sql) para o corpo só ser conferido na hora de rodar: o schema.sql também carrega num Postgres sem o cofre do Supabase. Chamada em: `supabase/functions/alertas/index.ts`, `supabase/functions/cadastro-cliente/index.ts`, `supabase/functions/cadastro-formulario/index.ts`. |
 | `alterar_fim_bloqueio_equipamento` | `p_bloqueio_id uuid, p_fim date` | `void` | Sim | authenticated,postgres,service_role | `bloqueios_equipamento` RU, `equipments` RU, `movimentacoes` C | Muda o último dia do bloqueio (a "data de volta" é o dia seguinte). Chamada em: `components/BloqueiosEquipamento.tsx`. |
 | `aplicar_previsoes_manutencao_vencidas` | (nenhum) | `void` | Sim | authenticated,postgres,service_role | `bloqueios_equipamento` R, `equipments` RU, `movimentacoes` C | Leva U: devolve para 'ativo' todo equipamento cuja previsão de retorno já venceu. Chamada tanto pelo trigger de coerência (Agenda) quanto pela tela de Equipamentos, já que não há job agendado nesse projeto, este é o "cron sob demanda". Chamada em: `app/(app)/equipamentos/page.tsx`. |
@@ -4602,6 +4632,7 @@ Para cada função: argumentos, retorno, se roda como dono (`security definer`),
 | `fotos-pacientes` | Não | 5 MB | `image/jpeg`, `image/webp` | Fotos dos pacientes do Planejador (piloto só do dono), `p/<paciente>/<etapa>/<id>.jpg` e `_mini.jpg`, reduzidas no aparelho por `lib/fotos-paciente-envio.ts`; só `pode_ver_fotos_paciente()`. Sem backup. |
 | `assinaturas` | Não | 500 KB | `image/png` | Assinaturas da sessão do Planejador (só o dono), `s/<planejamento>/<sessao>/<papel>-<id>.png`, recortadas e reduzidas no aparelho por `components/planejador/CanvasAssinatura.tsx`; só `pode_assinar_sessao()`. Sem backup. |
 | `whatsapp` | Não | 20 MB | (qualquer) | Mídia das Conversas do WhatsApp: `recebidas/<conversa>/<mensagem>.<ext>` (Edge Function `whatsapp-webhook`, service_role) e `enviadas/<conversa>/<uuid>.<ext>` (tela). Módulo clientes. Sem backup; conta no 1 GB do plano gratuito. |
+| `notas-fiscais` | Não | 10 MB | `application/pdf`, `image/jpeg`, `image/png`, `image/webp`, `application/xml`, `text/xml` | PDF (ou foto) e XML das notas fiscais (`n/<nota>/...`, `notas_fiscais.arquivo_path`/`xml_path`), módulo financeiro. Sem backup. |
 
 Políticas do Storage (`storage.objects`):
 
@@ -4627,6 +4658,7 @@ Políticas do Storage (`storage.objects`):
 - `whatsapp_ler` (SELECT, permissiva): usando `((bucket_id = 'whatsapp'::text) AND has_module_permission('clientes'::text))`
 - `whatsapp_enviar` (INSERT, permissiva); checagem `((bucket_id = 'whatsapp'::text) AND (name ~~ 'enviadas/%'::text) AND has_module_permission('clientes'::text))`
 - `whatsapp_apagar` (DELETE, permissiva): usando `((bucket_id = 'whatsapp'::text) AND (name ~~ 'enviadas/%'::text) AND has_module_permission('clientes'::text))`
+- `notas_fiscais_ler`, `notas_fiscais_enviar`, `notas_fiscais_apagar` (SELECT, INSERT, DELETE, permissivas): `bucket_id = 'notas-fiscais'` e `has_module_permission('financeiro')`
 
 ### Vault (segredos, sem os valores)
 
@@ -4998,7 +5030,7 @@ Rotas: `/campanhas`, `/campanhas/[id]`, `/campanhas/nova`.
 
 ### Financeiro (lançamentos), Cartões e Empréstimos
 
-Rotas: `/financeiro`, `/financeiro/cartoes`, `/financeiro/emprestimos`, `/financeiro/conferir`.
+Rotas: `/financeiro`, `/financeiro/cartoes`, `/financeiro/emprestimos`, `/financeiro/conferir`, `/financeiro/notas`.
 
 **O que faz (fluxo do usuário).** Lançamentos do caixa da Harmonize (`transactions` com `scope = 'harmonize'`) com saldo de sempre, entradas, saídas e resultado do período, filtros, gráficos e exportação. "Novo lançamento" (`NovoLancamentoModal`) registra entrada ou saída, compra no cartão (`registrar_compra_cartao`, parcelas), empréstimo para a Laser Dream (`registrar_emprestimo`), despesa por voz (`interpretarDespesa`) e a caixinha "Conta pessoal". `?lancamento=<id>` abre a edição (`EditarLancamentoModal`). Cartões: faturas, movimentos, pagar fatura (`pagar_fatura_cartao`), importar fatura OFX/CSV do Nubank (`importar_compras_cartao`) e desfazer importação (`desfazer_importacao_cartao`). Empréstimos: saldo por devedor, edição (`editar_emprestimo`) e remoção (`remover_emprestimo`); linhas vindas do cartão levam o selo "cartão" e abrem a fatura. Compra no cartão da Harmonize que é da Laser Dream vira empréstimo em Cartões (`marcar_compra_emprestimo`/`desmarcar_compra_emprestimo`), uma linha por parcela no mês do vencimento da fatura.
 
@@ -5020,6 +5052,18 @@ Rotas: `/financeiro`, `/financeiro/cartoes`, `/financeiro/emprestimos`, `/financ
 
 
 **Tabelas e views tocadas:** `calendar_events` (RUD), `cartoes` (CRU), `categorias_uso` (R), `categories` (R), `client_tags` (D), `clients` (CRD), `contas_pix` (R), `contratos_emitidos` (RD), `creditos_cliente` (R), `emprestimos` (CRUD), `equipments` (R), `faturas_cartao` (R), `mentoring_events` (RUD), `movimentacoes` (C), `planejamentos` (RD), `profiles` (R), `rental_payments` (RUD), `rentals` (RUD), `rentals_situacao_pagamento` (R), `settings` (RU), `tasks` (RD), `transactions` (CRUD), `transactions_contabilizaveis` (R).
+
+### Notas fiscais
+
+Rota: `/financeiro/notas` (Menu > Dinheiro > Notas fiscais e barra lateral; `?mes=AAAA-MM`, `?aba=sem_nota|pedidas|emitidas|todas`) e, na ficha da cliente, cada locação não cancelada (`components/NotaFiscalLocacao.tsx`).
+
+**O que faz (fluxo do usuário).** Cada locação realizada mostra a situação da nota (Sem nota, Pedida, Emitida, Mandada à cliente, Não precisa). "Pedir nota fiscal" manda os dados ao WhatsApp do financeiro e já registra a nota como pedida. "Registrar nota"/"Abrir nota" (`components/NotaFiscalModal.tsx`) grava situação, número, data de emissão, valor (padrão = valor da locação) e observação, anexa o PDF ou a foto e o XML (pasta `notas-fiscais`), abre o anexo por link assinado, manda o PDF à cliente pelo Compartilhar do celular (sem ele, baixa e abre o WhatsApp dela) e marca como mandada; "Apagar" tira o registro e os arquivos. A tela do mês traz o resumo (locações, sem nota, pedidas, emitidas e valores), as abas, a planilha e o bloco das notas pedidas há 3 dias ou mais (de qualquer mês), que também vira o aviso `notas-fiscais` do Dashboard.
+
+**Regras:** emitida exige número, data (não futura) e valor; cancelada não conta (a locação volta a "Sem nota"); só locações de `rentals_contabilizaveis` com data até hoje. Regras puras em `lib/notas-fiscais.ts` (testadas). Sem o SQL: a tela avisa "Falta rodar o SQL das notas fiscais." e a ficha fica só com o "Pedir nota fiscal".
+
+**Funções RPC chamadas:** `salvar_nota_fiscal`, `anexar_nota_fiscal`, `marcar_nota_enviada`, `excluir_nota_fiscal`.
+
+**Tabelas e views tocadas:** `notas_fiscais` (CRUD), `rentals_contabilizaveis` (R), `clients` (R), `equipments` (R), `movimentacoes` (C); Storage `notas-fiscais`.
 
 ### Espaço Pessoal
 

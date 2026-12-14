@@ -18,7 +18,9 @@ import { useSomenteLeitura } from "@/components/SomenteLeitura";
 import EditarLocacaoModal from "./EditarLocacaoModal";
 import ReservarHiproModal from "../../agenda/ReservarHiproModal";
 import ReceberPagamentoBotao from "@/components/ReceberPagamentoBotao";
-import PedirNotaFiscal from "@/components/PedirNotaFiscal";
+import NotaFiscalLocacao from "@/components/NotaFiscalLocacao";
+import { useNotasFiscaisDaCliente } from "@/lib/usar-notas-fiscais";
+import { notasPorLocacao } from "@/lib/notas-fiscais";
 import DarDescontoLocacao from "@/components/DarDescontoLocacao";
 import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
 import { confirmar, avisar } from "@/components/Dialogos";
@@ -219,6 +221,8 @@ export default function ClienteDetailClient({
 }) {
   const router = useRouter();
   const somenteLeitura = useSomenteLeitura();
+  const notasFiscais = useNotasFiscaisDaCliente(client.id);
+  const notasDaLocacao = notasPorLocacao(notasFiscais.notas);
   const [modalOpen, setModalOpen] = useState(false);
   const [melhoresDatasOpen, setMelhoresDatasOpen] = useState(false);
   const [reservaOpen, setReservaOpen] = useState(false);
@@ -679,9 +683,13 @@ export default function ClienteDetailClient({
               </button>
             )}
             {r.status !== "cancelada" && !somenteLeitura && (
-              <div onClick={(e) => e.stopPropagation()}>
-                <PedirNotaFiscal cliente={client} locacao={{ ...r, equipamento: r.equipments?.name ?? null }} />
-              </div>
+              <NotaFiscalLocacao
+                cliente={client}
+                locacao={{ ...r, equipamento: r.equipments?.name ?? null }}
+                notas={notasDaLocacao.get(r.id) ?? []}
+                faltaSql={notasFiscais.faltaSql}
+                onMudou={notasFiscais.recarregar}
+              />
             )}
           </div>
         ))}
@@ -770,7 +778,14 @@ export default function ClienteDetailClient({
                 </td>
                 <td className="whitespace-nowrap px-4 py-3" onClick={(e) => e.stopPropagation()}>
                   {r.status !== "cancelada" && !somenteLeitura && (
-                    <PedirNotaFiscal compacto cliente={client} locacao={{ ...r, equipamento: r.equipments?.name ?? null }} />
+                    <NotaFiscalLocacao
+                      compacto
+                      cliente={client}
+                      locacao={{ ...r, equipamento: r.equipments?.name ?? null }}
+                      notas={notasDaLocacao.get(r.id) ?? []}
+                      faltaSql={notasFiscais.faltaSql}
+                      onMudou={notasFiscais.recarregar}
+                    />
                   )}
                 </td>
               </tr>

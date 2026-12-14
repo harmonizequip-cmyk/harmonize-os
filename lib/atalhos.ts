@@ -95,6 +95,8 @@ export function linkDaMovimentacao(
       return "/configuracoes?secao=cidades";
     case "conversa_whatsapp":
       return linkConversa(entidadeId);
+    case "nota_fiscal":
+      return "/financeiro/notas";
     default:
       return null;
   }
