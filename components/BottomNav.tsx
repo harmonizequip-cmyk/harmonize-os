@@ -157,11 +157,11 @@ export default function BottomNav({
           onClick={() => setMenuOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-t-2xl bg-white/95 p-4 pb-6 shadow-2xl backdrop-blur-2xl"
+            className="flex max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top)))] w-full max-w-md flex-col rounded-t-2xl bg-white/95 px-4 pt-4 shadow-2xl backdrop-blur-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
-            <div className="mb-2 flex items-center justify-between px-1">
+            <div className="mx-auto mb-3 h-1 w-10 flex-shrink-0 rounded-full bg-neutral-300" />
+            <div className="mb-2 flex flex-shrink-0 items-center justify-between px-1">
               <p className="text-base font-bold text-neutral-900">Menu</p>
               <button
                 onClick={() => setMenuOpen(false)}
@@ -171,7 +171,8 @@ export default function BottomNav({
                 <X size={16} strokeWidth={1.75} />
               </button>
             </div>
-            <div className="space-y-3">
+            {/* Lista rola dentro da folha: com letra grande no celular, o menu não cabe e o topo era cortado. */}
+            <div className="-mx-1 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
               {GRUPOS.map((g) => {
                 const itens = moreItems.filter((item) => item.grupo === g);
                 if (!itens.length) return null;
@@ -187,13 +188,13 @@ export default function BottomNav({
                             key={item.href}
                             href={item.href}
                             onClick={() => setMenuOpen(false)}
-                            className={`flex items-center gap-2 rounded-2xl px-2.5 py-2.5 text-[13.5px] font-medium ring-1 transition ${
+                            className={`flex items-center gap-2 rounded-2xl px-2.5 py-2 text-[13.5px] font-medium ring-1 transition ${
                               active
                                 ? "bg-teal-50/60 text-teal-700 ring-teal-300/60"
                                 : "bg-white text-slate-700 ring-slate-200/70 shadow-[0_8px_20px_-16px_rgb(15_23_42/0.25)] active:bg-neutral-50"
                             }`}
                           >
-                            <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl ${COR_GRUPO[item.grupo]}`}>
+                            <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl ${COR_GRUPO[item.grupo]}`}>
                               <Icon size={17} strokeWidth={1.75} />
                             </span>
                             <span className="min-w-0 leading-tight">{item.label}</span>
