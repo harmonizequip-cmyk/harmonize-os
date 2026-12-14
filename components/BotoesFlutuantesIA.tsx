@@ -1,7 +1,7 @@
 "use client";
 
 // Botões flutuantes do Assistente e do Cérebro (pedido do dono, 14/12/2026):
-// ficam empilhados acima do "+", no canto de baixo de toda tela, para abrir
+// ficam numa cápsula ao lado do "+", no canto de baixo de toda tela, para abrir
 // a IA sem passar pelo menu. No Pessoal só o Assistente (o do Pessoal); o
 // Cérebro é da Harmonize. Somem na própria tela de cada um, e os dois somem
 // no Assistente, para não cobrir o campo da pergunta.
@@ -23,11 +23,13 @@ export default function BotoesFlutuantesIA({ podeVer, podePessoal }: { podeVer: 
         ...(pathname.startsWith("/insights") ? [] : [{ href: "/insights", rotulo: "Cérebro", Icone: Brain }]),
       ];
 
-  // No Pessoal não há "+", então a pilha começa onde ele estaria.
+  // Uma cápsula branca ao lado do "+", na mesma altura dele (pedido do dono,
+  // 14/12/2026: empilhados acima do "+" cobriam o texto dos cartões). No
+  // Pessoal não há "+", então ela fica no canto.
   return (
     <div
-      className={`fixed right-[1.125rem] z-20 flex flex-col-reverse items-center gap-3 ${
-        pessoal ? "bottom-20 md:bottom-6" : "bottom-[9.25rem] md:bottom-[5.25rem]"
+      className={`fixed z-20 flex items-center gap-1 rounded-full border border-neutral-200 bg-white/95 p-1 shadow-lg backdrop-blur ${
+        pessoal ? "bottom-[5.25rem] right-4 md:bottom-[1.75rem]" : "bottom-[5.25rem] right-[5.25rem] md:bottom-[1.75rem]"
       }`}
     >
       {botoes.map(({ href, rotulo, Icone }) => (
@@ -36,9 +38,11 @@ export default function BotoesFlutuantesIA({ podeVer, podePessoal }: { podeVer: 
           href={href}
           aria-label={rotulo}
           title={rotulo}
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-900 text-white shadow-lg ring-2 ring-white transition hover:brightness-110 active:scale-95"
+          className={`flex h-10 w-10 items-center justify-center rounded-full transition active:scale-95 ${
+            rotulo === "Cérebro" ? "bg-violet-50 text-violet-600" : "bg-teal-50 text-teal-700"
+          }`}
         >
-          <Icone size={22} strokeWidth={2} />
+          <Icone size={21} strokeWidth={2} />
         </Link>
       ))}
     </div>

@@ -95,7 +95,7 @@ export default async function AppLayout({
       {!somenteLeitura && <AnotarInteresseHost />}
       {!somenteLeitura && (
         // Pilha de balões (fatura e indicação): um embaixo do outro, nunca por cima.
-        <div className="pointer-events-none fixed bottom-24 left-4 right-24 z-20 flex flex-col gap-2 md:left-auto md:right-6 md:w-80">
+        <div className="pointer-events-none fixed bottom-36 left-4 right-4 z-20 flex flex-col gap-2 md:bottom-24 md:left-auto md:right-6 md:w-80">
           <LembreteIndicacaoNova />
           <LembreteImportarFatura />
         </div>
