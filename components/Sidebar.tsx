@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import ThemeToggle from "./ThemeToggle";
 import SinoAvisos from "./SinoAvisos";
 import GlobalSearch from "./GlobalSearch";
-import {
+import { FileCheck2,
   HeartHandshake,
   MapPin,
   LayoutDashboard,
@@ -65,6 +65,7 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Users; module: stri
   { href: "/pendencias", label: "Pendências", icon: HandCoins, module: "financeiro", grupo: "Dinheiro" },
   { href: "/financeiro/cartoes", label: "Cartões", icon: CreditCard, module: "financeiro", grupo: "Dinheiro" },
   { href: "/financeiro/emprestimos", label: "Empréstimos", icon: Landmark, module: "financeiro", grupo: "Dinheiro" },
+  { href: "/financeiro/notas", label: "Notas fiscais", icon: FileCheck2, module: "financeiro", grupo: "Dinheiro" },
   { href: "/assistente", label: "Assistente", icon: Sparkles, module: "dashboard", grupo: "Inteligência" },
   { href: "/insights", label: "Cérebro", icon: Brain, module: "dashboard", grupo: "Inteligência" },
   { href: "/relatorios", label: "Relatórios", icon: BarChart3, module: "relatorios", grupo: "Inteligência" },

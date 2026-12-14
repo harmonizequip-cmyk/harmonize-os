@@ -464,6 +464,12 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
     .order("created_at", { ascending: true })
     .limit(20);
 
+  // Notas fiscais pedidas ao financeiro que ainda não chegaram (14/12/2026; sem o SQL, nada aparece).
+  const { data: notasPedidas } = await supabase.from("notas_fiscais").select("pedida_em").eq("status", "pedida").limit(200);
+  const notasAtrasadas = (notasPedidas ?? []).filter(
+    (n: { pedida_em: string | null }) => n.pedida_em && Date.now() - new Date(n.pedida_em).getTime() >= 3 * 86400000
+  ).length;
+
   // Prazo de 24 horas para decidir a data acabando ou vencido sem pagamento (06/12/2026).
   // Falha aqui não derruba o Dashboard: só não mostra o aviso.
   let prazosAcabando: PrazoComCliente[] = [];
@@ -968,6 +974,16 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       detalhe: "Pelo portal: ver se está livre e responder no WhatsApp",
       href: "/agenda/pedidos",
       nivel: horas >= 24 ? "urgente" : "atencao",
+    });
+  }
+  if (notasAtrasadas > 0) {
+    avisos.push({
+      id: "notas-fiscais",
+      icone: "disparos",
+      texto: notasAtrasadas === 1 ? "1 nota fiscal pedida há 3 dias ou mais" : `${notasAtrasadas} notas fiscais pedidas há 3 dias ou mais`,
+      detalhe: "Cobrar o financeiro ou registrar a nota que chegou",
+      href: "/financeiro/notas?aba=pedidas",
+      nivel: "atencao",
     });
   }
   if (descontosVencendoLista.length > 0) {

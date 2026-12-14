@@ -58,11 +58,12 @@ const TABELAS = [
   "wa_conversas",
   "wa_mensagens",
   "wa_ia_acoes",
+  "notas_fiscais",
 ];
 
 // Tabelas que podem ainda não existir no banco (SQL das campanhas, dos pacientes, das fotos ou das
 // profissionais e assinaturas, ou da manutenção dos HIPROs, não rodado): sem a tabela não há dado a perder, então o backup sai sem
-// ela em vez de falhar. As imagens das fotos, das assinaturas e a mídia do WhatsApp (Storage) não entram no backup.
+// ela em vez de falhar. As imagens das fotos, das assinaturas, os anexos das notas fiscais e a mídia do WhatsApp (Storage) não entram no backup.
 const PODEM_FALTAR = new Set([
   "campanhas",
   "campanha_envios",
@@ -79,6 +80,7 @@ const PODEM_FALTAR = new Set([
   "wa_conversas",
   "wa_mensagens",
   "wa_ia_acoes",
+  "notas_fiscais",
 ]);
 
 function tabelaNaoExiste(error: { code?: string; message?: string }): boolean {

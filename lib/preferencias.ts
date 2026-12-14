@@ -182,6 +182,7 @@ export const AVISOS_DASHBOARD: { id: string; rotulo: string; dica: string }[] = 
   { id: "data-chegando-sem-vaga", rotulo: "Data pedida chegando sem vaga", dica: "Faltam 7 dias ou menos e a data continua sem vaga: oferecer outra." },
   { id: "data-passou-sem-vaga", rotulo: "Data pedida passou sem vaga", dica: "A data passou sem vaga: oferecer as próximas datas livres." },
   { id: "pedidos-data", rotulo: "Pedidos de data das clientes", dica: "Cliente pediu uma data pelo portal (Quero alugar) e ainda não foi respondida." },
+  { id: "notas-fiscais", rotulo: "Notas fiscais pedidas sem chegar", dica: "Nota pedida ao financeiro há 3 dias ou mais e ainda não registrada." },
   { id: "importar-fatura", rotulo: "Importar fatura do cartão", dica: "Depois do fechamento, até importar o OFX." },
   { id: "descontos-vencendo", rotulo: "Descontos de indicação vencendo", dica: "Faltam 3 dias ou menos." },
   { id: "sem-cidade", rotulo: "Cadastros sem cidade", dica: "Ficam fora do Encaixe e das Melhores datas." },

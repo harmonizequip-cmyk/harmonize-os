@@ -3,7 +3,8 @@
 // "Pedir nota fiscal" (03/12/2026, pedido do dono): na locação da ficha da cliente,
 // abre a prévia com os dados da cliente e o valor da locação e manda pelo WhatsApp
 // do financeiro (Configurações > Empresa). Sem número salvo, abre o WhatsApp para
-// escolher o contato. Nada é gravado. Texto em lib/nota-fiscal.ts.
+// escolher o contato. Na ficha, mandar registra a nota como pedida (aoMandar,
+// controle de notas fiscais). Texto em lib/nota-fiscal.ts.
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -17,10 +18,13 @@ export default function PedirNotaFiscal({
   cliente,
   locacao,
   compacto = false,
+  aoMandar,
 }: {
   cliente: ClienteNota;
   locacao: LocacaoNota;
   compacto?: boolean;
+  /** Chamado ao mandar ao financeiro (o controle de notas registra a nota como pedida). */
+  aoMandar?: () => void;
 }) {
   const prefs = usePreferencias();
   const [aberto, setAberto] = useState(false);
@@ -32,6 +36,7 @@ export default function PedirNotaFiscal({
   function enviar() {
     const link = numero ? buildWhatsAppLink(numero, texto) : `https://wa.me/?text=${encodeURIComponent(texto)}`;
     if (link) window.open(link, "_blank");
+    aoMandar?.();
   }
 
   async function copiar() {
