@@ -256,7 +256,7 @@ Somas de dinheiro leem de `rentals_contabilizaveis` e `transactions_contabilizav
 
 ## Assistente e Cérebro flutuantes (14/12/2026, pedido do dono; sem migration)
 
-- `components/BotoesFlutuantesIA.tsx` (no layout de `(app)`, fora da visualização): dois botões redondos empilhados acima do "+" no canto de baixo de toda tela, Assistente (✨, `/assistente`) e, acima dele, Cérebro (`/insights`), para quem tem `dashboard`. No Pessoal só o Assistente do Pessoal, no lugar do "+". Somem no próprio Assistente (os dois, para não cobrir o campo da pergunta) e o do Cérebro some no Cérebro. Mexeu na posição do "+" (`QuickActionsButton`), ajustar a pilha junto.
+- `components/BotoesFlutuantesIA.tsx` (no layout de `(app)`, fora da visualização): uma cápsula branca ao lado do "+", na mesma altura, com Assistente (estrelas, `/assistente`) e Cérebro (`/insights`); antes ficavam empilhados acima do "+" e cobriam o texto dos cartões. Os balões de lembrete (fatura, indicação) sobem para acima dela, para quem tem `dashboard`. No Pessoal só o Assistente do Pessoal, no lugar do "+". Somem no próprio Assistente (os dois, para não cobrir o campo da pergunta) e o do Cérebro some no Cérebro. Mexeu na posição do "+" (`QuickActionsButton`), ajustar a cápsula junto.
 
 ## Diálogos e avisos
 
