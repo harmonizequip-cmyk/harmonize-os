@@ -215,7 +215,7 @@ Somas de dinheiro leem de `rentals_contabilizaveis` e `transactions_contabilizav
 
 ## Menu do celular
 
-- O "Mais" da barra de baixo (`components/BottomNav.tsx`, título "Menu") é organizado em grupos com blocos em duas colunas: Atendimento (Relacionamento, Clientes, Oferecer datas, Fila de datas, Tarefas, Planejador, Contratos, Conversas, Campanhas), Dinheiro (Locações, Pendências, Cartões, Empréstimos, Notas fiscais), Inteligência (Assistente, Cérebro, Relatórios) e Sistema (Equipamentos, Movimentações, Configurações). Tudo cabe numa tela; item novo entra no grupo certo (`grupo` em `MORE_ITEMS`).
+- O "Mais" da barra de baixo (`components/BottomNav.tsx`, título "Menu") é organizado em grupos com blocos em duas colunas: Atendimento (Relacionamento, Clientes, Oferecer datas, Fila de datas, Tarefas, Planejador, Contratos, Conversas, Campanhas), Dinheiro (Locações, Pendências, Cartões, Empréstimos, Notas fiscais), Inteligência (Assistente, Cérebro, Relatórios) e Sistema (Equipamentos, Movimentações, Configurações). O título fica fixo e a lista rola dentro da folha (com letra grande no celular o topo era cortado, 14/12/2026); item novo entra no grupo certo (`grupo` em `MORE_ITEMS`).
 
 ## Configurações (central)
 
