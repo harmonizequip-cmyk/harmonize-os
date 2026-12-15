@@ -59,19 +59,29 @@ function json(corpo: unknown, status = 200) {
   return new Response(JSON.stringify(corpo), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 }
 
-async function reservasDoDia(dia: string) {
-  const { data } = await admin
+// `soComecando`: só o que começa no dia (aviso da véspera). Locação de vários
+// dias que já está com a cliente não pede para separar o equipamento de novo
+// (pedido do dono, 15/12/2026: o Dr. Eduardo ficou com o HIPRO de 15 a 16 e o
+// aviso das 18h do dia 15 dizia "Amanhã: separe o equipamento").
+async function reservasDoDia(dia: string, soComecando = false) {
+  let consulta = admin
     .from("calendar_events")
     .select("event_type, date_start, date_end, clients(name, city)")
     .in("event_type", ["hipro_1", "hipro_2"])
     .neq("status", "cancelada")
     .eq("is_test", false)
-    .lte("date_start", dia)
-    .gte("date_end", dia)
-    .order("event_type");
+    .gte("date_end", dia);
+  consulta = soComecando ? consulta.eq("date_start", dia) : consulta.lte("date_start", dia);
+  const { data } = await consulta.order("event_type");
   return (data ?? []).map((e: any) => {
     const c = umDe<any>(e.clients);
-    return `${EQUIP[e.event_type] ?? e.event_type}: ${c?.name ?? "sem cliente"}${c?.city ? " (" + c.city + ")" : ""}`;
+    const base = `${EQUIP[e.event_type] ?? e.event_type}: ${c?.name ?? "sem cliente"}${c?.city ? " (" + c.city + ")" : ""}`;
+    // No resumo do dia, locação que já começou antes diz que o HIPRO continua com ela.
+    if (e.date_start < dia) {
+      const fim = e.date_end === dia ? "último dia" : `até ${e.date_end.slice(8, 10)}/${e.date_end.slice(5, 7)}`;
+      return `${base}, continua com ela (${fim})`;
+    }
+    return base;
   });
 }
 
@@ -320,7 +330,7 @@ const AVISO_BACKUP: Aviso = {
 
 async function montarVespera(hoje: string): Promise<Aviso | null> {
   const amanha = somarDias(hoje, 1);
-  const reservas = await reservasDoDia(amanha);
+  const reservas = await reservasDoDia(amanha, true);
   if (!reservas.length) return null;
   return {
     title: `Amanhã: ${reservas.length} ${reservas.length === 1 ? "reserva" : "reservas"}`,
