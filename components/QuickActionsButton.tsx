@@ -232,7 +232,28 @@ export default function QuickActionsButton({
   // micro", nada de tudo de uma vez). O primeiro toque mostra as gavetas;
   // tocar numa gaveta troca o leque pelo que tem dentro dela, com "Voltar".
   // Itens de cima para baixo (o último fica mais perto do "+").
-  type ItemLeque = { id: string; rotulo: string; Icone: LucideIcon; cor: string; href?: string; acao?: () => void; gaveta?: boolean };
+  // Visual (pedido do dono, 15/12/2026: "mais sofisticado, que destaque"):
+  // cada gaveta tem um degradê próprio com brilho da mesma cor, ícone
+  // branco e um subtítulo com quantas ações tem dentro. Cores em estilo
+  // direto para nenhum tema (Aurora, HIPRO) trocar.
+  type Tema = { de: string; para: string; brilho: string; texto: string };
+  const TEMAS: Record<string, Tema> = {
+    agenda: { de: "#2dd4bf", para: "#0e7490", brilho: "rgba(20,184,166,0.6)", texto: "#0f766e" },
+    dinheiro: { de: "#fcd34d", para: "#ea580c", brilho: "rgba(245,158,11,0.6)", texto: "#c2410c" },
+    clientes: { de: "#fb7185", para: "#be185d", brilho: "rgba(244,63,94,0.55)", texto: "#be123c" },
+    ia: { de: "#a78bfa", para: "#c026d3", brilho: "rgba(168,85,247,0.6)", texto: "#7e22ce" },
+    receber: { de: "#34d399", para: "#047857", brilho: "rgba(16,185,129,0.6)", texto: "#047857" },
+  };
+  type ItemLeque = {
+    id: string;
+    rotulo: string;
+    sub?: string;
+    Icone: LucideIcon;
+    tema: Tema;
+    href?: string;
+    acao?: () => void;
+    gaveta?: boolean;
+  };
   const tem = (k: ActionKey) => visibleActions.some((a) => a.key === k);
   const ROTULO_LEQUE: Partial<Record<ActionKey, string>> = {
     locacao: "Agendar cliente",
@@ -242,31 +263,25 @@ export default function QuickActionsButton({
     planejador: "Novo planejamento",
     lancamento: "Lançamento",
   };
-  const COR_ICONE: Record<CorVisual, string> = {
-    verde: "bg-white text-emerald-600",
-    teal: "bg-white text-teal-700",
-    azul: "bg-white text-sky-600",
-    roxo: "bg-white text-violet-600",
-    ambar: "bg-white text-amber-600",
-    rosa: "bg-white text-rose-600",
-  } as Record<CorVisual, string>;
-  const acaoLeque = (k: ActionKey): ItemLeque => ({
+  const acaoLeque = (k: ActionKey, tema: Tema): ItemLeque => ({
     id: k,
     rotulo: ROTULO_LEQUE[k] ?? ACTIONS.find((a) => a.key === k)?.label ?? k,
     Icone: VISUAL_ACAO[k].icone,
-    cor: COR_ICONE[VISUAL_ACAO[k].cor] ?? "bg-white text-neutral-700",
+    tema,
     acao: () => handlePick(k),
   });
-  const GAVETAS: { id: string; rotulo: string; Icone: LucideIcon; cor: string; itens: ItemLeque[] }[] = [
+  const GAVETAS: { id: string; rotulo: string; Icone: LucideIcon; tema: Tema; itens: ItemLeque[] }[] = [
     {
       id: "ia",
       rotulo: "Assistente e Cérebro",
       Icone: Sparkles,
-      cor: "bg-violet-100 text-violet-700",
+      tema: TEMAS.ia,
       itens: podeIA
         ? [
-            ...(pathname.startsWith("/insights") ? [] : [{ id: "cerebro", rotulo: "Cérebro", Icone: Brain, cor: "bg-violet-100 text-violet-700", href: "/insights" }]),
-            { id: "assistente", rotulo: "Assistente", Icone: Sparkles, cor: "bg-teal-100 text-teal-800", href: "/assistente" },
+            ...(pathname.startsWith("/insights")
+              ? []
+              : [{ id: "cerebro", rotulo: "Cérebro", sub: "Ideias para vender mais", Icone: Brain, tema: TEMAS.ia, href: "/insights" }]),
+            { id: "assistente", rotulo: "Assistente", sub: "Pergunte o que quiser", Icone: Sparkles, tema: TEMAS.ia, href: "/assistente" },
           ]
         : [],
     },
@@ -274,37 +289,57 @@ export default function QuickActionsButton({
       id: "clientes",
       rotulo: "Clientes",
       Icone: UserPlus,
-      cor: "bg-rose-100 text-rose-700",
-      itens: (["campanha", "indicacao_arte", "tabela", "acesso_planejador", "tarefa", "lead"] as ActionKey[]).filter(tem).map(acaoLeque),
+      tema: TEMAS.clientes,
+      itens: (["campanha", "indicacao_arte", "tabela", "acesso_planejador", "tarefa", "lead"] as ActionKey[])
+        .filter(tem)
+        .map((k) => acaoLeque(k, TEMAS.clientes)),
     },
     {
       id: "dinheiro",
       rotulo: "Dinheiro",
       Icone: Wallet,
-      cor: "bg-amber-100 text-amber-700",
-      itens: (["despesa_voz", "lancamento", "receber"] as ActionKey[]).filter(tem).map(acaoLeque),
+      tema: TEMAS.dinheiro,
+      itens: (["despesa_voz", "lancamento", "receber"] as ActionKey[]).filter(tem).map((k) => acaoLeque(k, TEMAS.dinheiro)),
     },
     {
       id: "agenda",
       rotulo: "Agenda",
       Icone: CalendarDays,
-      cor: "bg-teal-100 text-teal-800",
-      itens: (["planejador", "oferecer_datas", "interesse_data", "evento", "locacao_disparos", "locacao"] as ActionKey[]).filter(tem).map(acaoLeque),
+      tema: TEMAS.agenda,
+      itens: (["planejador", "oferecer_datas", "interesse_data", "evento", "locacao_disparos", "locacao"] as ActionKey[])
+        .filter(tem)
+        .map((k) => acaoLeque(k, TEMAS.agenda)),
     },
   ].filter((g) => g.itens.length > 0);
   const gavetaAberta = GAVETAS.find((g) => g.id === gaveta) ?? null;
+  // Gavetas (de cima para baixo). Ficam acima do quadro "Uso diário".
   const itensLeque: ItemLeque[] = gavetaAberta
-    ? [
-        { id: "voltar", rotulo: "Voltar", Icone: ArrowLeft, cor: "bg-neutral-100 text-neutral-600", acao: () => setGaveta(null) },
-        ...gavetaAberta.itens,
-      ]
-    : [
-        ...GAVETAS.map((g) => ({ id: g.id, rotulo: g.rotulo, Icone: g.Icone, cor: g.cor, gaveta: true, acao: () => setGaveta(g.id) })),
-        // O mais usado fica sempre a um toque, fora das gavetas.
-        ...(tem("receber")
-          ? [{ id: "receber-direto", rotulo: "Receber pagamento", Icone: Banknote, cor: "bg-emerald-500 text-white", acao: () => handlePick("receber") }]
-          : []),
-      ];
+    ? gavetaAberta.itens
+    : GAVETAS.filter((g) => g.id !== "ia").map((g) => ({
+        id: g.id,
+        rotulo: g.rotulo,
+        sub: g.itens.length === 1 ? "1 ação" : `${g.itens.length} ações`,
+        Icone: g.Icone,
+        tema: g.tema,
+        gaveta: true,
+        acao: () => setGaveta(g.id),
+      }));
+  // Uso diário (pedido do dono, 15/12/2026: "coisas que eu uso todos os
+  // dias", embaixo, a um toque, sem entrar em gaveta nem na cliente).
+  const diario: ItemLeque[] = [
+    ...(tem("receber") ? [{ id: "d-receber", rotulo: "Receber pagamento", Icone: Banknote, tema: TEMAS.receber, acao: () => handlePick("receber") }] : []),
+    ...(tem("locacao") ? [{ id: "d-agendar", rotulo: "Agendar cliente", Icone: CalendarPlus, tema: TEMAS.agenda, acao: () => handlePick("locacao") }] : []),
+    ...(tem("locacao_disparos")
+      ? [{ id: "d-disparos", rotulo: "Locação com disparos", Icone: Target, tema: TEMAS.agenda, acao: () => handlePick("locacao_disparos") }]
+      : []),
+    ...(tem("acesso_planejador")
+      ? [{ id: "d-formulario", rotulo: "Link do formulário", Icone: KeyRound, tema: TEMAS.clientes, acao: () => handlePick("acesso_planejador") }]
+      : []),
+    ...(podeIA ? [{ id: "d-assistente", rotulo: "Assistente", Icone: Sparkles, tema: TEMAS.ia, href: "/assistente" }] : []),
+    ...(podeIA && !pathname.startsWith("/insights")
+      ? [{ id: "d-cerebro", rotulo: "Cérebro", Icone: Brain, tema: TEMAS.ia, href: "/insights" }]
+      : []),
+  ];
 
   // No espaço Pessoal o "+" é da Harmonize e não aparece (cada tela pessoal tem o próprio botão).
   if (ehEspacoPessoal(pathname)) return null;
@@ -313,41 +348,90 @@ export default function QuickActionsButton({
 
   return (
     <>
-      {/* Fundo do leque: tocar fora fecha. */}
+      {/* Fundo do leque: escurece e desfoca a tela, com a luz vindo do "+". Tocar fora fecha. */}
       <div
         aria-hidden
         onClick={() => setLeque(false)}
-        className={`fixed inset-0 z-30 bg-black/30 transition-opacity duration-200 ${leque ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed inset-0 z-30 transition-opacity duration-300 ${leque ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        style={{
+          background:
+            "radial-gradient(130% 90% at 100% 100%, rgba(4,60,64,0.82) 0%, rgba(2,6,23,0.62) 55%, rgba(2,6,23,0.45) 100%)",
+          backdropFilter: "blur(5px)",
+          WebkitBackdropFilter: "blur(5px)",
+        }}
       />
       <div
         role="menu"
         aria-hidden={!leque}
-        className={`fixed bottom-[9.25rem] right-4 z-40 flex flex-col items-end gap-3 md:bottom-[5.75rem] ${leque ? "" : "pointer-events-none"}`}
+        className={`fixed bottom-[9.25rem] right-4 z-40 flex flex-col items-end gap-3.5 md:bottom-[5.75rem] ${leque ? "" : "pointer-events-none"}`}
       >
+        {leque && gavetaAberta && (
+          // Cabeçalho da gaveta aberta: o nome dela com o degradê e a volta.
+          <button
+            key={`cab-${gavetaAberta.id}`}
+            type="button"
+            onClick={() => setGaveta(null)}
+            className="leque-item mb-1 flex items-center gap-2 rounded-full py-1.5 pl-2 pr-4 text-sm font-semibold text-white"
+            style={{
+              animationDelay: `${itensLeque.length * 55}ms`,
+              background: "rgba(255,255,255,0.14)",
+              boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.25)",
+            }}
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,0.2)" }}>
+              <ArrowLeft size={16} strokeWidth={2.4} />
+            </span>
+            <gavetaAberta.Icone size={16} strokeWidth={2.2} />
+            {gavetaAberta.rotulo}
+          </button>
+        )}
         {leque &&
           itensLeque.map((item, i) => {
             // Cada item nasce pequeno perto do "+" e cresce com um leve salto,
-            // um depois do outro; trocar de gaveta refaz a animação.
-            const atraso = (itensLeque.length - 1 - i) * 55;
-            const classe = "leque-item flex origin-bottom-right items-center gap-3";
+            // um depois do outro: o ícone gira ao entrar e o rótulo desliza
+            // logo em seguida. Trocar de gaveta refaz a animação.
+            const atraso = (itensLeque.length - 1 - i) * 55 + (gavetaAberta ? 0 : 180);
+            const grande = item.gaveta || item.id === "receber-direto";
             const conteudo = (
               <>
                 <span
-                  className={`rounded-full px-3 py-1.5 text-sm font-semibold shadow-md ${
-                    item.gaveta ? "bg-white text-neutral-900" : "bg-white text-neutral-800"
-                  }`}
+                  className="leque-rotulo flex flex-col items-end rounded-2xl px-3.5 py-1.5 text-right"
+                  style={{
+                    animationDelay: `${atraso + 90}ms`,
+                    background: "rgba(255,255,255,0.97)",
+                    boxShadow: "0 10px 25px -10px rgba(0,0,0,0.45)",
+                  }}
                 >
-                  {item.rotulo}
-                  {item.gaveta && <ChevronRight size={14} className="ml-1 inline-block align-[-2px] text-neutral-400" />}
+                  <span className="flex items-center gap-1 text-[15px] font-bold leading-tight" style={{ color: "#0f172a" }}>
+                    {item.rotulo}
+                    {item.gaveta && <ChevronRight size={15} strokeWidth={2.6} style={{ color: item.tema.texto }} />}
+                  </span>
+                  {item.sub && (
+                    <span className="text-[11px] font-semibold leading-tight" style={{ color: item.tema.texto }}>
+                      {item.sub}
+                    </span>
+                  )}
                 </span>
                 <span
-                  className={`flex items-center justify-center rounded-full shadow-lg ${item.cor} ${item.gaveta ? "h-14 w-14" : "mx-1 h-12 w-12"}`}
+                  className={`leque-icone relative flex items-center justify-center rounded-full text-white ${grande ? "h-[3.75rem] w-[3.75rem]" : "mx-1 h-[3.25rem] w-[3.25rem]"}`}
+                  style={{
+                    animationDelay: `${atraso}ms`,
+                    background: `linear-gradient(140deg, ${item.tema.de} 0%, ${item.tema.para} 100%)`,
+                    boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.45), inset 0 -3px 6px rgba(0,0,0,0.15), 0 10px 26px -6px ${item.tema.brilho}`,
+                  }}
                 >
-                  <item.Icone size={item.gaveta ? 26 : 22} strokeWidth={2} />
+                  {/* Reflexo de vidro no alto do círculo. */}
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-2 top-1 h-1/3 rounded-full"
+                    style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.45), rgba(255,255,255,0))" }}
+                  />
+                  <item.Icone size={grande ? 27 : 23} strokeWidth={2.1} className="relative drop-shadow-sm" />
                 </span>
               </>
             );
             const chave = `${gaveta ?? "raiz"}-${item.id}`;
+            const classe = "leque-item group flex origin-bottom-right items-center gap-3 active:scale-95 transition-transform";
             return item.href ? (
               <Link
                 key={chave}
@@ -372,16 +456,84 @@ export default function QuickActionsButton({
               </button>
             );
           })}
+        {leque && !gavetaAberta && diario.length > 0 && (
+          <div
+            className="leque-item mt-1 w-[min(20rem,calc(100vw-2rem))] rounded-3xl p-3"
+            style={{
+              animationDelay: "0ms",
+              background: "rgba(255,255,255,0.12)",
+              boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.22), 0 18px 40px -16px rgba(0,0,0,0.6)",
+            }}
+          >
+            <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: "rgba(255,255,255,0.75)" }}>
+              Uso diário
+            </p>
+            <div className="grid grid-cols-3 gap-x-1 gap-y-3">
+              {diario.map((item, i) => {
+                const atraso = 40 + i * 45;
+                const dentro = (
+                  <>
+                    <span
+                      className="leque-icone relative flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-2xl text-white"
+                      style={{
+                        animationDelay: `${atraso}ms`,
+                        background: `linear-gradient(140deg, ${item.tema.de} 0%, ${item.tema.para} 100%)`,
+                        boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.45), inset 0 -3px 6px rgba(0,0,0,0.15), 0 10px 22px -8px ${item.tema.brilho}`,
+                      }}
+                    >
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute inset-x-2 top-1 h-1/3 rounded-xl"
+                        style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.4), rgba(255,255,255,0))" }}
+                      />
+                      <item.Icone size={24} strokeWidth={2.1} className="relative drop-shadow-sm" />
+                    </span>
+                    <span
+                      className="leque-rotulo text-center text-[12px] font-semibold leading-tight"
+                      style={{ animationDelay: `${atraso + 80}ms`, color: "#ffffff", textShadow: "0 1px 2px rgba(0,0,0,0.35)" }}
+                    >
+                      {item.rotulo}
+                    </span>
+                  </>
+                );
+                const classe = "flex flex-col items-center gap-1.5 rounded-2xl px-1 py-1 transition-transform active:scale-90";
+                return item.href ? (
+                  <Link key={item.id} href={item.href} role="menuitem" onClick={() => setLeque(false)} className={classe}>
+                    {dentro}
+                  </Link>
+                ) : (
+                  <button key={item.id} type="button" role="menuitem" onClick={item.acao} className={classe}>
+                    {dentro}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
       <button
         onClick={() => setLeque((v) => !v)}
         aria-label={leque ? "Fechar atalhos" : "Abrir atalhos"}
         aria-expanded={leque}
-        className={`fixed bottom-20 right-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-gradient text-white shadow-glow-teal transition hover:brightness-110 active:scale-95 md:bottom-6 ${
-          leque ? "z-40" : "z-20"
+        className={`fixed bottom-20 right-4 flex h-14 w-14 items-center justify-center rounded-full text-white transition-all duration-300 active:scale-90 md:bottom-6 ${
+          leque ? "z-40" : "z-20 bg-brand-gradient shadow-glow-teal hover:brightness-110"
         }`}
+        style={
+          leque
+            ? {
+                background: "linear-gradient(140deg, #1e293b 0%, #020617 100%)",
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.2), 0 0 0 4px rgba(255,255,255,0.12), 0 12px 30px -8px rgba(0,0,0,0.6)",
+              }
+            : undefined
+        }
       >
-        <Plus size={26} strokeWidth={2} className={`transition-transform duration-200 ${leque ? "rotate-45" : ""}`} />
+        {leque && <span aria-hidden className="leque-halo pointer-events-none absolute inset-0 rounded-full" />}
+        <Plus
+          size={26}
+          strokeWidth={2.2}
+          className="relative transition-transform duration-500"
+          style={{ transform: leque ? "rotate(135deg)" : "none", transitionTimingFunction: "cubic-bezier(0.34,1.56,0.64,1)" }}
+        />
       </button>
 
       {menuOpen && (
