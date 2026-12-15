@@ -257,7 +257,7 @@ Somas de dinheiro leem de `rentals_contabilizaveis` e `transactions_contabilizav
 
 ## Assistente e Cérebro no leque do "+" (15/12/2026, pedido do dono; sem migration)
 
-- Na Harmonize fica um botão só no canto, o "+" (`QuickActionsButton`): tocar abre um leque (fundo escurecido, o "+" vira X) com Receber pagamento, Assistente, Cérebro (some no próprio Cérebro) e "Todas as ações" (a folha de sempre, com os grupos Agenda, Dinheiro e Clientes). Tocar fora, Esc ou trocar de tela fecha. Assistente e Cérebro só para quem tem `dashboard` (`podeIA`). Antes (14/12/2026) eram uma cápsula ao lado do "+" que cobria o texto dos cartões. `components/BotoesFlutuantesIA.tsx` ficou só no Pessoal (o Assistente do Pessoal no canto, onde não há "+"). Os balões de lembrete (fatura, indicação) continuam na pilha acima do "+".
+- Na Harmonize fica um botão só no canto, o "+" (`QuickActionsButton`): tocar abre um leque (fundo escurecido, o "+" vira X) com Receber pagamento, Agendar cliente (o Reservar data), Link do formulário (Acessos ao Planejador com o formulário aberto), Assistente, Cérebro (some no próprio Cérebro) e "Todas as ações" (a folha de sempre, com os grupos Agenda, Dinheiro e Clientes). Tocar fora, Esc ou trocar de tela fecha. Assistente e Cérebro só para quem tem `dashboard` (`podeIA`). Antes (14/12/2026) eram uma cápsula ao lado do "+" que cobria o texto dos cartões. `components/BotoesFlutuantesIA.tsx` ficou só no Pessoal (o Assistente do Pessoal no canto, onde não há "+"). Os balões de lembrete (fatura, indicação) continuam na pilha acima do "+".
 
 ## Diálogos e avisos
 

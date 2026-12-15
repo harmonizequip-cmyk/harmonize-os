@@ -238,6 +238,13 @@ export default function QuickActionsButton({
       ? [{ rotulo: "Cérebro", Icone: Brain, cor: "bg-violet-100 text-violet-700", href: "/insights" }]
       : []),
     ...(podeIA ? [{ rotulo: "Assistente", Icone: Sparkles, cor: "bg-teal-100 text-teal-800", href: "/assistente" }] : []),
+    // Link do formulário e agendamento também no leque (pedido do dono, 15/12/2026).
+    ...(visibleActions.some((a) => a.key === "acesso_planejador")
+      ? [{ rotulo: "Link do formulário", Icone: KeyRound, cor: "bg-white text-violet-700", acao: () => handlePick("acesso_planejador") }]
+      : []),
+    ...(visibleActions.some((a) => a.key === "locacao")
+      ? [{ rotulo: "Agendar cliente", Icone: CalendarPlus, cor: "bg-white text-teal-700", acao: () => handlePick("locacao") }]
+      : []),
     ...(podeReceber
       ? [{ rotulo: "Receber pagamento", Icone: Banknote, cor: "bg-emerald-500 text-white", acao: () => handlePick("receber") }]
       : []),
