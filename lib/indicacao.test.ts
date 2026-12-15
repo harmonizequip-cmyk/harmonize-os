@@ -155,3 +155,17 @@ describe("prorrogar voucher", () => {
     expect(lerDiasProrrogar(null)).toBeNull();
   });
 });
+
+describe("mensagens para a cliente encaminhar", () => {
+  it("a da cliente avisa que o link vem abaixo e não leva o link", () => {
+    const m = mensagemLinkIndicacao("Olá, Dra. Ana!", "https://x/i/1", { encaminharAbaixo: true });
+    expect(m).not.toContain("https://x/i/1");
+    expect(m).toContain("encaminhar");
+  });
+  it("a de encaminhar leva o link e não fala como a Harmonize", () => {
+    const m = mensagemConviteColega("https://x/i/1");
+    expect(m).toContain("https://x/i/1");
+    expect(m).toContain("meu link");
+    expect(m).not.toContain("—");
+  });
+});

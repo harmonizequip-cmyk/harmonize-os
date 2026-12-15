@@ -77,11 +77,14 @@ export default function ArteIndicacaoModal({ cliente: clienteFixo, onClose }: { 
   }, [tipo, logo, deQuem]);
 
   const saudacao = pessoa ? saudacaoCurta(pessoa) : "Olá!";
+  // Duas mensagens (pedido do dono, 15/12/2026): a 1ª explica o programa à
+  // cliente; a 2ª é só o texto que ELA encaminha às colegas, com o link dela,
+  // sem nada da Harmonize no meio, para não precisar editar.
   const mensagem =
     tipo === "programa"
-      ? mensagemLinkIndicacao(saudacao, link)
+      ? mensagemLinkIndicacao(saudacao, link, { encaminharAbaixo: true })
       : link
-        ? `${saudacao} Fiz esta arte para você mandar às suas colegas. Encaminhe a imagem junto com este texto:\n\n${mensagemConviteColega(link)}`
+        ? mensagemConviteColega(link)
         : `${saudacao} Fiz esta arte para você mandar às suas colegas, junto com o seu link de indicação.`;
 
   function baixar() {
@@ -92,6 +95,14 @@ export default function ArteIndicacaoModal({ cliente: clienteFixo, onClose }: { 
     a.click();
   }
 
+  // Depois da 1ª, já deixa a 2ª pronta na tela.
+  function depoisDeMandar() {
+    if (tipo === "programa" && link) {
+      setTipo("presente");
+      setNota("Pronto! Agora mande esta segunda: é a que ela só encaminha para as colegas.");
+    }
+  }
+
   async function mandar() {
     if (!arquivo || !cliente) return;
     setNota(null);
@@ -99,6 +110,7 @@ export default function ArteIndicacaoModal({ cliente: clienteFixo, onClose }: { 
       try {
         navigator.clipboard?.writeText(mensagem).catch(() => undefined);
         await navigator.share({ files: [arquivo], text: mensagem });
+        depoisDeMandar();
         return;
       } catch (e) {
         if ((e as Error)?.name === "AbortError") return;
@@ -109,6 +121,7 @@ export default function ArteIndicacaoModal({ cliente: clienteFixo, onClose }: { 
     if (wa) {
       window.open(wa, "_blank");
       setNota("Baixei a imagem e abri a conversa com o texto pronto. Falta só anexar a imagem.");
+      depoisDeMandar();
     } else {
       await navigator.clipboard?.writeText(mensagem).catch(() => undefined);
       setNota("Baixei a imagem e copiei o texto. Mande pelo WhatsApp.");
@@ -153,8 +166,8 @@ export default function ArteIndicacaoModal({ cliente: clienteFixo, onClose }: { 
         <div className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-neutral-100 p-1">
           {(
             [
-              { id: "programa", rotulo: "Para a cliente", Icone: Megaphone },
-              { id: "presente", rotulo: "Para a colega", Icone: Gift },
+              { id: "programa", rotulo: "1. Para ela", Icone: Megaphone },
+              { id: "presente", rotulo: "2. Para ela encaminhar", Icone: Gift },
             ] as const
           ).map((a) => (
             <button

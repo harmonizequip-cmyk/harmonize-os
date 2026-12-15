@@ -181,14 +181,19 @@ export function tempoRestante(expiraEm: string, agora: number): { dias: number; 
 /** Mensagem que a cliente recebe com o próprio link para indicar. */
 // Curta e com emoji (pedido do dono, 15/12/2026: "chato de ler"; a arte já
 // explica os degraus de 10, 15 e 20%, então o texto só dá o gancho).
-export function mensagemLinkIndicacao(saudacao: string, link: string | null): string {
+export function mensagemLinkIndicacao(saudacao: string, link: string | null, opcoes: { encaminharAbaixo?: boolean } = {}): string {
+  // encaminharAbaixo: o link vai na mensagem seguinte, pronta para ela
+  // encaminhar às colegas (mensagemConviteColega), então aqui só se avisa.
+  const fim = link
+    ? opcoes.encaminharAbaixo
+      ? ["Logo abaixo vai uma mensagem pronta com o seu link. É só encaminhar para as colegas 👇"]
+      : [`É só mandar este link para ela (vale ${DIAS_LINK_INDICACAO} dias) 😉`, link]
+    : ["Quer que eu te mande o seu link de indicação? 😉"];
   return [
     `${saudacao} 🎁`,
     `Agora cada colega que você indicar e alugar o HIPRO vira desconto para você: de ${PERCENTUAL_INDICACAO}% até ${PERCENTUAL_INDICACAO_NIVEL_2}% na sua próxima locação. E ela ainda ganha ${PERCENTUAL_INDICACAO}% na primeira.`,
     "",
-    ...(link
-      ? [`É só mandar este link para ela (vale ${DIAS_LINK_INDICACAO} dias) 😉`, link]
-      : ["Quer que eu te mande o seu link de indicação? 😉"]),
+    ...fim,
   ].join("\n");
 }
 
@@ -311,11 +316,13 @@ export interface ResumoIndicacoes {
 }
 
 /** Texto que a cliente manda para a colega com o link dela (vai junto da arte do presente). */
+// Texto que a cliente ENCAMINHA às colegas, escrito como se fosse ela
+// falando (por isso sem saudação da Harmonize), com o link pessoal dela.
 export function mensagemConviteColega(link: string): string {
   return [
-    `Oi! Tenho um presente para você: ${PERCENTUAL_INDICACAO}% de desconto na sua primeira locação do HIPRO com a Harmonize. Eu uso e indico!`,
+    `Oi! 🎁 Tenho um presente para você: ${PERCENTUAL_INDICACAO}% de desconto na sua primeira locação do HIPRO com a Harmonize. Eu uso e recomendo!`,
     "",
-    `É só tocar no meu link e fazer o cadastro (vale ${DIAS_LINK_INDICACAO} dias):`,
+    `É só tocar no meu link e fazer seu cadastro (vale ${DIAS_LINK_INDICACAO} dias):`,
     link,
   ].join("\n");
 }
