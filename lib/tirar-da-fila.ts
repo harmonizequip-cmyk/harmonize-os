@@ -121,3 +121,40 @@ export function interessadosPorDia(
 export function vezNaData(lista: InteressadoDia[] | undefined): InteressadoDia | null {
   return lista?.find((p) => !p.prazoVencido) ?? null;
 }
+
+const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/**
+ * Resumo das datas que a cliente pediu, para perguntar se ela fica com alguma
+ * (pedido do dono, 15/12/2026: "a Nalva escolheu algumas datas, quero perguntar
+ * se ela vai ficar com alguma"). Livre e ela é a primeira da fila = "livre para
+ * você"; o resto = ainda sem vaga, ela segue na lista de espera. Sempre lembra
+ * que só vira reserva com a taxa paga.
+ */
+export function mensagemConfirmarDatas(opcoes: {
+  saudacao: string;
+  datas: { data: string; posicao: number; livre: boolean }[];
+  taxa?: number | null;
+}): string {
+  const linhas = [...opcoes.datas]
+    .sort((a, b) => a.data.localeCompare(b.data))
+    .map((d) => {
+      const dt = new Date(`${d.data}T12:00:00Z`);
+      const dm = `${d.data.slice(8, 10)}/${d.data.slice(5, 7)}`;
+      const estado = d.livre && d.posicao === 1 ? "livre para você ✅" : "ainda sem vaga, você segue na lista de espera";
+      return `• ${dm} (${DIAS_SEMANA[dt.getUTCDay()]}): ${estado}`;
+    });
+  const algumaLivre = opcoes.datas.some((d) => d.livre && d.posicao === 1);
+  const valor = opcoes.taxa && opcoes.taxa > 0 ? ` (${opcoes.taxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})` : "";
+  const pergunta = algumaLivre
+    ? "Vai querer ficar com alguma delas? 😊"
+    : "Ainda tem interesse nessas datas? Se quiser, te mando outras opções livres 😊";
+  return [
+    `${opcoes.saudacao} Você tinha me pedido estas datas:`,
+    "",
+    ...linhas,
+    "",
+    pergunta,
+    `Lembrando que só vira reserva com o pagamento da taxa de reserva${valor}.`,
+  ].join("\n");
+}

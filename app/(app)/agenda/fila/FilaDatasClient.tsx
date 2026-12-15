@@ -19,7 +19,7 @@ import { abrirAnotarInteresse, alertasDaFila, anotacaoAvisoListaEspera, anotacao
 import { somarDias } from "@/lib/period";
 import type { PrazoComCliente } from "@/lib/carregar-prazos";
 import { textoHoras } from "@/lib/fila-datas";
-import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente } from "@/lib/tirar-da-fila";
+import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, mensagemConfirmarDatas } from "@/lib/tirar-da-fila";
 import ReservarHiproModal from "../ReservarHiproModal";
 import { buildWhatsAppLink } from "@/lib/format";
 import { saudacaoCurta } from "@/lib/saudacao";
@@ -362,6 +362,31 @@ export default function FilaDatasClient({
                 })}
               </ul>
               <p className="line-clamp-2 text-xs text-neutral-500">{p.texto}</p>
+              {!somenteLeitura && (() => {
+                const link = buildWhatsAppLink(
+                  p.cliente.whatsapp,
+                  mensagemConfirmarDatas({
+                    saudacao: saud(p.cliente),
+                    taxa,
+                    datas: g.datas.map((x) => ({ data: x.data, posicao: x.posicao, livre: dataAtendivel(x.situacao) })),
+                  })
+                );
+                return link ? (
+                  <a
+                    href={link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-conversa-cliente={g.clientId}
+                    data-conversa-nome={nomeDe(p.cliente)}
+                    data-conversa-origem="agenda"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#25D366] py-2.5 text-sm font-semibold text-white"
+                  >
+                    <MessageCircle size={16} /> Perguntar se fica com alguma {g.datas.length === 1 ? "data" : `das ${g.datas.length} datas`}
+                  </a>
+                ) : (
+                  <p className="text-xs text-neutral-500">Sem WhatsApp no cadastro para perguntar.</p>
+                );
+              })()}
               {!somenteLeitura && g.datas.length > 1 && (
                 <button
                   type="button"
