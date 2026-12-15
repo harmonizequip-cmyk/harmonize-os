@@ -34,10 +34,13 @@ import type { PricingConfig, MentoriaPricingConfig } from "@/lib/rental-pricing"
 import NovoEventoModal from "./NovoEventoModal";
 import EditarEventoModal from "./EditarEventoModal";
 import ReservarHiproModal from "./ReservarHiproModal";
+import MelhoresDatasModal from "@/components/MelhoresDatasModal";
 import AvailabilityImageModal from "@/components/AvailabilityImageModal";
 import { avisar } from "@/components/Dialogos";
 import HeroTela from "@/components/ui/HeroTela";
-import { CalendarCheck, Clock3, MapPin, MessageCircle, Navigation } from "lucide-react";
+import { CalendarCheck, CalendarHeart, Clock3, MapPin, MessageCircle, Navigation, Star } from "lucide-react";
+import { vezNaData, type InteressadoDia } from "@/lib/tirar-da-fila";
+import { rotuloOrigemPedido, textoDataHora } from "@/lib/fila-datas";
 
 // `hex` é a mesma cor de `dot`, só que em valor puro — necessário porque o
 // indicador do dia no calendário (abaixo) usa conic-gradient via style
@@ -207,6 +210,8 @@ export default function AgendaClient({
   bloqueios = [],
   creditos = {},
   taxaAvisada = {},
+  interessados = {},
+  erroInteressados = null,
 }: {
   initialEvents: EventRow[];
   clients: ClientOption[];
@@ -220,6 +225,9 @@ export default function AgendaClient({
   creditos?: Record<string, SaldoCredito>;
   /** Reservas em que a cliente avisou pelo portal que pagou a taxa (id → quando). */
   taxaAvisada?: Record<string, string>;
+  /** Data → quem tem interesse (fila de datas), na ordem de preferência. */
+  interessados?: Record<string, InteressadoDia[]>;
+  erroInteressados?: string | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -232,6 +240,10 @@ export default function AgendaClient({
   const [addChooserOpen, setAddChooserOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [reservaModalOpen, setReservaModalOpen] = useState(false);
+  // Reservar direto para uma interessada da data (cartão "Interessadas nesta data").
+  const [reservaPara, setReservaPara] = useState<{ id: string; nome: string } | null>(null);
+  // Oferecer outras datas a quem estava atrás na fila (data já preenchida).
+  const [outrasPara, setOutrasPara] = useState<{ id: string; nome: string; data: string | null } | null>(null);
   // Atalho "Nova reserva" do ícone do app: /agenda?acao=reservar.
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -966,6 +978,14 @@ export default function AgendaClient({
 
             return (
               <div key={key} className="relative mx-auto flex h-10 w-10 items-center justify-center">
+                {aba === "atendimentos" && (interessados[key]?.length ?? 0) > 0 && (
+                  <span
+                    className="pointer-events-none absolute -right-0.5 -top-0.5 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[9px] font-bold text-white ring-2 ring-white"
+                    title="Pessoas com interesse nesta data"
+                  >
+                    {interessados[key].length}
+                  </span>
+                )}
                 {bloqueiosPorDia.has(key) && (
                   <span
                     className="pointer-events-none absolute bottom-0 left-1/2 h-[3px] w-5 -translate-x-1/2 rounded-full bg-neutral-400"
@@ -992,7 +1012,8 @@ export default function AgendaClient({
 
       <p className="text-[11px] text-neutral-400">
         Anel claro no dia = pré-reserva (taxa de reserva pendente). Anel com a cor cheia = agendamento (taxa paga ou
-        isenta). Traço cinza embaixo do dia = HIPRO bloqueado (manutenção, recesso).
+        isenta). Traço cinza embaixo do dia = HIPRO bloqueado (manutenção, recesso). Número roxo no canto = pessoas
+        com interesse na data (ainda não é reserva).
       </p>
 
       <div>
@@ -1032,6 +1053,93 @@ export default function AgendaClient({
         )}
 
         <div className="space-y-2">
+          {aba === "atendimentos" && erroInteressados && (
+            <p className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">Não consegui ler quem tem interesse nas datas: {erroInteressados}</p>
+          )}
+          {aba === "atendimentos" && (interessados[selectedDate]?.length ?? 0) > 0 && (() => {
+            const lista = interessados[selectedDate];
+            const vez = vezNaData(lista);
+            // Dia cheio: os dois HIPROs com atendimento ou bloqueio.
+            const ocupados = new Set(
+              eventosDaAba
+                .filter((e) => (e.event_type === "hipro_1" || e.event_type === "hipro_2") && e.status !== "cancelada" && diasDoPeriodo(e.date_start, e.date_end).includes(selectedDate))
+                .map((e) => e.event_type)
+            );
+            const bloq = bloqueiosPorDia.get(selectedDate)?.length ?? 0;
+            const cheio = ocupados.size + bloq >= 2;
+            return (
+              <section className="space-y-2 rounded-xl border border-violet-200 bg-violet-50 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-violet-900">
+                    <CalendarHeart size={16} /> {lista.length === 1 ? "1 pessoa interessada" : `${lista.length} pessoas interessadas`} nesta data
+                  </p>
+                  <Link href="/agenda/fila" className="flex-shrink-0 text-xs font-semibold text-violet-800 underline">
+                    Ver na fila
+                  </Link>
+                </div>
+                <p className="text-xs text-violet-800">Ainda não é reserva. Quem pediu primeiro tem a preferência.</p>
+                <ol className="space-y-1.5">
+                  {lista.map((p) => {
+                    const ehVez = vez?.clientId === p.clientId;
+                    return (
+                      <li key={p.clientId} className={`flex items-center gap-2 rounded-lg bg-white p-2 ${ehVez ? "ring-1 ring-violet-400" : ""}`}>
+                        <span className={`flex h-6 w-8 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${ehVez ? "bg-violet-600 text-white" : "bg-neutral-100 text-neutral-600"}`}>
+                          {p.posicao}ª
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-neutral-900">
+                            <Link href={`/clientes/${p.clientId}`}>{p.nome}</Link>
+                            {ehVez && (
+                              <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-800">
+                                <Star size={10} /> Preferência
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-neutral-500">
+                            Pediu em {textoDataHora(p.pediuEm)} · {rotuloOrigemPedido(p.origem)}
+                            {p.naoAvisada && <span className="font-semibold text-amber-700"> · não avisada de que não é reserva</span>}
+                            {p.prazoAte && (
+                              <span className={p.prazoVencido ? "font-semibold text-rose-700" : "font-semibold text-amber-700"}>
+                                {p.prazoVencido ? " · prazo vencido" : ` · prazo até ${textoDataHora(p.prazoAte)}`}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        {cheio ? (
+                          <button
+                            type="button"
+                            onClick={() => setOutrasPara({ id: p.clientId, nome: p.nome, data: selectedDate })}
+                            className="flex-shrink-0 rounded-lg border border-violet-300 px-2.5 py-1.5 text-xs font-semibold text-violet-800"
+                          >
+                            Outras datas
+                          </button>
+                        ) : (
+                          <div className="flex flex-shrink-0 flex-col gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setReservaPara({ id: p.clientId, nome: p.nome })}
+                              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${ehVez ? "bg-violet-700 text-white" : "border border-violet-300 text-violet-800"}`}
+                            >
+                              Reservar
+                            </button>
+                            {!ehVez && (
+                              <button
+                                type="button"
+                                onClick={() => setOutrasPara({ id: p.clientId, nome: p.nome, data: null })}
+                                className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-violet-800 underline"
+                              >
+                                Outras datas
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            );
+          })()}
           {(bloqueiosPorDia.get(selectedDate) ?? []).map((b) => (
             <div
               key={b.id}
@@ -1081,9 +1189,30 @@ export default function AgendaClient({
           clients={clients}
           equipments={equipments}
           defaultDate={selectedDate}
+          interessados={interessados}
           onClose={() => setReservaModalOpen(false)}
           onCreated={handleCreated}
         />
+      )}
+
+      {reservaPara && (
+        <ReservarHiproModal
+          clients={clients}
+          equipments={equipments}
+          defaultDate={selectedDate}
+          fixedClientId={reservaPara.id}
+          fixedClientName={reservaPara.nome}
+          interessados={interessados}
+          onClose={() => setReservaPara(null)}
+          onCreated={() => {
+            setReservaPara(null);
+            handleCreated();
+          }}
+        />
+      )}
+
+      {outrasPara && (
+        <MelhoresDatasModal clienteId={outrasPara.id} nome={outrasPara.nome} dataPreenchida={outrasPara.data} onClose={() => setOutrasPara(null)} />
       )}
 
       {editingEvent && (

@@ -69,3 +69,55 @@ export function filaPorCliente<P extends { clientId: string; pediuEm: string }, 
   }
   return [...mapa.values()].sort((a, b) => a.datas[0].data.localeCompare(b.datas[0].data) || a.pediuEm.localeCompare(b.pediuEm));
 }
+
+/** Quem tem interesse numa data, para a Agenda (15/12/2026, pedido do dono). */
+export interface InteressadoDia {
+  clientId: string;
+  nome: string;
+  posicao: number;
+  pediuEm: string;
+  origem: string;
+  naoAvisada: boolean;
+  prazoAte: string | null;
+  prazoVencido: boolean;
+}
+
+/**
+ * Data → interessadas na ordem da fila. Quem deixou o prazo vencer já vem
+ * depois de quem está no prazo (a ordem da fila); a "vez" é a primeira sem prazo vencido.
+ */
+export function interessadosPorDia(
+  datas: {
+    data: string;
+    fila: {
+      clientId: string;
+      pediuEm: string;
+      origem: string;
+      naoAvisada?: boolean;
+      prazoAte?: string | null;
+      prazoVencido?: boolean;
+      cliente: { display_name: string | null; name: string | null };
+    }[];
+  }[]
+): Record<string, InteressadoDia[]> {
+  const saida: Record<string, InteressadoDia[]> = {};
+  for (const d of datas) {
+    if (d.fila.length === 0) continue;
+    saida[d.data] = d.fila.map((p, i) => ({
+      clientId: p.clientId,
+      nome: p.cliente.display_name || p.cliente.name || "Sem nome",
+      posicao: i + 1,
+      pediuEm: p.pediuEm,
+      origem: p.origem,
+      naoAvisada: !!p.naoAvisada,
+      prazoAte: p.prazoAte ?? null,
+      prazoVencido: !!p.prazoVencido,
+    }));
+  }
+  return saida;
+}
+
+/** A vez na data: a primeira da fila com o prazo em dia (ou sem prazo). */
+export function vezNaData(lista: InteressadoDia[] | undefined): InteressadoDia | null {
+  return lista?.find((p) => !p.prazoVencido) ?? null;
+}

@@ -197,9 +197,19 @@ export function textoDatas(datas: string[]): string {
 }
 
 /** Mensagem do WhatsApp com as datas escolhidas (frase fixa, saudação da pessoa). */
-export function mensagemMelhoresDatas(saudacao: string, mes: string, datas: string[]): string {
+export function mensagemMelhoresDatas(saudacao: string, mes: string, datas: string[], preenchida?: string | null): string {
   const lista = textoDatas(datas);
   const unicas = new Set(datas).size;
+  if (preenchida) {
+    // Pedido do dono (15/12/2026): a data que ela queria foi reservada por quem
+    // estava na frente da fila; oferecer outras com a imagem.
+    const [, m, d] = preenchida.split("-");
+    const frase =
+      unicas === 1
+        ? `O dia ${d}/${m} que você pediu acabou sendo reservado por quem estava na frente da fila. Tenho esta outra data livre em ${nomeDoMes(mes)}: ${lista}. Funciona para você?`
+        : `O dia ${d}/${m} que você pediu acabou sendo reservado por quem estava na frente da fila. Tenho estas outras datas livres em ${nomeDoMes(mes)}: ${lista}. Alguma funciona para você?`;
+    return `${saudacao}\n\n${frase}`;
+  }
   const frase =
     unicas === 1
       ? `Tenho esta data livre em ${nomeDoMes(mes)}: ${lista}. Funciona para você?`

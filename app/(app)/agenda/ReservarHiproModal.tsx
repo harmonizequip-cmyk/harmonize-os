@@ -2,6 +2,7 @@
 
 import { avisarReservaCriada } from "@/lib/fila-datas";
 import { useEffect, useState } from "react";
+import { vezNaData, type InteressadoDia } from "@/lib/tirar-da-fila";
 import VinculoCampanha, { vincularCampanha } from "@/components/VinculoCampanha";
 import { createClient } from "@/lib/supabase/client";
 import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
@@ -29,6 +30,7 @@ export default function ReservarHiproModal({
   defaultDate,
   fixedClientId,
   fixedClientName,
+  interessados,
   onClose,
   onCreated,
 }: {
@@ -37,6 +39,8 @@ export default function ReservarHiproModal({
   defaultDate?: string;
   fixedClientId?: string;
   fixedClientName?: string;
+  /** Data → quem tem interesse (fila de datas), para avisar quem pediu antes. */
+  interessados?: Record<string, InteressadoDia[]>;
   onClose: () => void;
   onCreated: () => void;
 }) {
@@ -243,6 +247,40 @@ export default function ReservarHiproModal({
               className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
             />
           </div>
+
+          {(() => {
+            const lista = interessados?.[eventDate] ?? [];
+            if (lista.length === 0) return null;
+            const vez = vezNaData(lista);
+            const outra = vez && clientId && vez.clientId !== clientId;
+            return (
+              <div className={`space-y-1.5 rounded-lg border p-3 text-xs ${outra ? "border-amber-300 bg-amber-50 text-amber-900" : "border-violet-200 bg-violet-50 text-violet-900"}`}>
+                <p className="font-semibold">
+                  {outra
+                    ? `${vez!.nome} pediu esta data antes e tem a preferência. Confirme com ela antes de reservar para outra pessoa.`
+                    : `${lista.length === 1 ? "1 pessoa tem" : `${lista.length} pessoas têm`} interesse nesta data:`}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {lista.map((p) => {
+                    const podeEscolher = !isFixedClient && localClients.some((c) => c.id === p.clientId);
+                    return (
+                      <button
+                        key={p.clientId}
+                        type="button"
+                        disabled={!podeEscolher}
+                        onClick={() => setSelectedClientId(p.clientId)}
+                        className={`rounded-full px-2 py-1 font-semibold ${p.clientId === clientId ? "bg-violet-700 text-white" : "bg-white text-neutral-800 ring-1 ring-neutral-200"} disabled:cursor-default`}
+                      >
+                        {p.posicao}ª {p.nome}
+                        {p.prazoVencido ? " (prazo vencido)" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!isFixedClient && <p className="text-[11px] opacity-80">Toque no nome para reservar para ela.</p>}
+              </div>
+            );
+          })()}
 
           <div>
             <label className="mb-1 block text-xs font-medium text-neutral-600">

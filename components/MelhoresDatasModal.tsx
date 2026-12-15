@@ -133,17 +133,20 @@ export default function MelhoresDatasModal({
   clienteId,
   nome,
   onClose,
+  dataPreenchida,
 }: {
   clienteId: string;
   nome?: string | null;
   onClose: () => void;
+  /** Data que ela pediu e foi reservada por outra: a mensagem explica e oferece estas. */
+  dataPreenchida?: string | null;
 }) {
   const prefs = usePreferencias();
   const { pertoKm, raioKm } = prefs.encaixe;
   const hoje = useMemo(() => hojeLocal(), []);
   const mesMinimo = hoje.slice(0, 7);
   const mesMaximo = somarMeses(mesMinimo, 12);
-  const [mes, setMes] = useState(() => mesPadrao(hoje));
+  const [mes, setMes] = useState(() => (dataPreenchida && dataPreenchida.slice(0, 7) >= mesMinimo ? dataPreenchida.slice(0, 7) : mesPadrao(hoje)));
   const [pessoa, setPessoa] = useState<Pessoa | null>(null);
   const [mapa, setMapa] = useState<Readonly<MapaCidades> | null>(null);
   const [agendas, setAgendas] = useState<Record<string, AgendaMes>>({});
@@ -265,7 +268,7 @@ export default function MelhoresDatasModal({
 
   const escolhidas = [...selecionadas].filter((d) => datas?.some((x) => x.data === d));
   const saudacao = saudacaoCurta({ name: pessoa?.nome, treatment: pessoa?.tratamento, displayName: pessoa?.nomeCurto });
-  const linkZap = escolhidas.length ? buildWhatsAppLink(pessoa?.whatsapp, mensagemMelhoresDatas(saudacao, mes, escolhidas)) : null;
+  const linkZap = escolhidas.length ? buildWhatsAppLink(pessoa?.whatsapp, mensagemMelhoresDatas(saudacao, mes, escolhidas, dataPreenchida)) : null;
   const motivoZap = !pessoa ? "carregando..." : !pessoa.whatsapp ? "sem WhatsApp no cadastro" : escolhidas.length === 0 ? "marque ao menos uma data" : null;
 
   async function copiar() {
@@ -282,7 +285,7 @@ export default function MelhoresDatasModal({
   const [imagem, setImagem] = useState<{ url: string; arquivo: File } | null>(null);
   const [gerando, setGerando] = useState(false);
   useEffect(() => () => { if (imagem) URL.revokeObjectURL(imagem.url); }, [imagem]);
-  const textoMensagem = escolhidas.length ? mensagemMelhoresDatas(saudacao, mes, escolhidas) : "";
+  const textoMensagem = escolhidas.length ? mensagemMelhoresDatas(saudacao, mes, escolhidas, dataPreenchida) : "";
 
   async function gerarImagem() {
     if (!escolhidas.length) return avisar("Marque ao menos uma data.", "erro");
@@ -378,6 +381,12 @@ export default function MelhoresDatasModal({
               <X size={16} />
             </button>
           </div>
+
+          {dataPreenchida && (
+            <p className="mt-3 rounded-xl bg-violet-50 px-3 py-2 text-xs text-violet-900">
+              Ela queria o dia {dataPreenchida.slice(8, 10)}/{dataPreenchida.slice(5, 7)}, que foi reservado por quem estava na frente. Marque outras datas: a mensagem já explica.
+            </p>
+          )}
 
           {/* Cidade: só aparece para quem atende em mais de uma */}
           {pessoa && pessoa.cidades.length > 1 && (

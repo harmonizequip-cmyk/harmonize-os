@@ -211,6 +211,9 @@ describe("textos", () => {
       "Olá, Dra. Ana!\n\nTenho estas datas livres em novembro: qui 12/11 e sáb 14/11. Qual funciona melhor para você?"
     );
     expect(mensagemMelhoresDatas("Olá!", "2026-11", ["2026-11-12"])).toBe("Olá!\n\nTenho esta data livre em novembro: qui 12/11. Funciona para você?");
+    expect(mensagemMelhoresDatas("Olá!", "2026-11", ["2026-11-12"], "2026-11-10")).toBe(
+      "Olá!\n\nO dia 10/11 que você pediu acabou sendo reservado por quem estava na frente da fila. Tenho esta outra data livre em novembro: qui 12/11. Funciona para você?"
+    );
   });
 });
 

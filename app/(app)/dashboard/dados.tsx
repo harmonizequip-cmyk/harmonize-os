@@ -947,6 +947,32 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       nivel: "atencao",
     });
   }
+  // Data pedida livre chegando (até DIAS_CHEGANDO dias) e ainda sem reserva:
+  // a vez já foi avisada, mas não pagou a taxa (15/12/2026, pedido do dono).
+  // Prazo vencido já cai em "prazos-datas"; quem não foi avisada, em "data-liberada".
+  const livresChegando = filaDatas.filter((d) => {
+    if (!dataAtendivel(d.situacao) || d.data <= todayStr || d.data > somarDias(todayStr, DIAS_CHEGANDO)) return false;
+    const vez = d.fila.find((p) => !p.prazoVencido);
+    return !!vez && !!vez.ofertaEm;
+  });
+  if (livresChegando.length > 0) {
+    const d0 = livresChegando[0];
+    const vez = d0.fila.find((p) => !p.prazoVencido)!;
+    avisos.push({
+      id: "data-chegando-livre",
+      icone: "agenda",
+      texto:
+        livresChegando.length === 1
+          ? `Dia ${dm(d0.data)} chegando e ainda sem reserva`
+          : `${livresChegando.length} datas pedidas chegando sem reserva`,
+      detalhe:
+        livresChegando.length === 1
+          ? `${nomeFila(vez.cliente)} foi avisada e não pagou a taxa: confirmar com ela ou passar para a próxima`
+          : "Quem foi avisada ainda não pagou a taxa: confirmar ou passar para a próxima",
+      href: "/agenda/fila",
+      nivel: "atencao",
+    });
+  }
   if (alertasFila.passaram.length > 0) {
     const pessoas = alertasFila.passaram.flatMap((d) => d.pessoas);
     const p0 = alertasFila.passaram[0];
