@@ -3,6 +3,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { somarDias } from "./period";
+import { semOfertasDesistidas } from "./tirar-da-fila";
 import { ofertasDasAnotacoes, prazosParaAvisar, type AnotacaoFila, type Oferta, type PrazoParaAvisar } from "./fila-datas";
 
 export type ClientePrazo = { id: string; name: string | null; display_name: string | null; treatment: string | null; whatsapp: string | null };
@@ -14,7 +15,7 @@ export async function carregarPrazos(supabase: SupabaseClient, hoje: string): Pr
     supabase
       .from("cliente_anotacoes")
       .select("client_id, texto, created_at, origem")
-      .or("texto.ilike.Avisei que o dia%,texto.ilike.Prorroguei o prazo do dia%")
+      .or("texto.ilike.Avisei que o dia%,texto.ilike.Prorroguei o prazo do dia%,texto.ilike.%desisti%")
       .gte("created_at", desde)
       .limit(1000),
     supabase
@@ -45,7 +46,8 @@ export async function carregarPrazos(supabase: SupabaseClient, hoje: string): Pr
     }
   }
   const prazos = prazosParaAvisar({
-    ofertas,
+    // Quem desistiu da data depois de avisada (Tirar da fila) não tem mais prazo.
+    ofertas: semOfertasDesistidas(ofertas, (an.data ?? []) as AnotacaoFila[]),
     preReservas: eventos.filter((e) => e.status === "pre_reserva" && e.taxa_status === "pendente" && !e.rental_id && !e.confirmed),
     reservas: eventos,
     agora: new Date().toISOString(),

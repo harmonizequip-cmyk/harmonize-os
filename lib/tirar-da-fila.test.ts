@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, semOfertasDesistidas } from "./tirar-da-fila";
+import { anotacaoOferta, filaCompleta } from "./fila-datas";
+import { interessesAnotados } from "./interesse-anotacoes";
+
+const a = (client_id: string, texto: string, created_at: string, origem = "digitada") => ({ client_id, texto, created_at, origem });
+const pedido = a("nalva", "Pediu pelo portal as datas: 28/12/2026, 29/12/2026, 06/01/2027.", "2026-12-07T22:53:00Z", "portal");
+
+describe("tirar da fila", () => {
+  it("tira só a data escolhida", () => {
+    const t = anotacaoTirarDaFila(["2026-12-29"]);
+    expect(t).toBe("Desistiu da fila de espera (tirada pela Harmonize) das datas: 29/12/2026.");
+    const { filas } = filaCompleta([pedido, a("nalva", t, "2026-12-15T10:00:00Z")], "2026-12-15");
+    expect(filas.has("2026-12-29")).toBe(false);
+    expect(filas.get("2026-12-28")!.map((p) => p.clientId)).toEqual(["nalva"]);
+    expect(filas.get("2027-01-06")!.map((p) => p.clientId)).toEqual(["nalva"]);
+  });
+  it("tira de todas e some do Encaixe", () => {
+    const t = anotacaoTirarDaFila(["2027-01-06", "2026-12-28", "2026-12-29"]);
+    expect(t).toContain("28/12/2026, 29/12/2026, 06/01/2027");
+    const lista = [pedido, a("nalva", t, "2026-12-15T10:00:00Z")];
+    expect(filaCompleta(lista, "2026-12-15").filas.size).toBe(0);
+    expect(interessesAnotados(lista, "2026-12-15").has("nalva")).toBe(false);
+  });
+  it("pedir de novo depois volta para o fim", () => {
+    const lista = [
+      pedido,
+      a("ana", "Pediu pelo portal as datas: 29/12/2026.", "2026-12-08T10:00:00Z", "portal"),
+      a("nalva", anotacaoTirarDaFila(["2026-12-29"]), "2026-12-15T10:00:00Z"),
+      a("nalva", "Pediu pelo portal as datas: 29/12/2026.", "2026-12-15T11:00:00Z", "portal"),
+    ];
+    expect(filaCompleta(lista, "2026-12-15").filas.get("2026-12-29")!.map((p) => p.clientId)).toEqual(["ana", "nalva"]);
+  });
+  it("a oferta de quem desistiu depois sai dos prazos", () => {
+    const of = [
+      { client_id: "nalva", data: "2026-12-29", em: "2026-12-14T10:00:00Z", tipo: "oferta" as const },
+      { client_id: "nalva", data: "2026-12-28", em: "2026-12-14T10:00:00Z", tipo: "oferta" as const },
+    ];
+    const an = [a("nalva", anotacaoTirarDaFila(["2026-12-29"]), "2026-12-15T10:00:00Z"), a("nalva", anotacaoOferta("2026-12-28"), "2026-12-14T10:00:00Z")];
+    expect(semOfertasDesistidas(of, an).map((o) => o.data)).toEqual(["2026-12-28"]);
+    // Desistência antiga não apaga oferta nova.
+    expect(semOfertasDesistidas(of, [a("nalva", anotacaoTirarDaFila(["2026-12-29"]), "2026-12-10T10:00:00Z")])).toHaveLength(2);
+  });
+  it("lista as datas da cliente", () => {
+    const datas = [
+      { data: "2027-01-06", fila: [{ clientId: "nalva" }] },
+      { data: "2026-12-29", fila: [{ clientId: "ana" }, { clientId: "nalva" }] },
+      { data: "2026-12-30", fila: [{ clientId: "ana" }] },
+    ];
+    expect(datasDaCliente(datas, "nalva")).toEqual(["2026-12-29", "2027-01-06"]);
+  });
+  it("agrupa por cliente com a posição em cada data", () => {
+    const n = { clientId: "nalva", pediuEm: "2026-12-07T10:00:00Z" };
+    const r = { clientId: "renata", pediuEm: "2026-12-05T10:00:00Z" };
+    const g = filaPorCliente([
+      { data: "2027-01-06", situacao: "livre", fila: [n] },
+      { data: "2026-12-29", situacao: "um", fila: [r, n] },
+      { data: "2026-12-30", situacao: "livre", fila: [r] },
+    ]);
+    expect(g.map((c) => c.clientId)).toEqual(["renata", "nalva"]);
+    expect(g[1].datas).toEqual([
+      { data: "2026-12-29", posicao: 2, total: 2, situacao: "um" },
+      { data: "2027-01-06", posicao: 1, total: 1, situacao: "livre" },
+    ]);
+  });
+});
