@@ -379,7 +379,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 #### Trocar o HIPRO (26/11/2026)
 
 - `components/TrocarHiproBotao.tsx` (usado em `app/(app)/agenda/EditarEventoModal.tsx`) chama a RPC `trocar_hipro_agendamento(uuid, uuid default null)` (troca simples ou entre dois atendimentos; internas `conferir_troca_hipro`, `ocupante_hipro`) (migration `2026-11-26-trocar-hipro-agendamento.sql`): troca `calendar_events.event_type`/`equipment_id` e `rentals.equipment_id`, recusa conflito, bloqueio, manutenção, cancelada e contagem iniciada.
-- `components/CederVagaBotao.tsx` (em `app/(app)/agenda/EditarEventoModal.tsx`) chama a RPC `ceder_vaga_agendamento(uuid, uuid, text default null)` (migration `2026-12-15-ceder-vaga-agendamento.sql`): cancela a reserva de HIPRO sem locação por `cancelar_agendamento` e cria a pré-reserva da nova cliente no mesmo `equipment_id`, datas e horário, numa transação; movimentação "Vaga cedida".
+- `components/CederVagaBotao.tsx` (em `app/(app)/agenda/EditarEventoModal.tsx`) chama a RPC `ceder_vaga_agendamento(uuid, uuid, text default null, boolean default false)` (migration `2026-12-15-ceder-vaga-agendamento.sql`): cancela a reserva de HIPRO sem locação por `cancelar_agendamento` e cria a pré-reserva da nova cliente no mesmo `equipment_id`, datas e horário, numa transação; com `p_credito_taxa` e taxa paga, lança a taxa como crédito em R$ (`creditos_cliente`, origem manual); movimentação "Vaga cedida".
 
 #### Recursos em teste (23/11/2026)
 

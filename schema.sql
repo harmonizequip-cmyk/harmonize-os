@@ -19379,11 +19379,18 @@ comment on column public.clients.especializacao is
 -- mesmas datas e mesmo horário, como pré-reserva (a taxa dela nasce pelas
 -- regras de sempre: parceira ou isenta não paga). Só reserva sem locação
 -- criada e sem contagem de disparos começada. Devolve o id da reserva nova.
+-- p_credito_taxa (pedido do dono): se quem desistiu já tinha pagado a taxa,
+-- o dono escolhe na tela se o valor vira crédito em R$ para ela
+-- (creditos_cliente, origem manual, abate a próxima locação como permuta).
+-- O dinheiro da taxa continua no caixa nos dois casos.
+
+drop function if exists public.ceder_vaga_agendamento(uuid, uuid, text);
 
 create or replace function public.ceder_vaga_agendamento(
   p_event_id uuid,
   p_nova_cliente uuid,
-  p_motivo text default null
+  p_motivo text default null,
+  p_credito_taxa boolean default false
 )
 returns uuid
 language plpgsql
@@ -19396,6 +19403,7 @@ declare
   v_nova text;
   v_motivo text;
   v_novo_id uuid;
+  v_credito numeric;
 begin
   if not has_module_permission('agenda') then
     raise exception 'Sem permissão para mudar o agendamento.';
@@ -19438,6 +19446,18 @@ begin
   -- Cancela como sempre (taxa paga vira perdida, sincroniza e registra).
   perform cancelar_agendamento(p_event_id, v_motivo, false);
 
+  -- Taxa paga de quem desistiu vira crédito, se o dono escolheu.
+  if coalesce(p_credito_taxa, false) and v_ev.taxa_status = 'paga' and v_ev.client_id is not null then
+    v_credito := coalesce(v_ev.taxa_valor, valor_taxa_atual());
+    if coalesce(v_credito, 0) > 0 then
+      insert into creditos_cliente (client_id, tipo, quantidade, origem, descricao)
+      values (v_ev.client_id, 'valor', v_credito, 'manual',
+              'Taxa da reserva de ' || to_char(v_ev.date_start, 'DD/MM/YYYY') || ' (vaga cedida para ' || v_nova || ')');
+      perform registrar_movimentacao('editado', 'cliente', v_ev.client_id, descrever_registro('clients', v_ev.client_id),
+        jsonb_build_object('acao_detalhada', 'Crédito da taxa (vaga cedida)', 'tipo', 'valor', 'quantidade', v_credito));
+    end if;
+  end if;
+
   insert into calendar_events (
     event_type, title, client_id, equipment_id, date_start, date_end,
     time_start, time_end, status, is_mentoria, is_test, notes, created_by
@@ -19453,6 +19473,7 @@ begin
     descrever_registro('calendar_events', v_novo_id),
     jsonb_build_object('acao_detalhada', 'Vaga cedida', 'de', v_antiga, 'para', v_nova,
                        'reserva_anterior', p_event_id,
+                       'credito_taxa', coalesce(v_credito, 0),
                        'motivo', coalesce(nullif(trim(p_motivo), ''), 'não informado')));
   return v_novo_id;
 exception
@@ -19460,5 +19481,5 @@ exception
     raise exception 'O HIPRO já está reservado nesse período por outra pessoa.';
 end;
 $$;
-revoke execute on function public.ceder_vaga_agendamento(uuid, uuid, text) from public, anon;
-grant execute on function public.ceder_vaga_agendamento(uuid, uuid, text) to authenticated, service_role;
+revoke execute on function public.ceder_vaga_agendamento(uuid, uuid, text, boolean) from public, anon;
+grant execute on function public.ceder_vaga_agendamento(uuid, uuid, text, boolean) to authenticated, service_role;
