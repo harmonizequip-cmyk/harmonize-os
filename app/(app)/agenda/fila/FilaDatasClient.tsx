@@ -603,8 +603,25 @@ export default function FilaDatasClient({
                           </div>
                         );
                       })()}
-                      {!somenteLeitura && !(tirar?.clientId === p.clientId && tirar.data === d.data) && (
-                        <div className="mt-2 flex justify-end">
+                      {!somenteLeitura && !(tirar?.clientId === p.clientId && tirar.data === d.data) && (() => {
+                        // Mensagem simples (15/12/2026, pedido do dono): todas as datas dela, sem falar da taxa.
+                        const dela = datas.filter((x) => x.fila.some((q) => q.clientId === p.clientId)).map((x) => ({ data: x.data, total: x.fila.length }));
+                        const simples = buildWhatsAppLink(p.cliente.whatsapp, mensagemConfirmarDatasSimples({ saudacao: saud(p.cliente), datas: dela }));
+                        return (
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          {simples ? (
+                            <a
+                              href={simples}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-conversa-cliente={p.clientId}
+                              data-conversa-nome={nomeDe(p.cliente)}
+                              data-conversa-origem="agenda"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#25D366] bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-800"
+                            >
+                              <MessageCircle size={13} /> Mensagem simples{dela.length > 1 ? ` (${dela.length} datas)` : ""}
+                            </a>
+                          ) : <span />}
                           <button
                             type="button"
                             onClick={() => setTirar({ clientId: p.clientId, data: d.data })}
@@ -613,7 +630,8 @@ export default function FilaDatasClient({
                             <UserMinus size={13} /> Tirar da fila
                           </button>
                         </div>
-                      )}
+                        );
+                      })()}
                     </li>
                   );
                 })}
