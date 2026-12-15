@@ -220,8 +220,14 @@ export const DEFAULT_PREFERENCIAS: Preferencias = {
     origens: [
       { valor: "indicacao", rotulo: "Indicação" },
       { valor: "instagram", rotulo: "Instagram" },
+      { valor: "google", rotulo: "Google" },
+      { valor: "site", rotulo: "Site" },
+      { valor: "anuncio", rotulo: "Anúncio" },
+      // WhatsApp fica só para o dono (lead que chegou pelo WhatsApp sem saber de onde);
+      // o formulário da cliente não mostra.
       { valor: "whatsapp", rotulo: "WhatsApp" },
-      { valor: "formulario", rotulo: "Formulário" },
+      // "Formulário" saiu (15/12/2026, pedido do dono): o formulário é ele quem
+      // manda, não diz de onde a pessoa veio. Quem já tinha continua com o rótulo.
       { valor: "outro", rotulo: "Outro" },
     ],
     devedores: ["LASER DREAM CAMPINA GRANDE", "LASER DREAM JOÃO PESSOA"],

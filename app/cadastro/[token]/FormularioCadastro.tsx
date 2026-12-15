@@ -46,7 +46,9 @@ type Origem = { valor: string; rotulo: string };
 const ORIGENS_PADRAO: Origem[] = [
   { valor: "indicacao", rotulo: "Indicação" },
   { valor: "instagram", rotulo: "Instagram" },
-  { valor: "whatsapp", rotulo: "WhatsApp" },
+  { valor: "google", rotulo: "Google" },
+  { valor: "site", rotulo: "Site" },
+  { valor: "anuncio", rotulo: "Anúncio" },
   { valor: "outro", rotulo: "Outro" },
 ];
 
@@ -103,7 +105,11 @@ export default function FormularioCadastro({ token }: { token: string }) {
           especialidade: r.especialidade ?? "",
           enderecos_extras: enderecosParaEditar(r.enderecos_extras),
         }));
-        if (Array.isArray(r.origens) && r.origens.length) setOrigens(r.origens as Origem[]);
+        if (Array.isArray(r.origens) && r.origens.length) {
+          // WhatsApp e Formulário são só do dono; nunca aparecem para a cliente.
+          const lista = (r.origens as Origem[]).filter((o) => o.valor !== "whatsapp" && o.valor !== "formulario");
+          if (lista.length) setOrigens(lista);
+        }
         if (r.indicacao && r.expira_em) setIndicacao({ nome: r.indicador_nome ?? null, expira: r.expira_em });
         if (typeof r.whatsapp_harmonize === "string" && r.whatsapp_harmonize) setZapHarmonize(r.whatsapp_harmonize);
         setEstado("form");
