@@ -32,6 +32,7 @@ import { FileCheck2,
   CreditCard,
   Sparkles,
   Brain,
+  Compass,
   ClipboardList,
   Megaphone, ListOrdered, MessagesSquare } from "lucide-react";
 
@@ -68,6 +69,7 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Users; module: stri
   { href: "/financeiro/notas", label: "Notas fiscais", icon: FileCheck2, module: "financeiro", grupo: "Dinheiro" },
   { href: "/assistente", label: "Assistente", icon: Sparkles, module: "dashboard", grupo: "Inteligência" },
   { href: "/insights", label: "Cérebro", icon: Brain, module: "dashboard", grupo: "Inteligência" },
+  { href: "/clientes/origens", label: "Origem dos clientes", icon: Compass, module: "clientes", grupo: "Inteligência" },
   { href: "/relatorios", label: "Relatórios", icon: BarChart3, module: "relatorios", grupo: "Inteligência" },
   { href: "/equipamentos", label: "Equipamentos", icon: Package, module: "equipamentos", grupo: "Sistema" },
   { href: "/movimentacoes", label: "Movimentações", icon: History, module: "configuracoes", grupo: "Sistema" },

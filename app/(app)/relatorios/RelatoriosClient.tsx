@@ -341,6 +341,9 @@ export default function RelatoriosClient({
               </div>
             ))}
           </div>
+          <a href="/clientes/origens" className="mt-3 inline-block text-xs font-semibold text-brand-teal underline">
+            Ver por canal: quem alugou e quanto faturou
+          </a>
           <CompletarOrigem clientes={semOrigemQueAlugaram} />
         </Card>
 
