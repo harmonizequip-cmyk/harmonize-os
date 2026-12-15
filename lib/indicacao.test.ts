@@ -139,7 +139,8 @@ describe("mensagem do programa", () => {
     expect(mensagemLinkIndicacao("Olá!", "https://x/i/1")).toContain("https://x/i/1");
     const sem = mensagemLinkIndicacao("Olá!", null);
     expect(sem).toContain("20%");
-    expect(sem).toContain("me responde".replace("me", "Me"));
+    expect(sem).toContain("Quer que eu te mande o seu link");
+    expect(sem.length).toBeLessThan(260);
     expect(sem).not.toContain("—");
   });
 });
