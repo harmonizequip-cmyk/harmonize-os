@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientesEspecializacao } from "@/lib/usar-especializacao";
 import { useEffect, useMemo, useState } from "react";
 import MenuAtalhosCliente from "@/components/MenuAtalhosCliente";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -53,6 +54,7 @@ export default function TarefasClient({
   const supabase = createClient();
   // Textos de Configurações > Mensagens.
   const modelosMensagem = usePreferencias().mensagens;
+  const especializacao = useClientesEspecializacao();
   const [pendentes, setPendentes] = useState(initialPendentes);
   const [concluidas, setConcluidas] = useState(initialConcluidas);
   const [taskBusyId, setTaskBusyId] = useState<string | null>(null);
@@ -312,6 +314,7 @@ export default function TarefasClient({
                           treatment: task.client_treatment,
                           displayName: task.client_display_name,
                           dataEvento: task.event_date,
+                          especializacao: !!task.client_id && especializacao.has(task.client_id),
                           valorTaxa,
                           modelos: modelosMensagem,
                         });

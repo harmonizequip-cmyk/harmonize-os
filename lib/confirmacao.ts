@@ -25,12 +25,33 @@ export function buildPedidoConfirmacaoMessage(params: {
   displayName: string | null | undefined;
   dateStart: string;
   modelos?: Partial<ModelosMensagem> | null;
+  /** Cliente marcada como "Especialização" no cadastro: usa o modelo próprio. */
+  especializacao?: boolean;
+  /** Quantos HIPROs ela tem reservados no dia (1 se não souber). */
+  hipros?: number;
+  /** Hora de agora, para o "bom dia/boa tarde/boa noite" (padrão: agora). */
+  agora?: Date;
 }): { message: string; cadastroIncompleto: boolean } {
   const { primeiroNome } = tratamentoEPrimeiroNome({
     name: params.name,
     treatment: params.treatment,
     displayName: params.displayName,
   });
+
+  if (params.especializacao) {
+    const pessoa = variaveisDaPessoa(params);
+    const message = renderizarModelo(
+      "confirmacaoEspecializacao",
+      {
+        ...pessoa,
+        cumprimento: cumprimentoComPeriodo(pessoa.nome, params.agora ?? new Date()),
+        data: formatDate(params.dateStart),
+        hipros: textoHipros(params.hipros ?? 1),
+      },
+      params.modelos
+    );
+    return { message, cadastroIncompleto: !primeiroNome };
+  }
 
   // Texto editável em Configurações > Mensagens; sem modelo salvo, o de sempre
   // ("Olá! 😊" quando não há nome).
@@ -40,4 +61,25 @@ export function buildPedidoConfirmacaoMessage(params: {
     params.modelos
   );
   return { message, cadastroIncompleto: !primeiroNome };
+}
+
+/** "bom dia" (até 11h59), "boa tarde" (até 17h59) ou "boa noite", no horário de Brasília. */
+export function periodoDoDia(agora: Date): string {
+  const hora = Number(
+    new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" }).format(agora)
+  ) % 24;
+  if (hora >= 5 && hora < 12) return "bom dia";
+  if (hora >= 12 && hora < 18) return "boa tarde";
+  return "boa noite";
+}
+
+/** "Olá, Dra. Mayara, boa tarde!" (sem nome: "Olá, boa tarde!"). */
+export function cumprimentoComPeriodo(nome: string, agora: Date): string {
+  const periodo = periodoDoDia(agora);
+  return nome ? `Olá, ${nome}, ${periodo}!` : `Olá, ${periodo}!`;
+}
+
+/** Quantos HIPROs vão estar com ela no dia, em texto. */
+export function textoHipros(n: number): string {
+  return n >= 2 ? "os dois HIPROs estarão disponíveis" : "o HIPRO estará disponível";
 }

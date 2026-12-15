@@ -93,3 +93,34 @@ describe("buildPedidoConfirmacaoMessage", () => {
     expect(cadastroIncompleto).toBe(false);
   });
 });
+
+import { buildPedidoConfirmacaoMessage as montar, periodoDoDia, textoHipros } from "./confirmacao";
+
+describe("confirmação da especialização (15/12/2026)", () => {
+  it("monta o texto do dono com o cumprimento pela hora e um HIPRO", () => {
+    const { message } = montar({
+      name: "MAYARA SOUZA",
+      treatment: "Dra.",
+      displayName: "Mayara",
+      dateStart: "2026-12-20",
+      especializacao: true,
+      hipros: 1,
+      agora: new Date("2026-12-15T17:00:00Z"), // 14h em Brasília
+    });
+    expect(message).toBe(
+      "Olá, Dra. Mayara, boa tarde!\n\nTudo bem?! 😊\n\n" +
+        "Passando para lembrar que nossa programação na especialização está chegando: 20/12/2026.\n\n" +
+        "Já estamos organizando tudo por aqui para garantir que esteja tudo pronto!\n\n" +
+        "Aproveito para confirmar que o HIPRO estará disponível para atender à programação. 🚀"
+    );
+  });
+  it("dois HIPROs e períodos do dia", () => {
+    expect(textoHipros(2)).toBe("os dois HIPROs estarão disponíveis");
+    expect(periodoDoDia(new Date("2026-12-15T11:00:00Z"))).toBe("bom dia");
+    expect(periodoDoDia(new Date("2026-12-15T23:00:00Z"))).toBe("boa noite");
+  });
+  it("sem a marca continua a confirmação de sempre", () => {
+    const { message } = montar({ name: "ANA", treatment: "Dra.", displayName: "Ana", dateStart: "2026-12-20" });
+    expect(message).toContain("seu HIPRO day está chegando");
+  });
+});

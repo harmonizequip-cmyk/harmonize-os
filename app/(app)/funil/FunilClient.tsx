@@ -7,6 +7,7 @@ import { Bell, LayoutGrid, List, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatCurrency, formatDate, buildWhatsAppLink } from "@/lib/format";
 import { buildPedidoConfirmacaoMessage } from "@/lib/confirmacao";
+import { useClientesEspecializacao } from "@/lib/usar-especializacao";
 import { exportarTabela } from "@/lib/exportar-planilha";
 import { barras, rankingPor, soGraficos } from "@/lib/graficos-exportacao";
 import { mensagemDaTarefa } from "@/lib/tarefa-mensagem";
@@ -149,6 +150,7 @@ export default function FunilClient({
   const origens = origensParaTela(preferencias.listas.origens);
   // Textos de Configurações > Mensagens (confirmação e tarefas).
   const modelosMensagem = preferencias.mensagens;
+  const especializacao = useClientesEspecializacao();
   const [leads, setLeads] = useState(initialClients);
   const [tasks, setTasks] = useState(initialTasks);
   const [selected, setSelected] = useState<LeadRow | null>(null);
@@ -425,6 +427,7 @@ export default function FunilClient({
       displayName: lead.display_name,
       dateStart: lead.nextEvent.date_start,
       modelos: modelosMensagem,
+      especializacao: especializacao.has(lead.id),
     });
     setPedidoLead(lead);
     setPedidoMessage(message);
@@ -810,6 +813,7 @@ export default function FunilClient({
                           displayName: lead.display_name,
                           dataEvento: lead.nextEvent?.date_start ?? null,
                           modelos: modelosMensagem,
+                          especializacao: especializacao.has(lead.id),
                         });
                         const link = mensagem ? buildWhatsAppLink(lead.whatsapp, mensagem) : null;
                         const deFunil = task.type === "contato_inicial" || task.type === "followup";

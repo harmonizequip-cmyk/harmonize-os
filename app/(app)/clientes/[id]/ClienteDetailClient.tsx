@@ -487,6 +487,9 @@ export default function ClienteDetailClient({
               : ""}
           </span>
         )}
+        {(client as { especializacao?: boolean }).especializacao && (
+          <span className="rounded-full bg-violet-100 px-3 py-1 font-medium text-violet-800">Especialização</span>
+        )}
         {!client.parceiro && client.isento_taxa && (
           <span className="rounded-full bg-brand-blue/10 px-3 py-1 font-medium text-brand-blue">
             Isenta de taxa de reserva
