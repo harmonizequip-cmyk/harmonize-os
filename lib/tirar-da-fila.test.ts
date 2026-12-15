@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, interessadosPorDia, semOfertasDesistidas, vezNaData } from "./tirar-da-fila";
+import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, interessadosPorDia, mensagemConfirmarDatas, semOfertasDesistidas, vezNaData } from "./tirar-da-fila";
 import { anotacaoOferta, filaCompleta } from "./fila-datas";
 import { interessesAnotados } from "./interesse-anotacoes";
 
@@ -76,5 +76,32 @@ describe("tirar da fila", () => {
     expect(m["2026-12-29"].map((p) => [p.nome, p.posicao, p.naoAvisada])).toEqual([["Renata", 1, false], ["Nalva", 2, true]]);
     expect(vezNaData(m["2026-12-29"])?.nome).toBe("Nalva");
     expect(vezNaData(undefined)).toBeNull();
+  });
+});
+
+describe("mensagemConfirmarDatas", () => {
+  it("lista as datas em ordem e diz quais estão livres para ela", () => {
+    const t = mensagemConfirmarDatas({
+      saudacao: "Oi, Nalva!",
+      taxa: 300,
+      datas: [
+        { data: "2026-12-19", posicao: 2, livre: true },
+        { data: "2026-12-17", posicao: 1, livre: true },
+        { data: "2026-12-22", posicao: 1, livre: false },
+      ],
+    });
+    const l = t.split("\n");
+    expect(l[0]).toBe("Oi, Nalva! Você tinha me pedido estas datas:");
+    expect(l[2]).toBe("• 17/12 (quinta): livre para você ✅");
+    expect(l[3]).toBe("• 19/12 (sábado): ainda sem vaga, você segue na lista de espera");
+    expect(l[4]).toContain("22/12 (terça)");
+    expect(t).toContain("Vai querer ficar com alguma delas?");
+    expect(t).toMatch(/R\$\s300,00/);
+    expect(t).not.toContain("—");
+  });
+  it("sem nenhuma livre pergunta se ainda tem interesse", () => {
+    const t = mensagemConfirmarDatas({ saudacao: "Oi!", datas: [{ data: "2026-12-22", posicao: 1, livre: false }] });
+    expect(t).toContain("Ainda tem interesse");
+    expect(t).toContain("taxa de reserva.");
   });
 });
