@@ -28,6 +28,7 @@ import { diasDoPeriodo, duracaoEmDias, hojeLocal } from "@/lib/period";
 import { taxaVencida } from "@/lib/taxa";
 import { horaCurta, textoHorario } from "@/lib/horario";
 import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
+import CancelarReservaBotao from "@/components/CancelarReservaBotao";
 import { LinkCliente } from "@/components/Atalhos";
 import MenuAtalhosCliente from "@/components/MenuAtalhosCliente";
 import { resumoCredito, temCredito, type SaldoCredito } from "@/lib/creditos";
@@ -746,6 +747,12 @@ export default function AgendaClient({
           <div className="mt-2" onClick={(ev) => ev.stopPropagation()}>
             <TaxaRecebidaBotao eventId={e.id} onDone={() => router.refresh()} />
           </div>
+        )}
+
+        {/* Cancelar direto do cartão (pedido do dono, 15/12/2026): só reserva
+            de HIPRO ainda sem locação; locação continua pela janela. */}
+        {!e.rental_id && !!e.equipment_id && !e.is_mentoria && e.status !== "cancelada" && (
+          <CancelarReservaBotao eventId={e.id} data={e.date_start} titulo={e.title} taxaPaga={e.taxa_status === "paga"} />
         )}
       </div>
     );
