@@ -7,6 +7,7 @@
 import { datasCitadas, falaDeDesistencia } from "./interesse-anotacoes";
 import type { AnotacaoFila, Oferta } from "./fila-datas";
 import { periodoDoDia } from "./confirmacao";
+import { saudacaoCurta } from "./saudacao";
 
 function br(d: string) {
   return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -81,6 +82,9 @@ export interface InteressadoDia {
   naoAvisada: boolean;
   prazoAte: string | null;
   prazoVencido: boolean;
+  /** WhatsApp e saudação para a mensagem simples da data (Agenda). */
+  whatsapp: string | null;
+  saudacao: string;
 }
 
 /**
@@ -97,7 +101,7 @@ export function interessadosPorDia(
       naoAvisada?: boolean;
       prazoAte?: string | null;
       prazoVencido?: boolean;
-      cliente: { display_name: string | null; name: string | null };
+      cliente: { display_name: string | null; name: string | null; treatment?: string | null; whatsapp?: string | null };
     }[];
   }[]
 ): Record<string, InteressadoDia[]> {
@@ -113,6 +117,8 @@ export function interessadosPorDia(
       naoAvisada: !!p.naoAvisada,
       prazoAte: p.prazoAte ?? null,
       prazoVencido: !!p.prazoVencido,
+      whatsapp: p.cliente.whatsapp ?? null,
+      saudacao: saudacaoCurta({ name: p.cliente.name, treatment: p.cliente.treatment, displayName: p.cliente.display_name }),
     }));
   }
   return saida;
