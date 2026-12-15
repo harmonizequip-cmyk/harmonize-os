@@ -4,10 +4,14 @@
 // (explica os 10%, 15% e 20%) e "Para a colega" (o presente de 10% com o nome de
 // quem indicou, para a cliente encaminhar). Com cliente (ficha), o texto já leva
 // o link dela. Desenho em lib/indicacao-arte.ts.
+// Aberta sem cliente ("+" ou Indicações), pede antes "Para qual cliente?"
+// (pedido do dono, 15/12/2026): o link pessoal dela vai junto e quem se
+// cadastrar por ele fica ligada a ela sozinha, sem ligar à mão depois.
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Gift, Megaphone, Send, X } from "lucide-react";
+import { Download, Gift, Link2, Megaphone, Send, X } from "lucide-react";
+import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
 import { createClient } from "@/lib/supabase/client";
 import { buildWhatsAppLink } from "@/lib/format";
 import { saudacaoCurta, variaveisDaPessoa } from "@/lib/saudacao";
@@ -22,7 +26,10 @@ export interface ClienteArteIndicacao {
   whatsapp?: string | null;
 }
 
-export default function ArteIndicacaoModal({ cliente, onClose }: { cliente?: ClienteArteIndicacao | null; onClose: () => void }) {
+export default function ArteIndicacaoModal({ cliente: clienteFixo, onClose }: { cliente?: ClienteArteIndicacao | null; onClose: () => void }) {
+  const [escolhida, setEscolhida] = useState<ClienteArteIndicacao | null>(clienteFixo ?? null);
+  const [lista, setLista] = useState<(ClientOption & ClienteArteIndicacao)[]>([]);
+  const cliente = escolhida;
   const [tipo, setTipo] = useState<TipoArteIndicacao>("programa");
   const [montado, setMontado] = useState(false);
   const [logo, setLogo] = useState<HTMLImageElement | null | undefined>(undefined);
@@ -36,6 +43,18 @@ export default function ArteIndicacaoModal({ cliente, onClose }: { cliente?: Cli
   useEffect(() => {
     setMontado(true);
     carregarLogoBranca().then(setLogo);
+    if (clienteFixo) return;
+    createClient()
+      .from("clients")
+      .select("id, name, treatment, display_name, whatsapp, city")
+      .eq("is_test", false)
+      .order("name")
+      .then(({ data }) => setLista(((data ?? []) as (ClientOption & ClienteArteIndicacao)[]).filter((c) => c.name)));
+  }, [clienteFixo]);
+
+  useEffect(() => {
+    setLink(null);
+    if (escolhida) setDeQuem(variaveisDaPessoa({ name: escolhida.name, treatment: escolhida.treatment, displayName: escolhida.display_name }).nome);
     if (cliente?.id) {
       createClient()
         .rpc("codigo_indicacao_cliente", { p_client_id: cliente.id })
@@ -74,7 +93,7 @@ export default function ArteIndicacaoModal({ cliente, onClose }: { cliente?: Cli
   }
 
   async function mandar() {
-    if (!arquivo) return;
+    if (!arquivo || !cliente) return;
     setNota(null);
     if ("canShare" in navigator && navigator.canShare({ files: [arquivo] })) {
       try {
@@ -109,6 +128,27 @@ export default function ArteIndicacaoModal({ cliente, onClose }: { cliente?: Cli
             <X size={18} />
           </button>
         </div>
+
+        {!clienteFixo && (
+          <div className="mt-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-3">
+            <ClientPicker
+              clients={lista}
+              value={escolhida?.id ?? ""}
+              onChange={(id) => setEscolhida(lista.find((c) => c.id === id) ?? null)}
+              onClientCreated={() => undefined}
+              allowCreate={false}
+              label="Para qual cliente?"
+            />
+            <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-teal-800">
+              <Link2 size={13} className="mt-px shrink-0" />
+              {escolhida
+                ? link
+                  ? "O link pessoal dela vai junto: quem se cadastrar por ele fica ligada a ela sozinha, e o desconto nasce certo."
+                  : "Preparando o link dela..."
+                : "Escolha a cliente: a mensagem leva o link pessoal dela, e cada colega que se cadastrar por ele fica ligada a ela sozinha."}
+            </p>
+          </div>
+        )}
 
         <div className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-neutral-100 p-1">
           {(
@@ -153,7 +193,7 @@ export default function ArteIndicacaoModal({ cliente, onClose }: { cliente?: Cli
           <button type="button" onClick={baixar} disabled={!url} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-neutral-300 py-2.5 text-sm font-medium text-neutral-600 disabled:opacity-50">
             <Download size={15} /> Baixar
           </button>
-          <button type="button" onClick={mandar} disabled={!arquivo} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-gradient py-2.5 text-sm font-medium text-white disabled:opacity-50">
+          <button type="button" onClick={mandar} disabled={!arquivo || !cliente || !link} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-gradient py-2.5 text-sm font-medium text-white disabled:opacity-50">
             <Send size={15} /> Mandar
           </button>
         </div>
