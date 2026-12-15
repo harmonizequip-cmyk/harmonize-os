@@ -34,7 +34,7 @@ export function IconeChip({
   const t = tamanho === "lg" ? "h-12 w-12 rounded-2xl" : tamanho === "sm" ? "h-8 w-8 rounded-xl" : "h-10 w-10 rounded-2xl";
   const i = tamanho === "lg" ? 22 : tamanho === "sm" ? 16 : 19;
   return (
-    <span className={`flex flex-shrink-0 items-center justify-center ${t} ${CORES[cor].chip} ${className}`}>
+    <span className={`icone-chip chip-${cor} flex flex-shrink-0 items-center justify-center ${t} ${CORES[cor].chip} ${className}`}>
       <Icone size={i} strokeWidth={1.9} />
     </span>
   );

@@ -44,6 +44,8 @@ export default function RootLayout({
                   document.documentElement.classList.add('tema-aurora');
                 } else if (t === 'hipro' && !pessoal) {
                   document.documentElement.classList.add('tema-hipro');
+                } else if (t === 'moderno' && !pessoal) {
+                  document.documentElement.classList.add('tema-moderno');
                 }
               } catch (e) {}
             `,

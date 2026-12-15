@@ -112,7 +112,9 @@ export default function ThemeToggle({
                     background:
                       t.id === "hipro"
                         ? "radial-gradient(circle at 50% 40%, #0a4a5c, #002431 75%)"
-                        : t.id === "aurora"
+                        : t.id === "moderno"
+                          ? "radial-gradient(70% 60% at 15% 10%, rgba(45,212,191,.55), transparent 70%), radial-gradient(60% 60% at 95% 5%, rgba(167,139,250,.5), transparent 70%), #F6F8FB"
+                          : t.id === "aurora"
                           ? "radial-gradient(120% 70% at 50% -10%, rgba(61,191,184,.55), transparent 65%), #F1F4F8"
                           : "#FAFAFA",
                   }}
@@ -125,8 +127,8 @@ export default function ThemeToggle({
               </button>
             );
           })}
-          {pessoal && tema === "hipro" && (
-            <p className="px-2.5 pb-1.5 pt-1 text-[11px] leading-snug text-neutral-500">No Pessoal fica o violeta de sempre; o HIPRO vale na Harmonize.</p>
+          {pessoal && (tema === "hipro" || tema === "moderno") && (
+            <p className="px-2.5 pb-1.5 pt-1 text-[11px] leading-snug text-neutral-500">No Pessoal fica o violeta de sempre; o tema escolhido vale na Harmonize.</p>
           )}
         </div>
       )}

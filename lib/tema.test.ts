@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { COR_BARRA, TEMAS, ehTema, nomeDoTema } from "./tema";
 
 describe("temas", () => {
-  it("tem os três temas, Clássico primeiro", () => {
-    expect(TEMAS.map((t) => t.id)).toEqual(["classico", "aurora", "hipro"]);
+  it("tem os quatro temas, Clássico primeiro", () => {
+    expect(TEMAS.map((t) => t.id)).toEqual(["classico", "moderno", "aurora", "hipro"]);
   });
   it("reconhece só valores válidos da chave harmonize-tema", () => {
     expect(ehTema("hipro")).toBe(true);
     expect(ehTema("aurora")).toBe(true);
     expect(ehTema("classico")).toBe(true);
+    expect(ehTema("moderno")).toBe(true);
     expect(ehTema("suave")).toBe(false);
     expect(ehTema(null)).toBe(false);
   });

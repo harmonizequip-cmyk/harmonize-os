@@ -1,6 +1,6 @@
 "use client";
 
-// Aparência: escolher entre os temas Clássico, Aurora e HIPRO vendo como fica.
+// Aparência: escolher entre os temas Clássico, Moderno, Aurora e HIPRO vendo como fica.
 // Mesma chave do botão de paleta do topo (localStorage harmonize-tema, lib/tema.ts).
 
 import { Check } from "lucide-react";
@@ -41,6 +41,39 @@ function Miniatura({ tema }: { tema: Tema }) {
       </div>
     );
   }
+  if (tema === "moderno") {
+    return (
+      <div
+        className="relative h-36 overflow-hidden rounded-2xl"
+        style={{
+          background:
+            "radial-gradient(70% 55% at 0% 0%, rgba(45,212,191,.32), transparent 70%), radial-gradient(60% 55% at 100% 0%, rgba(167,139,250,.3), transparent 70%), #F5F7FB",
+        }}
+      >
+        <div className="space-y-1.5 p-2.5">
+          <div className="h-2 w-14 rounded-full bg-[#0f172a]/75" />
+          <div className="flex h-9 items-center gap-1.5 rounded-xl bg-[#fff] px-1.5 shadow-md">
+            <span className="h-6 w-6 rounded-full" style={{ background: "linear-gradient(145deg,#2dd4bf,#0e7490)", boxShadow: "0 4px 8px -3px rgba(14,116,144,.6)" }} />
+            <span className="h-1.5 w-10 rounded-full bg-[#cbd5e1]" />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <div className="flex h-7 items-center rounded-lg bg-[#fff] px-1 shadow-md">
+              <span className="h-4 w-4 rounded-full" style={{ background: "linear-gradient(145deg,#fcd34d,#ea580c)" }} />
+            </div>
+            <div className="flex h-7 items-center rounded-lg bg-[#fff] px-1 shadow-md">
+              <span className="h-4 w-4 rounded-full" style={{ background: "linear-gradient(145deg,#fb7185,#be185d)" }} />
+            </div>
+          </div>
+        </div>
+        <div className="absolute bottom-2 left-3 right-3 flex h-6 items-center justify-around rounded-full bg-[#fff] shadow-lg">
+          <span className="h-3 w-6 rounded-full" style={{ background: "linear-gradient(135deg,#2dd4bf,#0e7490)" }} />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#cbd5e1]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#cbd5e1]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#cbd5e1]" />
+        </div>
+      </div>
+    );
+  }
   const aurora = tema === "aurora";
   return (
     <div
@@ -77,7 +110,7 @@ export default function Aparencia() {
   const [tema, escolher] = useTema();
 
   return (
-    <Bloco titulo="Tema" dica="Vale só para este aparelho. O botão de paleta no topo também troca. No Pessoal fica sempre o violeta.">
+    <Bloco titulo="Tema" dica="Vale só para este aparelho. O botão de paleta no topo também troca. No Pessoal fica sempre o violeta. Moderno: claro, com o visual dos botões novos.">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {TEMAS.map((o) => {
           const ativo = tema === o.id;
