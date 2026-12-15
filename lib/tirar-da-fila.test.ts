@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, interessadosPorDia, mensagemConfirmarDatas, semOfertasDesistidas, vezNaData } from "./tirar-da-fila";
+import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, interessadosPorDia, mensagemConfirmarDatas, mensagemConfirmarDatasSimples, semOfertasDesistidas, vezNaData } from "./tirar-da-fila";
 import { anotacaoOferta, filaCompleta } from "./fila-datas";
 import { interessesAnotados } from "./interesse-anotacoes";
 
@@ -103,5 +103,30 @@ describe("mensagemConfirmarDatas", () => {
     const t = mensagemConfirmarDatas({ saudacao: "Oi!", datas: [{ data: "2026-12-22", posicao: 1, livre: false }] });
     expect(t).toContain("Ainda tem interesse");
     expect(t).toContain("taxa de reserva.");
+  });
+});
+
+describe("mensagemConfirmarDatasSimples", () => {
+  it("só as datas e a pergunta, sem taxa", () => {
+    const t = mensagemConfirmarDatasSimples({
+      saudacao: "Oi, Nalva!",
+      datas: [
+        { data: "2026-12-29", total: 1 },
+        { data: "2026-12-28", total: 2 },
+      ],
+    });
+    const l = t.split("\n");
+    expect(l[0]).toBe("Oi, Nalva! Você tinha me pedido estas datas:");
+    expect(l[2]).toBe("• 28/12 (segunda)");
+    expect(l[3]).toBe("• 29/12 (terça)");
+    expect(t).toContain("Apareceram outras pessoas interessadas nessas datas");
+    expect(t).toContain("vai ficar com alguma delas?");
+    expect(t).not.toMatch(/taxa|R\$|—/);
+  });
+  it("sem outra pessoa na fila não diz que apareceu gente", () => {
+    const t = mensagemConfirmarDatasSimples({ saudacao: "Oi!", datas: [{ data: "2026-12-22", total: 1 }] });
+    expect(t).not.toContain("outras pessoas");
+    expect(t).toContain("esta data");
+    expect(t).toContain("vai ficar com ela?");
   });
 });
