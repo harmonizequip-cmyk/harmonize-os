@@ -179,15 +179,16 @@ export function tempoRestante(expiraEm: string, agora: number): { dias: number; 
 }
 
 /** Mensagem que a cliente recebe com o próprio link para indicar. */
+// Curta e com emoji (pedido do dono, 15/12/2026: "chato de ler"; a arte já
+// explica os degraus de 10, 15 e 20%, então o texto só dá o gancho).
 export function mensagemLinkIndicacao(saudacao: string, link: string | null): string {
   return [
-    `${saudacao} Agora você pode indicar a Harmonize e ganhar até ${PERCENTUAL_INDICACAO_NIVEL_2}% de desconto!`,
-    "",
-    `Quem você indicar ganha ${PERCENTUAL_INDICACAO}% de desconto na primeira locação do HIPRO, e você ganha ${PERCENTUAL_INDICACAO}% na sua próxima locação assim que ela alugar. Da 5ª indicação que alugar em diante, cada uma vale ${PERCENTUAL_INDICACAO_NIVEL}% para você, e da 10ª em diante, ${PERCENTUAL_INDICACAO_NIVEL_2}%.`,
+    `${saudacao} 🎁`,
+    `Agora cada colega que você indicar e alugar o HIPRO vira desconto para você: de ${PERCENTUAL_INDICACAO}% até ${PERCENTUAL_INDICACAO_NIVEL_2}% na sua próxima locação. E ela ainda ganha ${PERCENTUAL_INDICACAO}% na primeira.`,
     "",
     ...(link
-      ? [`É só mandar este link para ela (vale ${DIAS_LINK_INDICACAO} dias depois de aberto):`, link]
-      : ["Quer o seu link de indicação? Me responde aqui que eu mando."]),
+      ? [`É só mandar este link para ela (vale ${DIAS_LINK_INDICACAO} dias) 😉`, link]
+      : ["Quer que eu te mande o seu link de indicação? 😉"]),
   ].join("\n");
 }
 
