@@ -388,6 +388,7 @@ Responsabilidade de cada arquivo versionado (git), na ordem da árvore. A descri
 - `lib/nota-fiscal.ts` (`mensagemNotaFiscal`, `faltandoParaNota`, `formatarDocumento`, `telefoneLegivel`; testes em `lib/nota-fiscal.test.ts`): texto do pedido de nota fiscal ao financeiro (dados da cliente de `clients` e o `calculated_value` da locação), usado por `components/PedirNotaFiscal.tsx`. WhatsApp do financeiro em `preferencias.empresa.whatsappFinanceiro`.
 - `lib/notas-fiscais.ts` (testes em `lib/notas-fiscais.test.ts`) e `lib/usar-notas-fiscais.ts`: regras do controle de notas fiscais (situação, resumo, abas, anexos, mensagem à cliente) e a carga das notas da cliente.
 - `lib/tema.ts`: temas Clássico, Moderno (claro com degradês, classe `tema-moderno`, 15/12/2026), Aurora e HIPRO; estilos em `app/globals.css`.
+- `components/CancelarReservaBotao.tsx`: atalho "Cancelar reserva" no cartão da Agenda (reserva de HIPRO sem locação), por `cancelar_agendamento`.
 - `lib/origens-clientes.ts` (testes em `lib/origens-clientes.test.ts`): resumo por origem do cadastro (contatos, quem alugou, conversão, locações, faturamento, fatia, destaques) e as janelas de data da tela `/clientes/origens`.
 - `lib/enderecos-cliente.ts` (`lerLocal`, `lerEnderecosExtras`, `locaisDaCliente`, `mesmoLocal`, `textoLocal`, `comLocalDaReserva`; testes em `lib/enderecos-cliente.test.ts`): endereços de atendimento.
 - `lib/profissao.ts` (`PROFISSOES`, `rotuloProfissao`, `perguntaEspecialidade`, `textoProfissao`, `profissaoDoTexto`; testes em `lib/profissao.test.ts`): profissão da cliente.
