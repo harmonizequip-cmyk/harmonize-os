@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ehEspacoPessoal } from "@/lib/espaco";
-import { ArrowLeft, Banknote, Brain, CalendarDays, ChevronRight, Sparkles, Gift, MapPin, CalendarHeart, CalendarPlus, ClipboardList, KeyRound, ListChecks, type LucideIcon, Megaphone, Mic, Plus, Tag, Target, UserPlus, Wallet, X } from "lucide-react";
+import { ArrowLeft, HandCoins, ListOrdered, Banknote, Brain, CalendarDays, ChevronRight, Sparkles, Gift, MapPin, CalendarHeart, CalendarPlus, ClipboardList, KeyRound, ListChecks, type LucideIcon, Megaphone, Mic, Plus, Tag, Target, UserPlus, Wallet, X } from "lucide-react";
 import { IconeChip, type CorVisual } from "@/components/ui/Visual";
 import { createClient } from "@/lib/supabase/client";
 import { abrirAnotarInteresse } from "@/lib/lista-espera";
@@ -334,6 +334,13 @@ export default function QuickActionsButton({
       : []),
     ...(tem("acesso_planejador")
       ? [{ id: "d-formulario", rotulo: "Link do formulário", Icone: KeyRound, tema: TEMAS.clientes, acao: () => handlePick("acesso_planejador") }]
+      : []),
+    // Pedido do dono (15/12/2026): ver o que está pendente e quem quer datas.
+    ...(isAdmin || permissions.financeiro
+      ? [{ id: "d-pendencias", rotulo: "Pendências", Icone: HandCoins, tema: TEMAS.dinheiro, href: "/pendencias" }]
+      : []),
+    ...(isAdmin || permissions.agenda
+      ? [{ id: "d-fila", rotulo: "Interesse em datas", Icone: ListOrdered, tema: TEMAS.clientes, href: "/agenda/fila" }]
       : []),
     ...(podeIA ? [{ id: "d-assistente", rotulo: "Assistente", Icone: Sparkles, tema: TEMAS.ia, href: "/assistente" }] : []),
     ...(podeIA && !pathname.startsWith("/insights")
