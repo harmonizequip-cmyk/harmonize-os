@@ -131,6 +131,7 @@ export default async function AppLayout({
           isAdmin={isAdmin}
           pricingConfig={settings.pricing}
           reservationFee={settings.reservationFee}
+          podeIA={isAdmin || !!permissions.dashboard}
         />
       )}
     </div>

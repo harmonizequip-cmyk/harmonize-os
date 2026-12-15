@@ -14,7 +14,10 @@ export default function BotoesFlutuantesIA({ podeVer, podePessoal }: { podeVer: 
   const pathname = usePathname() ?? "";
   const pessoal = ehEspacoPessoal(pathname);
   if (pathname.startsWith("/assistente") || pathname.startsWith("/pessoal/assistente")) return null;
-  if (pessoal ? !podePessoal : !podeVer) return null;
+  // Na Harmonize o Assistente e o Cérebro estão no leque do "+" (pedido do
+  // dono, 15/12/2026: a cápsula ao lado do "+" cobria o texto dos cartões).
+  if (!pessoal) return null;
+  if (!podePessoal) return null;
 
   const botoes = pessoal
     ? [{ href: "/pessoal/assistente", rotulo: "Assistente", Icone: Sparkles }]

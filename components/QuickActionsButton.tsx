@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ehEspacoPessoal } from "@/lib/espaco";
-import { Banknote, CalendarDays, Gift, MapPin, CalendarHeart, CalendarPlus, ClipboardList, KeyRound, ListChecks, type LucideIcon, Megaphone, Mic, Plus, Tag, Target, UserPlus, Wallet, X } from "lucide-react";
+import { Banknote, Brain, CalendarDays, LayoutGrid, Sparkles, Gift, MapPin, CalendarHeart, CalendarPlus, ClipboardList, KeyRound, ListChecks, type LucideIcon, Megaphone, Mic, Plus, Tag, Target, UserPlus, Wallet, X } from "lucide-react";
 import { IconeChip, type CorVisual } from "@/components/ui/Visual";
 import { createClient } from "@/lib/supabase/client";
 import { abrirAnotarInteresse } from "@/lib/lista-espera";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 
 // Os modais do "+" só carregam quando abrem: o botão está em todas as telas, e importá-los
 // direto mandava umas 5 mil linhas (a calculadora sozinha tem 2 mil) para cada página.
@@ -115,9 +116,12 @@ export default function QuickActionsButton({
   isAdmin,
   pricingConfig,
   reservationFee,
+  podeIA = false,
 }: {
   permissions: Record<string, boolean>;
   isAdmin: boolean;
+  /** Assistente e Cérebro entram no leque (quem abre o Dashboard). */
+  podeIA?: boolean;
   pricingConfig?: PricingConfig;
   reservationFee?: number;
 }) {
@@ -125,6 +129,10 @@ export default function QuickActionsButton({
   const pathname = usePathname();
   const supabase = createClient();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Leque do "+" (pedido do dono, 15/12/2026): um botão só no canto; tocar
+  // abre Receber pagamento, Assistente, Cérebro e Todas as ações, e nada
+  // fica cobrindo o texto dos cartões.
+  const [leque, setLeque] = useState(false);
   const [activeModal, setActiveModal] = useState<ActionKey | null>(null);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
@@ -165,8 +173,20 @@ export default function QuickActionsButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    setLeque(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!leque) return;
+    const fechar = (e: KeyboardEvent) => e.key === "Escape" && setLeque(false);
+    window.addEventListener("keydown", fechar);
+    return () => window.removeEventListener("keydown", fechar);
+  }, [leque]);
+
   function handlePick(key: ActionKey) {
     setMenuOpen(false);
+    setLeque(false);
     // O planejador é uma tela, não uma janela.
     if (key === "planejador") {
       router.push("/planejador/novo");
@@ -202,6 +222,27 @@ export default function QuickActionsButton({
 
   if (visibleActions.length === 0) return null;
 
+  // Itens do leque, de cima para baixo (o último fica mais perto do "+").
+  const podeReceber = visibleActions.some((a) => a.key === "receber");
+  const itensLeque: { rotulo: string; Icone: LucideIcon; cor: string; href?: string; acao?: () => void }[] = [
+    {
+      rotulo: "Todas as ações",
+      Icone: LayoutGrid,
+      cor: "bg-white text-neutral-700",
+      acao: () => {
+        setLeque(false);
+        void openMenu();
+      },
+    },
+    ...(podeIA && !pathname.startsWith("/insights")
+      ? [{ rotulo: "Cérebro", Icone: Brain, cor: "bg-violet-100 text-violet-700", href: "/insights" }]
+      : []),
+    ...(podeIA ? [{ rotulo: "Assistente", Icone: Sparkles, cor: "bg-teal-100 text-teal-800", href: "/assistente" }] : []),
+    ...(podeReceber
+      ? [{ rotulo: "Receber pagamento", Icone: Banknote, cor: "bg-emerald-500 text-white", acao: () => handlePick("receber") }]
+      : []),
+  ];
+
   // No espaço Pessoal o "+" é da Harmonize e não aparece (cada tela pessoal tem o próprio botão).
   if (ehEspacoPessoal(pathname)) return null;
   // Na tela do assistente o "+" ficaria em cima do campo de pergunta.
@@ -209,12 +250,66 @@ export default function QuickActionsButton({
 
   return (
     <>
-      <button
-        onClick={openMenu}
-        aria-label="Criar"
-        className="fixed bottom-20 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-brand-gradient text-white shadow-glow-teal transition hover:brightness-110 active:scale-95 md:bottom-6"
+      {/* Fundo do leque: tocar fora fecha. */}
+      <div
+        aria-hidden
+        onClick={() => setLeque(false)}
+        className={`fixed inset-0 z-30 bg-black/30 transition-opacity duration-200 ${leque ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      />
+      <div
+        role="menu"
+        aria-hidden={!leque}
+        className={`fixed bottom-[9.25rem] right-5 z-40 flex flex-col items-end gap-3 md:bottom-[5.75rem] ${leque ? "" : "pointer-events-none"}`}
       >
-        <Plus size={26} strokeWidth={2} />
+        {itensLeque.map((item, i) => {
+          const atraso = leque ? (itensLeque.length - 1 - i) * 40 : 0;
+          const classe = `flex items-center gap-3 transition-all duration-200 ${
+            leque ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+          }`;
+          const conteudo = (
+            <>
+              <span className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-neutral-800 shadow-md">{item.rotulo}</span>
+              <span className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg ${item.cor}`}>
+                <item.Icone size={22} strokeWidth={2} />
+              </span>
+            </>
+          );
+          return item.href ? (
+            <Link
+              key={item.rotulo}
+              href={item.href}
+              role="menuitem"
+              tabIndex={leque ? 0 : -1}
+              onClick={() => setLeque(false)}
+              className={classe}
+              style={{ transitionDelay: `${atraso}ms` }}
+            >
+              {conteudo}
+            </Link>
+          ) : (
+            <button
+              key={item.rotulo}
+              type="button"
+              role="menuitem"
+              tabIndex={leque ? 0 : -1}
+              onClick={item.acao}
+              className={classe}
+              style={{ transitionDelay: `${atraso}ms` }}
+            >
+              {conteudo}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        onClick={() => setLeque((v) => !v)}
+        aria-label={leque ? "Fechar atalhos" : "Abrir atalhos"}
+        aria-expanded={leque}
+        className={`fixed bottom-20 right-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-gradient text-white shadow-glow-teal transition hover:brightness-110 active:scale-95 md:bottom-6 ${
+          leque ? "z-40" : "z-20"
+        }`}
+      >
+        <Plus size={26} strokeWidth={2} className={`transition-transform duration-200 ${leque ? "rotate-45" : ""}`} />
       </button>
 
       {menuOpen && (
