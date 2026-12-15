@@ -1,5 +1,6 @@
 "use client";
 
+import { esquecerEspecializacao } from "@/lib/usar-especializacao";
 import FormaCobrancaCampos from "@/components/FormaCobrancaCampos";
 import { formaDoRascunho, lerFormaCobranca, paraGravar, rascunhoDe, type RascunhoCobranca } from "@/lib/forma-cobranca";
 import { nomeDeExibicaoPadrao } from "@/lib/saudacao";
@@ -32,6 +33,7 @@ interface Client {
   isento_taxa?: boolean;
   // Tabela de preço antiga (aluguel R$ 497 + disparo), migration 2026-11-07-tabela-antiga.
   tabela_antiga?: boolean;
+  especializacao?: boolean;
   cobranca?: unknown;
   desconto_parceiro?: number | null;
   // Profissão (código de lib/profissao.ts) e especialidade, migration 2026-12-03-profissao-cliente.
@@ -108,6 +110,7 @@ export default function EditarClienteModal({
   const [notes, setNotes] = useState(client.notes ?? "");
   const [parceiro, setParceiro] = useState(client.parceiro ?? false);
   const [isentoTaxa, setIsentoTaxa] = useState(client.isento_taxa ?? false);
+  const [especializacao, setEspecializacao] = useState(client.especializacao ?? false);
   // Forma de cobrança combinada (06/12/2026): tabela, desconto, aluguel e adicionais.
   const cobrancaOriginal = paraGravar(lerFormaCobranca(client.cobranca, client.tabela_antiga ?? false) ?? { tabela: "normal" });
   const [cobranca, setCobranca] = useState<RascunhoCobranca>(() => rascunhoDe(lerFormaCobranca(client.cobranca, client.tabela_antiga ?? false)));
@@ -185,6 +188,8 @@ export default function EditarClienteModal({
         ...(descontoParceiroNovo !== descontoParceiroOriginal ? { desconto_parceiro: descontoParceiroNovo } : {}),
         // Só manda quando mudou: sem o SQL da tabela antiga, a coluna não existe.
         ...(tabelaAntiga !== (client.tabela_antiga ?? false) ? { tabela_antiga: tabelaAntiga } : {}),
+        // Especialização: só manda quando mudou (sem o SQL de 15/12, a coluna não existe).
+        ...(especializacao !== (client.especializacao ?? false) ? { especializacao } : {}),
         // Forma de cobrança: só manda quando mudou (sem o SQL de 06/12, a coluna não existe).
         ...(mudouCobranca ? { cobranca: cobrancaNova } : {}),
         // Profissão: só manda quando mudou (sem o SQL de 03/12, as colunas não existem).
@@ -201,12 +206,15 @@ export default function EditarClienteModal({
     setSaving(false);
     if (error) {
       setError(
-        mudouCobranca && /cobranca/.test(error.message)
+        /especializacao/.test(error.message)
+          ? "Falta rodar o SQL da especialização."
+          : mudouCobranca && /cobranca/.test(error.message)
           ? "Falta rodar o SQL da forma de cobrança."
           : "Não foi possível salvar. Tente novamente."
       );
       return;
     }
+    esquecerEspecializacao();
     onSaved();
   }
 
@@ -491,6 +499,18 @@ export default function EditarClienteModal({
             </div>
           )}
           <CaixaIsencaoTaxa checked={isentoTaxa} onChange={setIsentoTaxa} parceiro={parceiro} />
+          <label className="flex items-start gap-2.5 rounded-lg border border-neutral-300 p-3">
+            <input
+              type="checkbox"
+              checked={especializacao}
+              onChange={(e) => setEspecializacao(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-brand-teal"
+            />
+            <span className="text-xs text-neutral-600">
+              <span className="block text-sm font-medium text-neutral-800">Especialização</span>
+              Curso ou especialização que aluga o HIPRO para a programação. O pedido de confirmação sai com o texto da especialização.
+            </span>
+          </label>
           <FormaCobrancaCampos valor={cobranca} onChange={setCobranca} />
         </div>
 

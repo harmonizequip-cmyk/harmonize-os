@@ -26,7 +26,9 @@ export type VariavelId =
   | "valor"
   | "saldo"
   | "situacao"
-  | "pacientes";
+  | "pacientes"
+  | "cumprimento"
+  | "hipros";
 
 export const VARIAVEIS: Record<VariavelId, { rotulo: string; dica: string }> = {
   saudacao: { rotulo: "Saudação", dica: "\"Olá, Dra. Simone!\" (tratamento e primeiro nome; sem nome, \"Olá!\")" },
@@ -38,11 +40,14 @@ export const VARIAVEIS: Record<VariavelId, { rotulo: string; dica: string }> = {
   saldo: { rotulo: "Saldo", dica: "Quanto fica em aberto (R$ 0,00 se quitada)" },
   situacao: { rotulo: "Situação", dica: "\"Fica em aberto R$ ...\" ou \"A locação está quitada.\"" },
   pacientes: { rotulo: "Pacientes", dica: "\"seus pacientes\" para Dr., \"suas pacientes\" para os demais" },
+  cumprimento: { rotulo: "Cumprimento", dica: "\"Olá, Dra. Mayara, boa tarde!\" (bom dia, boa tarde ou boa noite pela hora)" },
+  hipros: { rotulo: "HIPROs", dica: "\"o HIPRO estará disponível\" ou \"os dois HIPROs estarão disponíveis\", pelas reservas do dia" },
 };
 
 export type ModeloId =
   | "datasDisponiveis"
   | "confirmacao"
+  | "confirmacaoEspecializacao"
   | "posLocacao"
   | "interesse"
   | "relacionamentoNova"
@@ -95,6 +100,20 @@ export const MODELOS: Record<ModeloId, DefModelo> = {
       `Já estamos organizando tudo por aqui para mais um dia de sucesso. 🚀`,
     variaveis: ["saudacao", "nome", "data"],
     exemplo: { ...EX_PESSOA, data: "12/11/2026" },
+  },
+  // Clientes marcadas como "Especialização" no cadastro (15/12/2026, pedido do dono).
+  confirmacaoEspecializacao: {
+    titulo: "Pedido de confirmação (especialização)",
+    quando: "Mesmo botão do pedido de confirmação, para clientes marcadas como Especialização no cadastro.",
+    grupo: "Agenda",
+    padrao:
+      `{cumprimento}\n\n` +
+      `Tudo bem?! 😊\n\n` +
+      `Passando para lembrar que nossa programação na especialização está chegando: {data}.\n\n` +
+      `Já estamos organizando tudo por aqui para garantir que esteja tudo pronto!\n\n` +
+      `Aproveito para confirmar que {hipros} para atender à programação. 🚀`,
+    variaveis: ["cumprimento", "saudacao", "nome", "data", "hipros"],
+    exemplo: { ...EX_PESSOA, cumprimento: "Olá, Dra. Mayara, boa tarde!", data: "20/12/2026", hipros: "o HIPRO estará disponível" },
   },
   encaixe: {
     titulo: "Oferecer data livre (encaixe)",

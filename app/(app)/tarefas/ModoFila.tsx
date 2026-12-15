@@ -5,6 +5,7 @@
 // a próxima aparece sozinha. As ações são as mesmas da lista de Tarefas
 // (vêm por props), só que em sequência.
 
+import { useClientesEspecializacao } from "@/lib/usar-especializacao";
 import { useMemo, useState } from "react";
 import MenuAtalhosCliente from "@/components/MenuAtalhosCliente";
 import { X } from "lucide-react";
@@ -50,6 +51,7 @@ export default function ModoFila({
   const [mandou, setMandou] = useState(false);
   // Textos de Configurações > Mensagens.
   const modelosMensagem = usePreferencias().mensagens;
+  const especializacao = useClientesEspecializacao();
 
   const t = fila[pos];
 
@@ -109,6 +111,7 @@ export default function ModoFila({
     treatment: t.client_treatment,
     displayName: t.client_display_name,
     dataEvento: t.event_date,
+    especializacao: !!t.client_id && especializacao.has(t.client_id),
     valorTaxa,
     modelos: modelosMensagem,
   });

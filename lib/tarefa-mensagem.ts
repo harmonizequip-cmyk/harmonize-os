@@ -28,6 +28,8 @@ export function mensagemDaTarefa(params: {
   dataEvento?: string | null;
   valorTaxa?: number;
   modelos?: Partial<ModelosMensagem> | null;
+  /** Cliente marcada como "Especialização": confirmação com o modelo próprio. */
+  especializacao?: boolean;
 }): string | null {
   const nome = { name: params.name, treatment: params.treatment, displayName: params.displayName };
   const pessoa = variaveisDaPessoa(nome);
@@ -38,7 +40,7 @@ export function mensagemDaTarefa(params: {
       return buildCobrancaTaxaMessage({ ...nome, dataEvento: params.dataEvento, valor: params.valorTaxa ?? 0 });
     case "confirmacao":
       if (!params.dataEvento) return null;
-      return buildPedidoConfirmacaoMessage({ ...nome, dateStart: params.dataEvento, modelos: params.modelos }).message;
+      return buildPedidoConfirmacaoMessage({ ...nome, dateStart: params.dataEvento, modelos: params.modelos, especializacao: params.especializacao }).message;
     case "pos_locacao":
       return renderizarModelo("posLocacao", pessoa, params.modelos);
     case "contato_inicial":

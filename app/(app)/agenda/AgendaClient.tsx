@@ -20,6 +20,7 @@ import { ptBR } from "date-fns/locale";
 import { createClient } from "@/lib/supabase/client";
 import { buildWazeLink, buildWhatsAppLink, formatDate } from "@/lib/format";
 import { buildPedidoConfirmacaoMessage } from "@/lib/confirmacao";
+import { useClientesEspecializacao } from "@/lib/usar-especializacao";
 import { usePreferencias } from "@/lib/usar-preferencias";
 import { exportarTabela } from "@/lib/exportar-planilha";
 import { barras, rankingPor, soGraficos } from "@/lib/graficos-exportacao";
@@ -234,6 +235,7 @@ export default function AgendaClient({
   const supabase = createClient();
   // Textos de Configurações > Mensagens (pedido de confirmação).
   const modelosMensagem = usePreferencias().mensagens;
+  const especializacao = useClientesEspecializacao();
 
   const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDate, setSelectedDate] = useState(() => toDateKey(new Date()));
@@ -507,6 +509,19 @@ export default function AgendaClient({
       displayName: event.clients?.display_name,
       dateStart: event.date_start,
       modelos: modelosMensagem,
+      especializacao: !!event.client_id && especializacao.has(event.client_id),
+      // Quantos HIPROs ela tem nesse dia (as duas reservas da especialização).
+      hipros: new Set(
+        eventosDaAba
+          .filter(
+            (e) =>
+              e.client_id === event.client_id &&
+              (e.event_type === "hipro_1" || e.event_type === "hipro_2") &&
+              e.status !== "cancelada" &&
+              diasDoPeriodo(e.date_start, e.date_end).includes(event.date_start)
+          )
+          .map((e) => e.event_type)
+      ).size,
     });
     setPedidoEvent(event);
     setPedidoMessage(message);
