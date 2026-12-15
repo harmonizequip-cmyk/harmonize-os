@@ -259,18 +259,23 @@ export default function QuickActionsButton({
       <div
         role="menu"
         aria-hidden={!leque}
-        className={`fixed bottom-[9.25rem] right-5 z-40 flex flex-col items-end gap-3 md:bottom-[5.75rem] ${leque ? "" : "pointer-events-none"}`}
+        className={`fixed bottom-[9.25rem] right-4 z-40 flex flex-col items-end gap-3 md:bottom-[5.75rem] ${leque ? "" : "pointer-events-none"}`}
       >
         {itensLeque.map((item, i) => {
-          const atraso = leque ? (itensLeque.length - 1 - i) * 40 : 0;
-          const classe = `flex items-center gap-3 transition-all duration-200 ${
-            leque ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+          const atraso = leque ? (itensLeque.length - 1 - i) * 60 : 0;
+          // Abre como um leque: cada item nasce pequeno no "+" e cresce com um
+          // leve salto, um depois do outro (pedido do dono, 15/12/2026).
+          const classe = `flex origin-bottom-right items-center gap-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+            leque ? "translate-x-0 translate-y-0 scale-100 opacity-100" : "translate-x-2 translate-y-6 scale-50 opacity-0"
           }`;
+          const grande = item.rotulo === "Assistente" || item.rotulo === "Cérebro";
           const conteudo = (
             <>
               <span className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-neutral-800 shadow-md">{item.rotulo}</span>
-              <span className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg ${item.cor}`}>
-                <item.Icone size={22} strokeWidth={2} />
+              <span
+                className={`flex items-center justify-center rounded-full shadow-lg ${item.cor} ${grande ? "h-14 w-14" : "mx-1 h-12 w-12"}`}
+              >
+                <item.Icone size={grande ? 26 : 22} strokeWidth={2} />
               </span>
             </>
           );
