@@ -6,6 +6,7 @@
 
 import { datasCitadas, falaDeDesistencia } from "./interesse-anotacoes";
 import type { AnotacaoFila, Oferta } from "./fila-datas";
+import { periodoDoDia } from "./confirmacao";
 
 function br(d: string) {
   return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -160,13 +161,14 @@ export function mensagemConfirmarDatas(opcoes: {
 }
 
 /**
- * Versão simples (15/12/2026, pedido do dono): só as datas e a pergunta, sem
- * situação de cada uma e sem falar da taxa. Diz que apareceram outras
- * interessadas só quando é verdade (alguém mais na fila de alguma das datas).
+ * Versão simples (15/12/2026, texto do dono): só as datas e a pergunta, sem
+ * situação de cada uma e sem falar da taxa. Diz que recebeu novas solicitações
+ * só quando é verdade (alguém mais na fila de alguma das datas).
  */
 export function mensagemConfirmarDatasSimples(opcoes: {
   saudacao: string;
   datas: { data: string; total: number }[];
+  agora?: Date;
 }): string {
   const linhas = [...opcoes.datas]
     .sort((a, b) => a.data.localeCompare(b.data))
@@ -174,16 +176,24 @@ export function mensagemConfirmarDatasSimples(opcoes: {
       const dt = new Date(`${d.data}T12:00:00Z`);
       return `• ${d.data.slice(8, 10)}/${d.data.slice(5, 7)} (${DIAS_SEMANA[dt.getUTCDay()]})`;
     });
-  const outras = opcoes.datas.some((d) => d.total > 1);
-  const motivo = outras
-    ? "Apareceram outras pessoas interessadas nessas datas, então preciso confirmar com você:"
-    : "Estou organizando a agenda e preciso confirmar com você:";
+  const periodo = periodoDoDia(opcoes.agora ?? new Date());
   const uma = opcoes.datas.length === 1;
+  const outras = opcoes.datas.some((d) => d.total > 1);
+  const pedido = uma
+    ? "gostaria de saber se você pretende confirmá-la, para que eu possa organizar a agenda e verificar a disponibilidade."
+    : "gostaria de saber se você pretende confirmar alguma delas, para que eu possa organizar a agenda e verificar a disponibilidade.";
+  const corpo = outras
+    ? `Recebi novas solicitações para ${uma ? "essa data" : "algumas dessas datas"} e ${pedido}`
+    : `G${pedido.slice(1)}`;
   return [
-    `${opcoes.saudacao} Você tinha me pedido ${uma ? "esta data" : "estas datas"}:`,
+    `${opcoes.saudacao} ${periodo.charAt(0).toUpperCase()}${periodo.slice(1)}! 😊`,
+    "",
+    `Passando para retomar ${uma ? "a data que você havia solicitado" : "as datas que você havia solicitado"}:`,
     "",
     ...linhas,
     "",
-    `${motivo} ${uma ? "vai ficar com ela?" : "vai ficar com alguma delas?"} 😊`,
+    corpo,
+    "",
+    "Fico no aguardo do seu retorno! 😊",
   ].join("\n");
 }

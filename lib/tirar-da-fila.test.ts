@@ -107,26 +107,43 @@ describe("mensagemConfirmarDatas", () => {
 });
 
 describe("mensagemConfirmarDatasSimples", () => {
-  it("só as datas e a pergunta, sem taxa", () => {
+  const noite = new Date("2026-12-15T23:30:00Z"); // 20h30 em Brasília
+  it("texto do dono, com novas solicitações quando há mais gente na fila", () => {
     const t = mensagemConfirmarDatasSimples({
-      saudacao: "Oi, Nalva!",
+      saudacao: "Olá, Nalva!",
+      agora: noite,
       datas: [
         { data: "2026-12-29", total: 1 },
         { data: "2026-12-28", total: 2 },
+        { data: "2027-01-06", total: 1 },
+        { data: "2027-01-11", total: 1 },
+        { data: "2027-01-13", total: 1 },
       ],
     });
-    const l = t.split("\n");
-    expect(l[0]).toBe("Oi, Nalva! Você tinha me pedido estas datas:");
-    expect(l[2]).toBe("• 28/12 (segunda)");
-    expect(l[3]).toBe("• 29/12 (terça)");
-    expect(t).toContain("Apareceram outras pessoas interessadas nessas datas");
-    expect(t).toContain("vai ficar com alguma delas?");
+    expect(t).toBe(
+      [
+        "Olá, Nalva! Boa noite! 😊",
+        "",
+        "Passando para retomar as datas que você havia solicitado:",
+        "",
+        "• 28/12 (segunda)",
+        "• 29/12 (terça)",
+        "• 06/01 (quarta)",
+        "• 11/01 (segunda)",
+        "• 13/01 (quarta)",
+        "",
+        "Recebi novas solicitações para algumas dessas datas e gostaria de saber se você pretende confirmar alguma delas, para que eu possa organizar a agenda e verificar a disponibilidade.",
+        "",
+        "Fico no aguardo do seu retorno! 😊",
+      ].join("\n")
+    );
     expect(t).not.toMatch(/taxa|R\$|—/);
   });
-  it("sem outra pessoa na fila não diz que apareceu gente", () => {
-    const t = mensagemConfirmarDatasSimples({ saudacao: "Oi!", datas: [{ data: "2026-12-22", total: 1 }] });
-    expect(t).not.toContain("outras pessoas");
-    expect(t).toContain("esta data");
-    expect(t).toContain("vai ficar com ela?");
+  it("sem outra pessoa na fila não fala em novas solicitações", () => {
+    const t = mensagemConfirmarDatasSimples({ saudacao: "Olá!", agora: new Date("2026-12-15T13:00:00Z"), datas: [{ data: "2026-12-22", total: 1 }] });
+    expect(t).toContain("Olá! Bom dia! 😊");
+    expect(t).not.toContain("novas solicitações");
+    expect(t).toContain("a data que você havia solicitado");
+    expect(t).toContain("Gostaria de saber se você pretende confirmá-la");
   });
 });
