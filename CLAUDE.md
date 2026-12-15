@@ -255,9 +255,9 @@ Somas de dinheiro leem de `rentals_contabilizaveis` e `transactions_contabilizav
 - Quem adquiriu (decisão do dono, 26/10/2026): contado à mão, sem leitura automática da agenda. Ao agendar (Reservar HIPRO e Nova locação/Finalizar), `components/VinculoCampanha.tsx` mostra "Veio de campanha?" com as campanhas que a pessoa recebeu e em que ainda não consta como "agendou"; escolher uma chama `registrar_envio_campanha(..., 'agendou')` (conta em "Agendaram" e vira anotação). A aba Resultado também marca "Agendou" na mão.
 - A arte (Storage) não entra no backup, como os comprovantes.
 
-## Assistente e Cérebro flutuantes (14/12/2026, pedido do dono; sem migration)
+## Assistente e Cérebro no leque do "+" (15/12/2026, pedido do dono; sem migration)
 
-- `components/BotoesFlutuantesIA.tsx` (no layout de `(app)`, fora da visualização): uma cápsula branca ao lado do "+", na mesma altura, com Assistente (estrelas, `/assistente`) e Cérebro (`/insights`); antes ficavam empilhados acima do "+" e cobriam o texto dos cartões. Os balões de lembrete (fatura, indicação) sobem para acima dela, para quem tem `dashboard`. No Pessoal só o Assistente do Pessoal, no lugar do "+". Somem no próprio Assistente (os dois, para não cobrir o campo da pergunta) e o do Cérebro some no Cérebro. Mexeu na posição do "+" (`QuickActionsButton`), ajustar a cápsula junto.
+- Na Harmonize fica um botão só no canto, o "+" (`QuickActionsButton`): tocar abre um leque (fundo escurecido, o "+" vira X) com Receber pagamento, Assistente, Cérebro (some no próprio Cérebro) e "Todas as ações" (a folha de sempre, com os grupos Agenda, Dinheiro e Clientes). Tocar fora, Esc ou trocar de tela fecha. Assistente e Cérebro só para quem tem `dashboard` (`podeIA`). Antes (14/12/2026) eram uma cápsula ao lado do "+" que cobria o texto dos cartões. `components/BotoesFlutuantesIA.tsx` ficou só no Pessoal (o Assistente do Pessoal no canto, onde não há "+"). Os balões de lembrete (fatura, indicação) continuam na pilha acima do "+".
 
 ## Diálogos e avisos
 
