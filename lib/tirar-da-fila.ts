@@ -158,3 +158,32 @@ export function mensagemConfirmarDatas(opcoes: {
     `Lembrando que só vira reserva com o pagamento da taxa de reserva${valor}.`,
   ].join("\n");
 }
+
+/**
+ * Versão simples (15/12/2026, pedido do dono): só as datas e a pergunta, sem
+ * situação de cada uma e sem falar da taxa. Diz que apareceram outras
+ * interessadas só quando é verdade (alguém mais na fila de alguma das datas).
+ */
+export function mensagemConfirmarDatasSimples(opcoes: {
+  saudacao: string;
+  datas: { data: string; total: number }[];
+}): string {
+  const linhas = [...opcoes.datas]
+    .sort((a, b) => a.data.localeCompare(b.data))
+    .map((d) => {
+      const dt = new Date(`${d.data}T12:00:00Z`);
+      return `• ${d.data.slice(8, 10)}/${d.data.slice(5, 7)} (${DIAS_SEMANA[dt.getUTCDay()]})`;
+    });
+  const outras = opcoes.datas.some((d) => d.total > 1);
+  const motivo = outras
+    ? "Apareceram outras pessoas interessadas nessas datas, então preciso confirmar com você:"
+    : "Estou organizando a agenda e preciso confirmar com você:";
+  const uma = opcoes.datas.length === 1;
+  return [
+    `${opcoes.saudacao} Você tinha me pedido ${uma ? "esta data" : "estas datas"}:`,
+    "",
+    ...linhas,
+    "",
+    `${motivo} ${uma ? "vai ficar com ela?" : "vai ficar com alguma delas?"} 😊`,
+  ].join("\n");
+}

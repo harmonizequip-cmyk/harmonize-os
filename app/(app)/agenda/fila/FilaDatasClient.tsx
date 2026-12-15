@@ -19,7 +19,7 @@ import { abrirAnotarInteresse, alertasDaFila, anotacaoAvisoListaEspera, anotacao
 import { somarDias } from "@/lib/period";
 import type { PrazoComCliente } from "@/lib/carregar-prazos";
 import { textoHoras } from "@/lib/fila-datas";
-import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, mensagemConfirmarDatas } from "@/lib/tirar-da-fila";
+import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, mensagemConfirmarDatas, mensagemConfirmarDatasSimples } from "@/lib/tirar-da-fila";
 import ReservarHiproModal from "../ReservarHiproModal";
 import { buildWhatsAppLink } from "@/lib/format";
 import { saudacaoCurta } from "@/lib/saudacao";
@@ -371,18 +371,40 @@ export default function FilaDatasClient({
                     datas: g.datas.map((x) => ({ data: x.data, posicao: x.posicao, livre: dataAtendivel(x.situacao) })),
                   })
                 );
+                const simples = buildWhatsAppLink(
+                  p.cliente.whatsapp,
+                  mensagemConfirmarDatasSimples({
+                    saudacao: saud(p.cliente),
+                    datas: g.datas.map((x) => ({ data: x.data, total: x.total })),
+                  })
+                );
                 return link ? (
-                  <a
-                    href={link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-conversa-cliente={g.clientId}
-                    data-conversa-nome={nomeDe(p.cliente)}
-                    data-conversa-origem="agenda"
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#25D366] py-2.5 text-sm font-semibold text-white"
-                  >
-                    <MessageCircle size={16} /> Perguntar se fica com alguma {g.datas.length === 1 ? "data" : `das ${g.datas.length} datas`}
-                  </a>
+                  <div className="space-y-1.5">
+                    <a
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-conversa-cliente={g.clientId}
+                      data-conversa-nome={nomeDe(p.cliente)}
+                      data-conversa-origem="agenda"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#25D366] py-2.5 text-sm font-semibold text-white"
+                    >
+                      <MessageCircle size={16} /> Perguntar se fica com alguma {g.datas.length === 1 ? "data" : `das ${g.datas.length} datas`}
+                    </a>
+                    {simples && (
+                      <a
+                        href={simples}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-conversa-cliente={g.clientId}
+                        data-conversa-nome={nomeDe(p.cliente)}
+                        data-conversa-origem="agenda"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#25D366] bg-white py-2 text-xs font-semibold text-emerald-800"
+                      >
+                        <MessageCircle size={14} /> Mensagem simples (sem falar da taxa)
+                      </a>
+                    )}
+                  </div>
                 ) : (
                   <p className="text-xs text-neutral-500">Sem WhatsApp no cadastro para perguntar.</p>
                 );
