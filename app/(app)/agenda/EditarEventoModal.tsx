@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import TrocarHiproBotao from "@/components/TrocarHiproBotao";
+import CederVagaBotao from "@/components/CederVagaBotao";
 import EscolherLocalAtendimento from "@/components/EscolherLocalAtendimento";
 import HorarioAtendimento from "@/components/HorarioAtendimento";
 import { useRouter } from "next/navigation";
@@ -779,6 +780,19 @@ export default function EditarEventoModal({
 
               <TrocarHiproBotao eventId={event.id} eventType={event.event_type} dateStart={event.date_start} dateEnd={event.date_end} onTrocado={onSaved} className="mt-2" />
 
+              <CederVagaBotao
+                eventId={event.id}
+                eventType={event.event_type}
+                clientId={event.client_id}
+                clientName={event.clients?.name}
+                dateStart={event.date_start}
+                dateEnd={event.date_end}
+                taxaPaga={event.taxa_status === "paga"}
+                clients={clients}
+                onCedido={onSaved}
+                className="mt-2"
+              />
+
               <div className="mt-3">
                 <HorarioAtendimento eventoId={event.id} onSalvo={() => router.refresh()} />
               </div>
@@ -1352,6 +1366,21 @@ export default function EditarEventoModal({
 
         {event.status !== "cancelada" && (
           <TrocarHiproBotao eventId={event.id} eventType={event.event_type} dateStart={event.date_start} dateEnd={event.date_end} onTrocado={onSaved} className="mt-3" />
+        )}
+
+        {event.status !== "cancelada" && !event.rental_id && (
+          <CederVagaBotao
+              eventId={event.id}
+              eventType={event.event_type}
+              clientId={event.client_id}
+              clientName={event.clients?.name}
+              dateStart={event.date_start}
+              dateEnd={event.date_end}
+              taxaPaga={event.taxa_status === "paga"}
+              clients={clients}
+              onCedido={onSaved}
+              className="mt-2"
+            />
         )}
 
         <button
