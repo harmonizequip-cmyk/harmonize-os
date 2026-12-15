@@ -41,7 +41,7 @@ import AvailabilityImageModal from "@/components/AvailabilityImageModal";
 import { avisar } from "@/components/Dialogos";
 import HeroTela from "@/components/ui/HeroTela";
 import { CalendarCheck, CalendarHeart, Clock3, MapPin, MessageCircle, Navigation, Star } from "lucide-react";
-import { vezNaData, type InteressadoDia } from "@/lib/tirar-da-fila";
+import { mensagemConfirmarDatasSimples, vezNaData, type InteressadoDia } from "@/lib/tirar-da-fila";
 import { rotuloOrigemPedido, textoDataHora } from "@/lib/fila-datas";
 
 // `hex` é a mesma cor de `dot`, só que em valor puro — necessário porque o
@@ -1103,6 +1103,11 @@ export default function AgendaClient({
                 <ol className="space-y-1.5">
                   {lista.map((p) => {
                     const ehVez = vez?.clientId === p.clientId;
+                    // Perguntar só sobre esta data (pedido do dono, 15/12/2026).
+                    const perguntar = buildWhatsAppLink(
+                      p.whatsapp,
+                      mensagemConfirmarDatasSimples({ saudacao: p.saudacao, datas: [{ data: selectedDate, total: lista.length }] })
+                    );
                     return (
                       <li key={p.clientId} className={`flex items-center gap-2 rounded-lg bg-white p-2 ${ehVez ? "ring-1 ring-violet-400" : ""}`}>
                         <span className={`flex h-6 w-8 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${ehVez ? "bg-violet-600 text-white" : "bg-neutral-100 text-neutral-600"}`}>
@@ -1126,6 +1131,19 @@ export default function AgendaClient({
                               </span>
                             )}
                           </p>
+                          {perguntar && (
+                            <a
+                              href={perguntar}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-conversa-cliente={p.clientId}
+                              data-conversa-nome={p.nome}
+                              data-conversa-origem="agenda"
+                              className="mt-1 inline-flex items-center gap-1 rounded-lg border border-[#25D366] bg-white px-2 py-1 text-[11px] font-semibold text-emerald-800"
+                            >
+                              <MessageCircle size={12} /> Perguntar se fica com a data
+                            </a>
+                          )}
                         </div>
                         {cheio ? (
                           <button
