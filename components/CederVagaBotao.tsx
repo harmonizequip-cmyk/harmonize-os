@@ -12,7 +12,7 @@ import { Repeat2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { avisar, confirmar } from "@/components/Dialogos";
 import ClientPicker, { type ClientOption } from "@/components/ClientPicker";
-import { formatDate } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { avisarReservaCriada } from "@/lib/fila-datas";
 
 const ROTULO: Record<string, string> = { hipro_1: "HIPRO 1", hipro_2: "HIPRO 2" };
@@ -46,6 +46,9 @@ export default function CederVagaBotao({
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Taxa paga de quem desistiu: o dono escolhe se vira crédito para ela (null = ainda não escolheu).
+  const [credito, setCredito] = useState<boolean | null>(null);
+  const [valorTaxa, setValorTaxa] = useState<number | null>(null);
 
   const hipro = ROTULO[eventType];
   if (!hipro) return null;
@@ -57,11 +60,16 @@ export default function CederVagaBotao({
   async function ceder() {
     if (!nova) return setErro("Escolha quem fica com a vaga.");
     if (nova === clientId) return setErro("A vaga já é desta cliente. Escolha outra pessoa.");
+    if (taxaPaga && credito === null) return setErro(`Escolha se a taxa que ${quem} pagou vira crédito para ela.`);
     const ok = await confirmar({
       titulo: `Passar a vaga para ${nomeNova}?`,
       texto:
         `A reserva de ${quem} é cancelada e ${nomeNova} fica com o ${hipro} ${quando}, no mesmo horário, como pré-reserva.` +
-        (taxaPaga ? ` A taxa que ${quem} pagou fica como perdida, como num cancelamento comum.` : ""),
+        (taxaPaga
+          ? credito
+            ? ` A taxa que ${quem} pagou${valorTaxa ? ` (${formatCurrency(valorTaxa)})` : ""} vira crédito para ela usar numa próxima locação.`
+            : ` A taxa que ${quem} pagou fica como perdida, sem crédito.`
+          : ""),
       confirmar: "Ceder a vaga",
     });
     if (!ok) return;
@@ -71,6 +79,7 @@ export default function CederVagaBotao({
       p_event_id: eventId,
       p_nova_cliente: nova,
       p_motivo: motivo.trim() || null,
+      p_credito_taxa: !!(taxaPaga && credito),
     });
     setSalvando(false);
     if (error) {
@@ -94,6 +103,15 @@ export default function CederVagaBotao({
         onClick={() => {
           setAberto(true);
           setErro(null);
+          setCredito(null);
+          if (taxaPaga && valorTaxa === null) {
+            void createClient()
+              .from("calendar_events")
+              .select("taxa_valor")
+              .eq("id", eventId)
+              .maybeSingle()
+              .then(({ data }) => setValorTaxa(Number(data?.taxa_valor) || null));
+          }
         }}
         className={`flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-300 py-2.5 text-sm font-medium text-neutral-700 ${className}`}
       >
@@ -138,6 +156,41 @@ export default function CederVagaBotao({
                 Fica no cancelamento de {quem}: &quot;Cedeu a vaga para ...&quot;. A nova reserva nasce como pré-reserva, com a taxa
                 pelas regras de sempre.
               </p>
+
+              {taxaPaga && (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-sm font-medium text-neutral-800">
+                    {quem} pagou a taxa de reserva{valorTaxa ? ` (${formatCurrency(valorTaxa)})` : ""}. Gerar crédito para ela?
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    {[
+                      { v: true, rotulo: "Sim, gerar crédito" },
+                      { v: false, rotulo: "Não" },
+                    ].map((o) => (
+                      <button
+                        key={o.rotulo}
+                        type="button"
+                        onClick={() => {
+                          setCredito(o.v);
+                          setErro(null);
+                        }}
+                        className={`flex-1 rounded-lg border py-2 text-sm font-medium ${
+                          credito === o.v ? "border-brand-teal bg-brand-teal text-white" : "border-neutral-300 bg-white text-neutral-700"
+                        }`}
+                      >
+                        {o.rotulo}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-neutral-500">
+                    {credito === true
+                      ? "Fica como crédito em R$ na ficha dela e abate uma próxima locação. O dinheiro já recebido continua no caixa."
+                      : credito === false
+                        ? "A taxa fica como perdida, como num cancelamento comum."
+                        : "Escolha uma das opções."}
+                  </p>
+                </div>
+              )}
 
               {erro && <p className="mt-3 text-sm text-red-600">{erro}</p>}
 
