@@ -252,14 +252,14 @@ export function disputasParaAvisar(
 // ------------------------------------------------------------
 // Etapa 2 (09/12/2026, pedido do dono): o app cobra o dono quando
 // (1) uma data pedida está livre e a vez ainda não foi avisada,
-// (2) a data pedida está chegando (7 dias) e continua sem vaga e
+// (2) a data pedida está chegando (10 dias, pedido do dono em 15/12/2026) e continua sem vaga e
 // (3) a data pedida passou sem vaga (últimos 14 dias).
 // Em (2) e (3) a mensagem oferece outras datas; tocar grava a anotação
 // "Ofereci outras datas no lugar do dia dd-mm-aaaa" (data com traço, para
 // não virar pedido), que tira o aviso daquela pessoa.
 // ------------------------------------------------------------
 
-export const DIAS_CHEGANDO = 7;
+export const DIAS_CHEGANDO = 10;
 export const DIAS_PASSOU = 14;
 
 const OUTRAS_DATAS = /^\s*ofereci outras datas/i;
@@ -302,7 +302,7 @@ type PessoaAlerta = { clientId: string; pediuEm: string; ofertaEm?: string | nul
 export interface AlertasFila<P> {
   /** Data livre e a vez (primeira no prazo) ainda não foi avisada. */
   liberadas: { data: string; pessoa: P }[];
-  /** Data em até 7 dias, sem vaga, com gente esperando que ainda não recebeu outras datas. */
+  /** Data em até 10 dias, sem vaga, com gente esperando que ainda não recebeu outras datas. */
   chegando: { data: string; pessoas: P[] }[];
   /** Data que passou sem vaga (últimos 14 dias), com gente que ainda não recebeu outras datas. */
   passaram: { data: string; pessoas: P[] }[];

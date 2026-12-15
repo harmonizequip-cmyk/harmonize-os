@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, semOfertasDesistidas } from "./tirar-da-fila";
+import { anotacaoTirarDaFila, datasDaCliente, filaPorCliente, interessadosPorDia, semOfertasDesistidas, vezNaData } from "./tirar-da-fila";
 import { anotacaoOferta, filaCompleta } from "./fila-datas";
 import { interessesAnotados } from "./interesse-anotacoes";
 
@@ -62,5 +62,19 @@ describe("tirar da fila", () => {
       { data: "2026-12-29", posicao: 2, total: 2, situacao: "um" },
       { data: "2027-01-06", posicao: 1, total: 1, situacao: "livre" },
     ]);
+  });
+  it("monta as interessadas por dia e acha a vez", () => {
+    const cli = (n: string) => ({ display_name: n, name: null });
+    const m = interessadosPorDia([
+      { data: "2026-12-29", fila: [
+        { clientId: "r", pediuEm: "x", origem: "portal", prazoVencido: true, cliente: cli("Renata") },
+        { clientId: "n", pediuEm: "y", origem: "digitada", naoAvisada: true, cliente: cli("Nalva") },
+      ] },
+      { data: "2026-12-30", fila: [] },
+    ]);
+    expect(Object.keys(m)).toEqual(["2026-12-29"]);
+    expect(m["2026-12-29"].map((p) => [p.nome, p.posicao, p.naoAvisada])).toEqual([["Renata", 1, false], ["Nalva", 2, true]]);
+    expect(vezNaData(m["2026-12-29"])?.nome).toBe("Nalva");
+    expect(vezNaData(undefined)).toBeNull();
   });
 });

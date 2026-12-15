@@ -12,6 +12,7 @@ import { AlertTriangle, CalendarHeart, CheckCircle2, Clock3, Loader2, MessageCir
 import { createClient } from "@/lib/supabase/client";
 import { avisar, confirmar } from "@/components/Dialogos";
 import EscolherDatasInteresse from "@/components/EscolherDatasInteresse";
+import AvisoNaoReserva from "@/components/AvisoNaoReserva";
 import { rotuloDataCurta } from "@/lib/datas-interesse";
 import { MESES_PEDIDO_PORTAL, ordenarPedidos, prazoDoPedidoLivre, rotuloPedidoParaCliente, type PedidoData } from "@/lib/pedidos-data";
 import { PRAZO_HORAS, textoDataHora } from "@/lib/fila-datas";
@@ -41,16 +42,20 @@ export default function PedirDatas({
   const [enviado, setEnviado] = useState(false);
   const [cancelando, setCancelando] = useState<string | null>(null);
   const [agora] = useState(() => new Date().toISOString());
+  // Janela "não é reserva" antes de enviar e depois de enviado (15/12/2026, pedido do dono).
+  const [aviso, setAviso] = useState<{ modo: "antes" | "depois"; datas: string[] } | null>(null);
   const lista = ordenarPedidos(pedidos);
   // Datas dos pedidos que ela ainda não cancelou contam no limite de 3 por mês.
   const jaPedidas = [...new Set(pedidos.filter((p) => p.status !== "cancelado").flatMap((p) => p.datas).filter((d) => d > hoje))];
 
   async function enviar() {
     if (datas.length === 0) return avisar("Marque pelo menos uma data.", "erro");
+    const enviadas = [...datas];
     if (demo) {
       setEnviado(true);
       setDatas([]);
       setObs("");
+      setAviso({ modo: "depois", datas: enviadas });
       return;
     }
     setEnviando(true);
@@ -67,6 +72,7 @@ export default function PedirDatas({
     setEnviado(true);
     setDatas([]);
     setObs("");
+    setAviso({ modo: "depois", datas: enviadas });
     router.refresh();
   }
 
@@ -131,7 +137,7 @@ export default function PedirDatas({
               />
             </label>
             <button
-              onClick={enviar}
+              onClick={() => (datas.length === 0 ? avisar("Marque pelo menos uma data.", "erro") : setAviso({ modo: "antes", datas: [...datas] }))}
               disabled={enviando || datas.length === 0}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-gradient px-4 text-sm font-bold text-white disabled:opacity-50"
             >
@@ -185,6 +191,18 @@ export default function PedirDatas({
           </div>
         ))}
       </section>
+      {aviso && (
+        <AvisoNaoReserva
+          modo={aviso.modo}
+          datas={aviso.datas}
+          enviando={enviando}
+          onConfirmar={async () => {
+            await enviar();
+            setAviso((a) => (a?.modo === "antes" ? null : a));
+          }}
+          onFechar={() => setAviso(null)}
+        />
+      )}
     </div>
   );
 }

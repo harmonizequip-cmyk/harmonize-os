@@ -4,6 +4,9 @@ import { buscarTodas } from "@/lib/buscar-todas";
 import AgendaClient from "./AgendaClient";
 import type { SaldoCredito } from "@/lib/creditos";
 import { comLocalDaReserva } from "@/lib/enderecos-cliente";
+import { hojeLocal } from "@/lib/period";
+import { carregarFilaDatas } from "@/lib/carregar-fila-datas";
+import { interessadosPorDia, type InteressadoDia } from "@/lib/tirar-da-fila";
 
 export default async function AgendaPage() {
   const supabase = createClient();
@@ -79,8 +82,21 @@ export default async function AgendaPage() {
   const taxaAvisada: Record<string, string> = {};
   for (const c of (comprovantes ?? []) as { id: string; taxa_comprovante_em: string }[]) taxaAvisada[c.id] = c.taxa_comprovante_em;
 
+  // Quem tem interesse em cada data (fila de datas, 15/12/2026, pedido do dono).
+  // Falhar aqui não derruba a Agenda: só não mostra as interessadas e avisa.
+  let interessados: Record<string, InteressadoDia[]> = {};
+  let erroInteressados: string | null = null;
+  try {
+    const fila = await carregarFilaDatas(supabase, hojeLocal());
+    interessados = interessadosPorDia(fila.datas);
+  } catch (e) {
+    erroInteressados = e instanceof Error ? e.message : String(e);
+  }
+
   return (
     <AgendaClient
+      interessados={interessados}
+      erroInteressados={erroInteressados}
       creditos={creditos}
       taxaAvisada={taxaAvisada}
       initialEvents={normalizedEvents}
