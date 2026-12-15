@@ -48,11 +48,14 @@ const CAMPOS = [
 ];
 
 // Opções de "Como conheceu a Harmonize?": as origens de Configurações > Listas
-// (settings.preferencias.listas.origens), sem "Formulário". Padrão = lib/preferencias.ts.
+// (settings.preferencias.listas.origens), sem "Formulário" e sem "WhatsApp" (só o dono
+// usa, 15/12/2026). Padrão = lib/preferencias.ts sem esses dois.
 const ORIGENS_PADRAO = [
   { valor: "indicacao", rotulo: "Indicação" },
   { valor: "instagram", rotulo: "Instagram" },
-  { valor: "whatsapp", rotulo: "WhatsApp" },
+  { valor: "google", rotulo: "Google" },
+  { valor: "site", rotulo: "Site" },
+  { valor: "anuncio", rotulo: "Anúncio" },
   { valor: "outro", rotulo: "Outro" },
 ];
 // Também o WhatsApp da Harmonize (Configurações > Empresa), para o botão "Falar com a Harmonize".
@@ -66,7 +69,7 @@ async function configDoFormulario(): Promise<{ origens: { valor: string; rotulo:
     if (!Array.isArray(lista)) return { origens: ORIGENS_PADRAO, whatsapp };
     const ok = lista
       .map((o: any) => ({ valor: String(o?.valor ?? "").trim(), rotulo: String(o?.rotulo ?? "").trim().slice(0, 40) }))
-      .filter((o) => /^[a-z0-9_]{1,40}$/.test(o.valor) && o.rotulo && o.valor !== "formulario");
+      .filter((o) => /^[a-z0-9_]{1,40}$/.test(o.valor) && o.rotulo && o.valor !== "formulario" && o.valor !== "whatsapp");
     return { origens: ok.length ? ok : ORIGENS_PADRAO, whatsapp };
   } catch {
     return { origens: ORIGENS_PADRAO, whatsapp: null };

@@ -27,6 +27,7 @@ export function rotuloDaOrigem(origens: { value: string; label: string }[], valo
   if (!valor) return "";
   const achada = origens.find((o) => o.value === valor);
   if (achada) return achada.label;
+  if (valor === "formulario") return "Formulário";
   const t = valor.replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
