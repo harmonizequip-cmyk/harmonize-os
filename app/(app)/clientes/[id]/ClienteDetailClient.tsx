@@ -20,7 +20,8 @@ import ReservarHiproModal from "../../agenda/ReservarHiproModal";
 import ReceberPagamentoBotao from "@/components/ReceberPagamentoBotao";
 import NotaFiscalLocacao from "@/components/NotaFiscalLocacao";
 import { useNotasFiscaisDaCliente } from "@/lib/usar-notas-fiscais";
-import { notasPorLocacao } from "@/lib/notas-fiscais";
+import { notaDaLocacao, notasPorLocacao, situacaoDaNota } from "@/lib/notas-fiscais";
+import PedirNotaFiscalJunta from "@/components/PedirNotaFiscalJunta";
 import DarDescontoLocacao from "@/components/DarDescontoLocacao";
 import TaxaRecebidaBotao from "@/components/TaxaRecebidaBotao";
 import { confirmar, avisar } from "@/components/Dialogos";
@@ -624,6 +625,31 @@ export default function ClienteDetailClient({
             totalPago: Number(r.totalPago ?? 0),
             saldo: Number(r.saldo ?? 0),
           }))}
+        />
+      )}
+
+      {!somenteLeitura && (
+        <PedirNotaFiscalJunta
+          key={notasFiscais.notas.map((n) => `${n.id}:${n.status}`).join("|")}
+          clienteId={client.id}
+          cliente={client}
+          faltaSql={notasFiscais.faltaSql}
+          onMudou={notasFiscais.recarregar}
+          locacoes={rentals
+            .filter(
+              (r) =>
+                r.status !== "cancelada" &&
+                r.event_date <= hojeLocal() &&
+                situacaoDaNota(notaDaLocacao(notasDaLocacao.get(r.id) ?? [])) === "sem_nota"
+            )
+            .map((r) => ({
+              id: r.id,
+              event_date: r.event_date,
+              event_date_end: r.event_date_end ?? null,
+              shots: Number(r.shots) || 0,
+              calculated_value: Number(r.calculated_value) || 0,
+              equipamento: r.equipments?.name ?? null,
+            }))}
         />
       )}
 
