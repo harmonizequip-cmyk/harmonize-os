@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { faltandoParaNota, formatarDocumento, mensagemNotaFiscal, telefoneLegivel } from "./nota-fiscal";
+import { faltandoParaNota, formatarDocumento, marcadasDeInicio, mensagemNotaFiscal, mensagemNotaFiscalJunta, somaDasLocacoes, telefoneLegivel } from "./nota-fiscal";
 
 const cliente = {
   name: "DRA. ANA - NATAL",
@@ -39,5 +39,29 @@ describe("nota fiscal", () => {
     expect(formatarDocumento("12345678901")).toBe("123.456.789-01");
     expect(formatarDocumento("abc")).toBe("abc");
     expect(telefoneLegivel("5583988887777")).toBe("(83) 98888-7777");
+  });
+});
+
+describe("nota de várias locações juntas", () => {
+  const a = { id: "a", event_date: "2026-12-02", shots: 10000, calculated_value: 1200.1, equipamento: "HIPRO 1" };
+  const b = { id: "b", event_date: "2026-12-16", event_date_end: "2026-12-17", shots: 8000, calculated_value: 960.2, equipamento: "HIPRO 2" };
+  const velha = { id: "c", event_date: "2026-11-20", shots: 5000, calculated_value: 600, equipamento: null };
+
+  it("soma os valores e os disparos numa nota só", () => {
+    const m = mensagemNotaFiscalJunta(cliente, [b, a]);
+    expect(m).toContain("*uma nota fiscal só* somando estas 2 locações");
+    expect(m.indexOf("02/12/2026")).toBeLessThan(m.indexOf("16/12/2026 a 17/12/2026"));
+    expect(m).toContain("Total de disparos: 18.000");
+    expect(m).toMatch(/Valor total da nota: R\$\s2\.160,30/);
+    expect(somaDasLocacoes([a, b])).toBe(2160.3);
+  });
+
+  it("com uma locação só, usa a mensagem de sempre", () => {
+    expect(mensagemNotaFiscalJunta(cliente, [locacao])).toBe(mensagemNotaFiscal(cliente, locacao));
+  });
+
+  it("marca de início as do mês da mais recente", () => {
+    expect(marcadasDeInicio([velha, a, b])).toEqual(["a", "b"]);
+    expect(marcadasDeInicio([])).toEqual([]);
   });
 });

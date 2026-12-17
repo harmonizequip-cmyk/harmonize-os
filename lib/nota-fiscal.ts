@@ -83,3 +83,56 @@ export function mensagemNotaFiscal(c: ClienteNota, l: LocacaoNota): string {
   ];
   return linhas.join("\n");
 }
+
+// Nota de várias locações juntas (17/12/2026, pedido do dono: o Dr. Eduardo alugou
+// duas vezes no mês e a nota sai numa só, com a soma). A ficha mostra as locações
+// sem nota; o dono marca as que entram e manda um pedido só ao financeiro.
+
+export interface LocacaoNotaJunta extends LocacaoNota {
+  id: string;
+}
+
+/** Soma dos valores das locações (centavos certos). */
+export function somaDasLocacoes(locacoes: LocacaoNota[]): number {
+  return Math.round(locacoes.reduce((s, l) => s + Number(l.calculated_value || 0) * 100, 0)) / 100;
+}
+
+/** Marcadas de início: as do mesmo mês da locação mais recente da lista. */
+export function marcadasDeInicio(locacoes: LocacaoNotaJunta[]): string[] {
+  if (locacoes.length === 0) return [];
+  const mes = locacoes.map((l) => l.event_date.slice(0, 7)).sort().at(-1)!;
+  return locacoes.filter((l) => l.event_date.slice(0, 7) === mes).map((l) => l.id);
+}
+
+export function mensagemNotaFiscalJunta(c: ClienteNota, locacoes: LocacaoNota[]): string {
+  if (locacoes.length === 1) return mensagemNotaFiscal(c, locacoes[0]);
+  const nao = "não informado";
+  const nome = limpo(c.contrato_nome) || limpo(c.name);
+  const cidade = [limpo(c.city), limpo(c.state)].filter(Boolean).join("/");
+  const ordem = [...locacoes].sort((a, b) => a.event_date.localeCompare(b.event_date));
+  const disparos = ordem.reduce((s, l) => s + (Number(l.shots) || 0), 0);
+  const linhas = [
+    `Olá! Preciso emitir *uma nota fiscal só* somando estas ${ordem.length} locações:`,
+    "",
+    "*Dados da cliente*",
+    `Nome ou razão social: ${nome || nao}`,
+    ...(limpo(c.clinic_name) && limpo(c.clinic_name) !== nome ? [`Clínica: ${limpo(c.clinic_name)}`] : []),
+    `CPF/CNPJ: ${formatarDocumento(c.document) || nao}`,
+    `Endereço: ${limpo(c.contrato_endereco) || limpo(c.address) || nao}`,
+    `Cidade/UF: ${cidade || nao}`,
+    `E-mail: ${limpo(c.email) || nao}`,
+    `WhatsApp: ${telefoneLegivel(c.whatsapp) || nao}`,
+    "",
+    "*Serviço*",
+    ...ordem.map(
+      (l, i) =>
+        `${i + 1}. Locação de equipamento${limpo(l.equipamento) ? ` (${limpo(l.equipamento)})` : ""} em ${periodoDaLocacao(l)}, ${Number(l.shots).toLocaleString("pt-BR")} disparos: ${reais(Number(l.calculated_value))}`
+    ),
+    "",
+    `Total de disparos: ${disparos.toLocaleString("pt-BR")}`,
+    `*Valor total da nota: ${reais(somaDasLocacoes(ordem))}*`,
+    "",
+    "Obrigado!",
+  ];
+  return linhas.join("\n");
+}
