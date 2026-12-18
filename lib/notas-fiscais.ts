@@ -197,3 +197,18 @@ export function ehFaltaSqlNotas(erro: { code?: string; message?: string } | null
 }
 
 export const MSG_FALTA_SQL_NOTAS = "Falta rodar o SQL das notas fiscais.";
+
+// "Já emitida" (18/12/2026, pedido do dono): marcar a nota como emitida com um
+// toque, sem número à mão; o anexo é opcional. O banco exige número na emitida,
+// então sem número grava "s/n" (dá para trocar depois em "Abrir nota").
+export const NUMERO_SEM = "s/n";
+
+export function numeroOuSem(numero: string): string {
+  const n = numero.trim();
+  return n ? n.slice(0, 40) : NUMERO_SEM;
+}
+
+/** Nota pedida junto com outras (cartão "Pedir uma nota só para várias locações"). */
+export function ehNotaJunta(observacao: string | null | undefined): boolean {
+  return !!observacao && observacao.startsWith("Pedida numa nota só");
+}

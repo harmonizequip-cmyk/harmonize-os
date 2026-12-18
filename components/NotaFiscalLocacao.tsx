@@ -3,6 +3,7 @@
 // Nota fiscal de uma locação na ficha da cliente (14/12/2026, pedido do dono):
 // mostra a situação (sem nota, pedida, emitida, mandada, não precisa), o
 // "Pedir nota fiscal" ao financeiro (que já registra a nota como pedida) e
+// "Já emitida" (um toque, anexo opcional, components/NotaJaEmitida.tsx) e
 // "Registrar nota"/"Abrir nota", que abre a janela com número, data, valor e
 // os anexos (PDF e XML). Regras em lib/notas-fiscais.ts.
 
@@ -11,6 +12,7 @@ import { FileCheck2, Paperclip, Receipt } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import PedirNotaFiscal from "@/components/PedirNotaFiscal";
 import NotaFiscalModal, { type ClienteDaNota } from "@/components/NotaFiscalModal";
+import NotaJaEmitida from "@/components/NotaJaEmitida";
 import { periodoDaLocacao, type ClienteNota, type LocacaoNota } from "@/lib/nota-fiscal";
 import { notaDaLocacao, pedidaAtrasada, ROTULO_SITUACAO, situacaoDaNota, type NotaFiscal, type SituacaoNota } from "@/lib/notas-fiscais";
 import { hojeLocal } from "@/lib/period";
@@ -83,6 +85,16 @@ export default function NotaFiscalLocacao({
           <div className={compacto ? "" : "flex-1 [&>button]:mt-0"}>
             <PedirNotaFiscal compacto={compacto} cliente={cliente} locacao={locacao} aoMandar={aoPedir} />
           </div>
+        )}
+        {!faltaSql && (situacao === "sem_nota" || situacao === "pedida") && (
+          <NotaJaEmitida
+            clienteId={cliente.id}
+            rentalId={locacao.id}
+            nota={nota}
+            valorLocacao={locacao.calculated_value}
+            className={botao}
+            onMudou={onMudou}
+          />
         )}
         {!faltaSql && (
           <button type="button" onClick={() => setAberta(true)} className={botao}>

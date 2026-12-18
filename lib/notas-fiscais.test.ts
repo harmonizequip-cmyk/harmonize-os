@@ -130,3 +130,18 @@ describe("notas fiscais", () => {
     expect(ehFaltaSqlNotas(null)).toBe(false);
   });
 });
+
+import { ehNotaJunta, numeroOuSem, NUMERO_SEM } from "./notas-fiscais";
+
+describe("já emitida", () => {
+  it("sem número grava s/n; com número, limpa e corta em 40", () => {
+    expect(numeroOuSem("  ")).toBe(NUMERO_SEM);
+    expect(numeroOuSem(" 1234 ")).toBe("1234");
+    expect(numeroOuSem("x".repeat(50))).toHaveLength(40);
+  });
+  it("reconhece a nota pedida junto com outras", () => {
+    expect(ehNotaJunta("Pedida numa nota só junto com as locações de 01/12/2026, 15/12/2026 (total R$ 8.088,64).")).toBe(true);
+    expect(ehNotaJunta("Outra coisa")).toBe(false);
+    expect(ehNotaJunta(null)).toBe(false);
+  });
+});
