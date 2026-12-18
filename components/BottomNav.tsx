@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ehEspacoPessoal } from "@/lib/espaco";
 import { FileCheck2,
   HeartHandshake,
+  Sprout,
   MapPin,
   LayoutDashboard,
   GitBranch,
@@ -61,6 +62,7 @@ const COR_GRUPO: Record<(typeof GRUPOS)[number], string> = {
 };
 const MORE_ITEMS: { href: string; label: string; icon: typeof Users; module: string; grupo: (typeof GRUPOS)[number] }[] = [
   { href: "/relacionamento", label: "Relacionamento", icon: HeartHandshake, module: "clientes", grupo: "Atendimento" },
+  { href: "/relacionamento/acompanhamento", label: "Clientes novas", icon: Sprout, module: "clientes", grupo: "Atendimento" },
   { href: "/clientes", label: "Clientes", icon: Users, module: "clientes", grupo: "Atendimento" },
   { href: "/agenda/encaixe", label: "Oferecer datas", icon: MapPin, module: "agenda", grupo: "Atendimento" },
   { href: "/agenda/fila", label: "Fila de datas", icon: ListOrdered, module: "agenda", grupo: "Atendimento" },
