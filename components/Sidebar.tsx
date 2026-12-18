@@ -10,6 +10,7 @@ import SinoAvisos from "./SinoAvisos";
 import GlobalSearch from "./GlobalSearch";
 import { FileCheck2,
   HeartHandshake,
+  Sprout,
   MapPin,
   LayoutDashboard,
   Wallet,
@@ -54,6 +55,7 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Users; module: stri
   { href: "/funil", label: "Funil", icon: GitBranch, module: "clientes" },
   { href: "/financeiro", label: "Financeiro", icon: Wallet, module: "financeiro" },
   { href: "/relacionamento", label: "Relacionamento", icon: HeartHandshake, module: "clientes", grupo: "Atendimento" },
+  { href: "/relacionamento/acompanhamento", label: "Clientes novas", icon: Sprout, module: "clientes", grupo: "Atendimento" },
   { href: "/clientes", label: "Clientes", icon: Users, module: "clientes", grupo: "Atendimento" },
   { href: "/agenda/encaixe", label: "Oferecer datas", icon: MapPin, module: "agenda", grupo: "Atendimento" },
   { href: "/agenda/fila", label: "Fila de datas", icon: ListOrdered, module: "agenda", grupo: "Atendimento" },

@@ -171,6 +171,7 @@ export const AVISOS_DASHBOARD: { id: string; rotulo: string; dica: string }[] = 
   { id: "tarefas", rotulo: "Fila de tarefas", dica: "Tarefas de hoje e atrasadas." },
   { id: "encaixe", rotulo: "Datas livres para encaixar", dica: "Perto de onde você vai estar." },
   { id: "relacionamento", rotulo: "Pessoas para chamar hoje", dica: "Clientes e leads na hora de uma conversa." },
+  { id: "acompanhamento-novas", rotulo: "Clientes novas para acompanhar", dica: "30, 60 e 90 dias depois da primeira locação: perguntar dos resultados." },
   { id: "aplicadores", rotulo: "Garantia de aplicador acabando", dica: "Entre 90% e 100% da garantia." },
   { id: "cadastros", rotulo: "Cadastros novos do formulário", dica: "Conferir e liberar na Academy." },
   { id: "indicacoes", rotulo: "Indicações para ligar", dica: "Nome de quem indicou que não bateu com um cadastro só." },

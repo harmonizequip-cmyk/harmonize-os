@@ -28,7 +28,10 @@ export type VariavelId =
   | "situacao"
   | "pacientes"
   | "cumprimento"
-  | "hipros";
+  | "hipros"
+  | "das_pacientes"
+  | "mes"
+  | "dia";
 
 export const VARIAVEIS: Record<VariavelId, { rotulo: string; dica: string }> = {
   saudacao: { rotulo: "Saudação", dica: "\"Olá, Dra. Simone!\" (tratamento e primeiro nome; sem nome, \"Olá!\")" },
@@ -41,6 +44,9 @@ export const VARIAVEIS: Record<VariavelId, { rotulo: string; dica: string }> = {
   situacao: { rotulo: "Situação", dica: "\"Fica em aberto R$ ...\" ou \"A locação está quitada.\"" },
   pacientes: { rotulo: "Pacientes", dica: "\"seus pacientes\" para Dr., \"suas pacientes\" para os demais" },
   cumprimento: { rotulo: "Cumprimento", dica: "\"Olá, Dra. Mayara, boa tarde!\" (bom dia, boa tarde ou boa noite pela hora)" },
+  das_pacientes: { rotulo: "Das pacientes", dica: "\"dos pacientes\" para Dr., \"das pacientes\" para os demais" },
+  mes: { rotulo: "Mês da locação", dica: "Mês da primeira locação, ex.: Novembro" },
+  dia: { rotulo: "Dia que completou", dica: "Dia em que completou os 30, 60 ou 90 dias (ex.: 14, ou 28/11 se foi em outro mês)" },
   hipros: { rotulo: "HIPROs", dica: "\"o HIPRO estará disponível\" ou \"os dois HIPROs estarão disponíveis\", pelas reservas do dia" },
 };
 
@@ -58,7 +64,10 @@ export type ModeloId =
   | "recibo"
   | "tabelaPrecos"
   | "arteDivulgacao"
-  | "calculo";
+  | "calculo"
+  | "acompanhamento30"
+  | "acompanhamento60"
+  | "acompanhamento90";
 
 export interface DefModelo {
   titulo: string;
@@ -214,6 +223,44 @@ export const MODELOS: Record<ModeloId, DefModelo> = {
     padrao: "Segue o cálculo dos disparos para conferência. 😊",
     variaveis: ["nome"],
     exemplo: { nome: "Dra. Simone" },
+  },
+  // Acompanhamento das clientes novas (18/12/2026, pedido do dono): o de 30
+  // dias é o texto do dono; 60 e 90 no mesmo estilo.
+  acompanhamento30: {
+    titulo: "Cliente nova: 30 dias",
+    quando: "Acompanhar clientes novas, 30 dias depois da primeira locação.",
+    grupo: "Tarefas e relacionamento",
+    padrao:
+      `{cumprimento} Tudo bem? 😊\n\n` +
+      `Queria saber como foram os resultados {das_pacientes} que você atendeu com o HIPRO naquela locação de {mes}, vi que dia {dia} já completou os 30 dias.\n\n` +
+      `Já conseguiu acompanhar a evolução?\n\n` +
+      `Fiquei curioso para saber suas impressões e como foi a experiência no geral! 😃`,
+    variaveis: ["cumprimento", "saudacao", "nome", "das_pacientes", "mes", "dia"],
+    exemplo: { ...EX_PESSOA, cumprimento: "Olá, Dra. Simone, boa tarde!", das_pacientes: "das pacientes", mes: "Novembro", dia: "14" },
+  },
+  acompanhamento60: {
+    titulo: "Cliente nova: 60 dias",
+    quando: "Acompanhar clientes novas, 60 dias depois da primeira locação.",
+    grupo: "Tarefas e relacionamento",
+    padrao:
+      `{cumprimento} Tudo bem? 😊\n\n` +
+      `Passando para saber como estão os resultados {das_pacientes} que você atendeu com o HIPRO naquela locação de {mes}, dia {dia} completou 60 dias.\n\n` +
+      `Notou diferença de lá para cá?\n\n` +
+      `Se tiver alguma foto de antes e depois e puder me mostrar, vou adorar ver! 😃`,
+    variaveis: ["cumprimento", "saudacao", "nome", "das_pacientes", "mes", "dia"],
+    exemplo: { ...EX_PESSOA, cumprimento: "Olá, Dra. Simone, boa tarde!", das_pacientes: "das pacientes", mes: "Outubro", dia: "14" },
+  },
+  acompanhamento90: {
+    titulo: "Cliente nova: 90 dias",
+    quando: "Acompanhar clientes novas, 90 dias depois da primeira locação.",
+    grupo: "Tarefas e relacionamento",
+    padrao:
+      `{cumprimento} Tudo bem? 😊\n\n` +
+      `Dia {dia} completou 90 dias daquela locação do HIPRO em {mes}, e fiquei pensando nos resultados {das_pacientes} que você atendeu.\n\n` +
+      `Como você avalia o resultado agora? Teve algum retorno de quem foi atendido?\n\n` +
+      `Sua opinião me ajuda muito! E quando quiser marcar um novo dia de HIPRO, é só me chamar que te passo as datas. 😃`,
+    variaveis: ["cumprimento", "saudacao", "nome", "das_pacientes", "mes", "dia"],
+    exemplo: { ...EX_PESSOA, cumprimento: "Olá, Dra. Simone, boa tarde!", das_pacientes: "das pacientes", mes: "Setembro", dia: "14" },
   },
 };
 

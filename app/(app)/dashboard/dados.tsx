@@ -35,6 +35,7 @@ import { filtrarAvisosOcultos } from "@/lib/avisos-dashboard";
 import { carregarLembretesFatura } from "@/lib/carregar-lembrete-fatura";
 import { carregarPrazos, type PrazoComCliente } from "@/lib/carregar-prazos";
 import { carregarFilaDatas, type DataNaFila } from "@/lib/carregar-fila-datas";
+import { carregarAcompanhamento, type ItemAcompanhamento } from "@/lib/carregar-acompanhamento";
 import { alertasDaFila, DIAS_CHEGANDO } from "@/lib/lista-espera";
 import { dataAtendivel } from "@/lib/pedidos-data";
 import { textoHoras } from "@/lib/fila-datas";
@@ -488,6 +489,14 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
     filaPassadas = [];
   }
 
+  // Clientes novas na vez da mensagem de 30, 60 ou 90 dias (18/12/2026).
+  let acompanhamentos: ItemAcompanhamento[] = [];
+  try {
+    acompanhamentos = await carregarAcompanhamento(supabase, todayStr);
+  } catch {
+    acompanhamentos = [];
+  }
+
   // Taxa de reserva que a cliente disse ter pago pelo portal, esperando o dono conferir.
   const { data: taxasAvisadas } = await supabase
     .from("calendar_events")
@@ -804,6 +813,21 @@ export async function carregarDashboard(recebidos: { period?: string; from?: str
       href: "/relacionamento",
       nivel: "info",
     });
+  if (acompanhamentos.length > 0) {
+    const a0 = acompanhamentos[0];
+    const nomeA = a0.cliente.display_name || a0.cliente.name;
+    avisos.push({
+      id: "acompanhamento-novas",
+      icone: "conversa",
+      texto:
+        acompanhamentos.length === 1
+          ? `${nomeA} completou ${a0.marco} dias da primeira locação`
+          : `${acompanhamentos.length} clientes novas para acompanhar`,
+      detalhe: "Perguntar dos resultados e da experiência, com o WhatsApp pronto",
+      href: "/relacionamento/acompanhamento",
+      nivel: "atencao",
+    });
+  }
   if (aplicadoresAlerta.length > 0)
     avisos.push({
       id: "aplicadores",
